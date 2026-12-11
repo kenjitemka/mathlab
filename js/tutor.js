@@ -130,5 +130,6 @@ Tu.show = function (v) { box.hidden = !v; if (!v && open) Tu.toggle(false); };
 Tu.changed = function () { if (open) refreshCtx(); };
 Tu.speak = function (text) { if (tts) return tts.speak(String(text).slice(0, 1900)).catch(() => { }); };
 Tu.canSpeak = () => !!tts;
+Tu.ask = text => { Tu.toggle(true); ask(null, text); };
 Tu.plainSol = p => (p.sol || []).map(s => Tu.plain(s));
 })();

@@ -16,18 +16,13 @@ const ALLOW = new Function('return ' + /const ALLOW = (\{[\s\S]*?\});\s*\n/.exec
 const allowed = (role, view) => ALLOW[view] === '*' || (ALLOW[view] || []).includes(role);
 const ROLES = ['student', 'parent', 'teacher', 'admin'];
 
-// Known failures on HEAD: "fixture/role/view" -> reason. Do NOT fix the app in the safety-net step; list it here.
-// A stale entry (view no longer throws) fails the suite so the list cannot rot.
-// Cause (all legacy): E.load() backfills cnt/tot/pet/pin/ppin but not diags/flags/refl/att, and the import validator
-// (app.js act.imp) accepts a profile with only id/name/gr/sk/log, so the app crashes on first route or on these views.
-const KNOWN = {
-  'legacy/student#p1x/boot': [/reading 'length'/, 'initial route(): p.diags is undefined'],
-  'legacy/parent#p1x/boot': [/reading 'length'/, 'initial route(): p.diags is undefined'],
-  'legacy/teacher/boot': [/reading 'filter'/, 'initial route(): E.openFlags reads p.flags.filter, flags undefined'],
-  'legacy/admin/result': [/reading 'length'/, 'V.result: p.diags is undefined (app.js:338)'],
-  'legacy/admin/teacher': [/reading 'filter'/, 'E.openFlags: p.flags is undefined (engine.js:246)'],
-  'legacy/admin/parent': [/reading 'length'/, 'V.parent: p.diags is undefined (app.js:756)']
-};
+// Known failures: "fixture/role/view" -> [regex, reason]. Empty since Step 2 (E.normProf backfills diags/flags/... on load,
+// so legacy.json boots and renders). A stale entry (view no longer throws) fails the suite so the list cannot rot.
+const KNOWN = {};
+// Redirects the app makes on purpose because of the data (not the role): the legacy student has no diagnostic result yet, so
+// #result and #learn send a student to #diag and other roles to their home. The stub DOM does not fire hashchange after go(),
+// so these render nothing; we check the target instead. A stale entry fails the suite.
+const DATA_REDIRECT = { 'legacy/student/result': '#diag', 'legacy/student/learn': '#diag', 'legacy/parent/result': '#parent', 'legacy/teacher/result': '#teacher', 'legacy/admin/result': '#admin' };
 // An allow-listed view must throw an error matching its regex; any other crash (or no crash) fails the suite.
 const knownOk = (k, err) => { used.add(k); const [re, why] = KNOWN[k]; ok(!!err && re.test(err.message), `${k} expected to throw ${re} (${why}) but ${err ? 'threw: ' + err.message : 'did not throw; remove the entry'}`); };
 
@@ -64,6 +59,7 @@ for (const [fx, json] of fixtures) {
         renders++; const k = key(fx, role, view), r = render(ctx, view);
         if (KNOWN[k]) { knownOk(k, r.err); continue; }
         if (r.err) { ok(false, `${k}${who ? '#' + who : ''} threw: ${r.err.stack.split('\n').slice(0, 2).join(' | ')}`); continue; }
+        if (DATA_REDIRECT[k]) { used.add(k); ok(globalThis.location.hash.replace(/^#?/, '#') === DATA_REDIRECT[k], `${k}${who ? '#' + who : ''} should redirect to ${DATA_REDIRECT[k]} (no diagnostic yet), went to ${globalThis.location.hash}`); continue; }
         if (allowed(role, view)) { ok(globalThis.location.hash === '#' + view, `${k}${who ? '#' + who : ''} was redirected to ${globalThis.location.hash} although the role may open it`); direct[role].add(view); } else redirected[role]++;
         ok(typeof r.html === 'string' && r.html.trim().length > 0, `${k}${who ? '#' + who : ''} rendered empty HTML`);
         ok(!/undefined|NaN|\[object Object\]/.test(r.html.replace(/<svg[\s\S]*?<\/svg>/g, '')), `${k}${who ? '#' + who : ''} leaks undefined/NaN/[object Object] into HTML`);
@@ -71,6 +67,7 @@ for (const [fx, json] of fixtures) {
     }
   }
 }
+for (const k of Object.keys(DATA_REDIRECT)) ok(used.has(k), `data-redirect entry ${k} matches no rendered view`);
 for (const k of Object.keys(KNOWN)) ok(used.has(k), `allow-list entry ${k} matches no rendered view`);
 
 // 2. Load -> save round-trip keeps what a child has earned.
@@ -89,12 +86,17 @@ for (const [fx, json] of fixtures) {
     ok(JSON.stringify(b.pet) === JSON.stringify(a.pet), `${fx}/${id}: pet kind, xp/stage, inventory, colour, background unchanged`);
     if (a.pet) ok(Pet.KINDS[a.pet.kind] && Pet.stage(a.pet.stage) === Pet.stage(b.pet.stage), `${fx}/${id}: pet kind is known and stage stable`);
     if (b.tot != null) ok(b.tot === a.tot, `${fx}/${id}: lifetime counter unchanged`); }
-  if (fx !== 'legacy') ok(store['mathchin.v1'] === JSON.stringify(JSON.parse(json)), `${fx}: load -> save reproduces the whole blob byte for byte`);
+  // Step 2 adds exactly one top-level field, `sv` (schema revision); everything else must be byte-for-byte identical.
+  const saved = JSON.parse(store['mathchin.v1']); ok(saved.sv === E.SV, `${fx}: saved blob carries sv = ${E.SV}`); delete saved.sv;
+  if (fx !== 'legacy') ok(JSON.stringify(saved) === JSON.stringify(JSON.parse(json)), `${fx}: load -> save reproduces the whole blob byte for byte (modulo sv)`);
   else { const A = JSON.parse(json), B = JSON.parse(store['mathchin.v1']), added = [], changed = [];
     const walk = (x, y, p) => { if (x && typeof x === 'object' && y && typeof y === 'object') { for (const k of Object.keys(x)) { if (!(k in y)) changed.push(p + '/' + k + ' (removed)'); else walk(x[k], y[k], p + '/' + k); } for (const k of Object.keys(y)) if (!(k in x)) added.push(p + '/' + k); } else if (JSON.stringify(x) !== JSON.stringify(y)) changed.push(p); };
     walk(A, B, ''); const gen = added.map(x => x.replace(/^\/profs\/[^/]+\//, '/profs/*/'));
     ok(changed.length === 0, `${fx}: every original leaf survives load -> save unchanged (changed: ${changed.slice(0, 5)})`);
-    ok(JSON.stringify([...new Set(gen)].sort()) === JSON.stringify(['/auth', '/profs/*/cnt', '/profs/*/pet', '/profs/*/pin', '/profs/*/ppin', '/profs/*/tot', '/sess', '/set'].sort()), `${fx}: only auth, set, sess, cnt, tot, pet, pin, ppin are added (got ${[...new Set(gen)]})`); }
+    // Backfilled: every E.newProf field the legacy profile lacks (E.normProf), plus top-level auth/set/sess and sv.
+    const NEWP = ['interests', 'created', 'seen', 'stack', 'probe', 'cur', 'diags', 'dg', 'flags', 'refl', 'att', 'last', 'cnt', 'tot', 'pet', 'pin', 'ppin', 'goal', 'opt', 'pts', 'ptsAll'].map(k => '/profs/*/' + k);
+    ok(JSON.stringify([...new Set(gen)].sort()) === JSON.stringify(['/auth', '/sess', '/set', '/sv'].concat(NEWP).sort()), `${fx}: only newProf defaults, auth, set, sess and sv are added (got ${[...new Set(gen)]})`);
+    ok(globalThis.localStorage.getItem('mathchin.v1.bak-' + H.NOW) === null && !Object.keys(store).some(k => k.includes('.bak-')), `${fx}: a plain backfill is not a repair, so no backup is written`); }
   // A second round-trip must be a fixed point.
   const again = E.load(); E.save(again); ok(store['mathchin.v1'] === JSON.stringify(again), `${fx}: second load/save is a fixed point`);
 }

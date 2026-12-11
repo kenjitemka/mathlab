@@ -34,15 +34,193 @@ function pickItem(pr, id, lv, filt) {
 E.example = function (pr, id, lv, notIx) { const b = E.bank(id, lv); let p; for (let k = 0; k < 8; k++) { p = b[Math.floor(Math.random() * b.length)]; if (p.ix !== notIx) break; } return p; };
 
 /* ---------- хадгалах ---------- */
-const KEY = 'mathchin.v1';
-E.fresh = () => ({ v: 1, profs: {}, cur: null, auth: { admin: null, teachers: [], salt: Math.random().toString(36).slice(2) }, set: { month: 2400, yr: {} }, sess: null });
+/* Saved-data contract (see test/fixtures): one key, top-level `v: 1` (never bumped, older builds check it) and `sv`, the
+   schema revision. Anything we cannot read is copied to a backup key and the original is never overwritten until the
+   user explicitly chooses "start fresh" on the recovery screen. */
+const KEY = 'mathchin.v1', BAK = KEY + '.bak-', BAK_MAX = 3;
+E.KEY = KEY; E.BAK = BAK;
+E.SV = 1; // current schema revision; E.MIGR[i] upgrades sv i -> i+1
+E.fresh = () => ({ v: 1, profs: {}, cur: null, auth: { admin: null, teachers: [], salt: Math.random().toString(36).slice(2) }, set: { month: 2400, yr: {} }, sess: null, sv: E.SV });
 E.set = { month: 2400, yr: {} };
-E.load = function () { let s = null; try { s = JSON.parse(localStorage.getItem(KEY)); } catch (e) { } if (!s || s.v !== 1) s = E.fresh(); const f = E.fresh();
-  s.auth = Object.assign(f.auth, s.auth || {}); s.set = Object.assign(f.set, s.set || {}); if (!('sess' in s)) s.sess = null;
-  Object.values(s.profs || {}).forEach(p => { p.cnt = p.cnt || {}; if (p.tot == null) p.tot = (p.log || []).filter(l => l.ok && l.m !== 'd').length; if (!('pet' in p)) p.pet = null; if (!('pin' in p)) p.pin = null; if (!('ppin' in p)) p.ppin = null; });
-  E.set = s.set; s.set.yr = s.set.yr || {};
-  return s; };
-E.save = function (st) { try { localStorage.setItem(KEY, JSON.stringify(st)); return true; } catch (e) { return false; } };
+// I/O health shared with the UI: fail = null | 'quota' | 'denied' | 'error' | 'stale' | 'locked'; last = last string read or written.
+E.io = { fail: null, err: null, last: null, stale: false };
+E.recovery = null; // { why: 'parse'|'shape'|'version'|'invalid', bak: key|null, size } while the stored blob could not be read
+
+const isObj = x => x != null && typeof x === 'object' && !Array.isArray(x);
+const fin = x => typeof x === 'number' && isFinite(x);
+const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+const BADK = ['__proto__', 'constructor', 'prototype'];
+// Drop own keys that could re-point a prototype when the object is later merged or assigned.
+function scrub(o, fx) { BADK.forEach(k => { if (own(o, k)) { delete o[k]; fx.n++; } }); return o; }
+// Assign only safe own keys (Object.assign would invoke the __proto__ setter).
+function safeAssign(t, s) { if (isObj(s)) Object.keys(s).forEach(k => { if (!BADK.includes(k)) t[k] = s[k]; }); return t; }
+// Coerce o[k] to a finite number. Missing -> default (a backfill, not counted as a repair); wrong type -> repaired.
+function numF(o, k, d, min, max, fx) {
+  const v = o[k]; if (v === undefined) { o[k] = d; return; }
+  let n = fin(v) ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN; if (!isFinite(n)) n = d;
+  if (min != null && n < min) n = min; if (max != null && n > max) n = max; if (n !== v) { o[k] = n; fx.n++; }
+}
+const numOpt = (o, k, d, min, max, fx) => { if (k in o) numF(o, k, d, min, max, fx); };
+function strF(o, k, d, max, fx, nullable) {
+  const v = o[k]; if (v === undefined) { o[k] = d; return; } if (nullable && v === null) return;
+  let s = typeof v === 'string' ? v : fin(v) ? String(v) : d; if (s != null && max && s.length > max) s = s.slice(0, max); if (s !== v) { o[k] = s; fx.n++; }
+}
+function arrF(o, k, keep, fx, map) {
+  const v = o[k]; if (v === undefined) { o[k] = []; return; } if (!Array.isArray(v)) { o[k] = []; fx.n++; return; }
+  const out = v.filter(keep); if (out.length !== v.length) { o[k] = out; fx.n++; }
+  if (map) o[k].forEach((x, i) => { const y = map(x); if (y !== x) { o[k][i] = y; fx.n++; } });
+}
+function objF(o, k, d, fx) { const v = o[k]; if (v === undefined) { o[k] = d; return; } if (!isObj(v)) { o[k] = d; fx.n++; return; } scrub(v, fx); }
+// Map of finite numbers (cnt, dc, pet.best): bad values are coerced or removed.
+function numMap(m, fx) { Object.keys(m).forEach(k => { const v = m[k]; if (fin(v)) return; const n = typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN; if (isFinite(n)) m[k] = n; else delete m[k]; fx.n++; }); }
+
+/* Profile normaliser: known fields get their type back (coerced, or reset to the E.newProf default), missing E.newProf
+   fields are backfilled, unknown fields are kept untouched. Healthy data is left byte-for-byte identical. Never throws
+   on field contents; fx.n counts repairs (backfills are not repairs). Used on load and on import. */
+const SKN = { lv: [1, 1, 3], run: [0, 0], err: [0, 0], n: [0, 0], ok: [0, 0], fails: [0, 0], box: [0, 0, 4], due: [0, 0], mast: [0, 0] };
+const SKST = ['new', 'learn', 'gap', 'dp', 'ok', 'mast'];
+E.normProf = function (p, key, fx) {
+  fx = fx || { n: 0 }; if (!isObj(p)) return null; scrub(p, fx); const t = now();
+  if (typeof p.id !== 'string' || !p.id) { p.id = typeof key === 'string' ? key : 'p' + t.toString(36); fx.n++; }
+  strF(p, 'name', 'Сурагч', 30, fx);
+  if (!MP.GRADES.includes(p.gr)) { const g = Math.round(Number(p.gr)); p.gr = MP.GRADES.includes(g) ? g : g > 12 ? 12 : 3; fx.n++; }
+  arrF(p, 'interests', x => typeof x === 'string', fx);
+  const L0 = Array.isArray(p.log) ? p.log.filter(isObj) : [];
+  numF(p, 'created', L0.length && fin(L0[0].t) ? L0[0].t : t, 0, null, fx);
+  objF(p, 'sk', {}, fx);
+  Object.keys(p.sk).forEach(id => { const s = p.sk[id]; if (!isObj(s)) { delete p.sk[id]; fx.n++; return; } scrub(s, fx);
+    if (!SKST.includes(s.st)) { s.st = 'new'; fx.n++; }
+    Object.keys(SKN).forEach(k => numF(s, k, SKN[k][0], SKN[k][1], SKN[k][2], fx)); numOpt(s, 'pk', BK.p0, 0, 1, fx); numOpt(s, 'nl', 0, 0, null, fx);
+    if (!isObj(s.k)) { if (s.k !== undefined) fx.n++; s.k = {}; } });
+  objF(p, 'seen', {}, fx); Object.keys(p.seen).forEach(k => { if (!Array.isArray(p.seen[k])) { delete p.seen[k]; fx.n++; } });
+  arrF(p, 'stack', x => typeof x === 'string', fx);
+  if (!('probe' in p)) p.probe = null;
+  if (p.cur === undefined) p.cur = null; else if (p.cur !== null && typeof p.cur !== 'string') { p.cur = null; fx.n++; }
+  arrF(p, 'diags', isObj, fx); p.diags.forEach(d => { scrub(d, fx); ['t', 'v', 'round', 'items', 'read', 'idk', 'gr', 'upto'].forEach(k => { if (d[k] !== null) numOpt(d, k, 0, null, null, fx); }); if ('k' in d && !isObj(d.k)) { d.k = {}; fx.n++; } });
+  if (p.dg === undefined) p.dg = null; else if (p.dg !== null && !isObj(p.dg)) { p.dg = null; fx.n++; }
+  arrF(p, 'log', isObj, fx); p.log.forEach(l => { numF(l, 't', 0, 0, null, fx); numOpt(l, 'ms', 0, 0, null, fx); });
+  arrF(p, 'flags', f => isObj(f) && typeof f.id === 'string', fx);
+  arrF(p, 'refl', isObj, fx);
+  arrF(p, 'att', isObj, fx); p.att.forEach(a => { if (!('a' in a)) return; if (!Array.isArray(a.a)) { a.a = []; fx.n++; return; }
+    a.a.forEach((v, i) => { const y = v == null || typeof v === 'string' ? v : fin(v) ? String(v) : null; if (y !== v) { a.a[i] = y; fx.n++; } }); });
+  numF(p, 'last', L0.length && fin(L0[L0.length - 1].t) ? L0[L0.length - 1].t : t, 0, null, fx);
+  objF(p, 'cnt', {}, fx); numMap(p.cnt, fx);
+  if (p.tot === undefined || p.tot === null) p.tot = p.log.filter(l => l.ok && l.m !== 'd').length; else numF(p, 'tot', 0, 0, null, fx);
+  if (p.pet === undefined) p.pet = null; else if (p.pet !== null && !isObj(p.pet)) { p.pet = null; fx.n++; } else if (p.pet && MP.Pet) MP.Pet.fix(p.pet, fx);
+  strF(p, 'pin', null, 0, fx, true); strF(p, 'ppin', null, 0, fx, true);
+  objF(p, 'goal', { daily: 0, days: [] }, fx); numF(p.goal, 'daily', 0, 0, null, fx); if (!Array.isArray(p.goal.days)) { if (p.goal.days !== undefined) fx.n++; p.goal.days = []; }
+  objF(p, 'opt', {}, fx);
+  numF(p, 'pts', 0, 0, null, fx); numF(p, 'ptsAll', 0, 0, null, fx);
+  // Fields added lazily elsewhere: never backfilled, only repaired when present with the wrong type.
+  numOpt(p, 'mile', 0, 0, null, fx); numOpt(p, 'fs', 1, 0.5, 3, fx);
+  if ('badges' in p) arrF(p, 'badges', x => typeof x === 'string', fx);
+  if ('dc' in p) { objF(p, 'dc', {}, fx); numMap(p.dc, fx); }
+  ['theme', 'g', 'gmail'].forEach(k => { if (k in p && typeof p[k] !== 'string') { delete p[k]; fx.n++; } });
+  ['snd', 'demo'].forEach(k => { if (k in p && typeof p[k] !== 'boolean') { p[k] = !!p[k]; fx.n++; } });
+  if ('fade' in p && p.fade !== null && !isObj(p.fade)) { p.fade = null; fx.n++; }
+  if ('logAgg' in p) { if (!isObj(p.logAgg)) { delete p.logAgg; fx.n++; } else { scrub(p.logAgg, fx); Object.keys(p.logAgg).forEach(k => { const r = p.logAgg[k];
+    if (!Array.isArray(r) || r.length !== 10 || !r.slice(0, 9).every(fin) || !isObj(r[9])) { delete p.logAgg[k]; fx.n++; } }); } }
+  return p;
+};
+
+/* Migrations: ordered, small, pure-ish (mutate and return the state), additive and idempotent. Index i upgrades sv i -> i+1. */
+E.MIGR = [
+  s => s // sv 0 -> 1: introduces `sv` itself; field defaults are applied by E.normProf on every load, so nothing else moves
+];
+E.migrate = function (s) { let v = s.sv == null ? 0 : s.sv; for (; v < E.SV; v++) s = E.MIGR[v](s) || s; s.sv = E.SV; return s; };
+
+// Normalise the whole state in place; throws only when the top-level shape is unusable.
+E.normState = function (s, fx) {
+  fx = fx || { n: 0 };
+  if (s.profs === undefined) s.profs = {}; if (!isObj(s.profs)) throw new Error('profs');
+  scrub(s, fx); scrub(s.profs, fx);
+  Object.keys(s.profs).forEach(id => { if (!isObj(s.profs[id])) { delete s.profs[id]; fx.n++; return; } E.normProf(s.profs[id], id, fx); const first = !isObj(s.profs[id].logAgg); if (E.compact(s.profs[id]) && first) fx.compacted = true; });
+  if (s.cur === undefined) s.cur = null; else if (s.cur !== null && typeof s.cur !== 'string') { s.cur = null; fx.n++; }
+  const f = E.fresh();
+  if (s.auth !== undefined && !isObj(s.auth)) fx.n++; s.auth = safeAssign(f.auth, s.auth);
+  strF(s.auth, 'admin', null, 0, fx, true); strF(s.auth, 'salt', f.auth.salt, 0, fx);
+  arrF(s.auth, 'teachers', x => isObj(x) && typeof x.id === 'string', fx); s.auth.teachers.forEach(x => { scrub(x, fx); strF(x, 'name', 'Багш', 30, fx); });
+  if (s.set !== undefined && !isObj(s.set)) fx.n++; s.set = safeAssign(f.set, s.set);
+  numF(s.set, 'month', 2400, 300, 6000, fx); objF(s.set, 'yr', {}, fx);
+  if (!('sess' in s)) s.sess = null; else if (s.sess !== null && !isObj(s.sess)) { s.sess = null; fx.n++; } else if (s.sess) scrub(s.sess, fx);
+  return s;
+};
+
+// Backup keys: BAK + <ms timestamp>, plus '-<seq>' when several are written in the same millisecond. Ordered by (ts, seq).
+const bakOrd = k => { const m = /^(\d+)(?:-(\d+))?$/.exec(k.slice(BAK.length)); return m ? [+m[1], +(m[2] || 0)] : [0, 0]; };
+function bakKeys() { const out = []; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.indexOf(BAK) === 0) out.push(k); } } catch (e) { }
+  return out.sort((a, b) => { const x = bakOrd(a), y = bakOrd(b); return x[0] - y[0] || x[1] - y[1]; }); }
+E.backups = bakKeys;
+// Copy a raw blob to a backup key; keeps at most BAK_MAX (oldest dropped). Returns the key, or null if it could not be stored.
+E.backup = function (raw) {
+  if (raw == null) return null; const ks = bakKeys(), last = ks[ks.length - 1];
+  try { if (last && localStorage.getItem(last) === raw) return last; } catch (e) { }
+  const t = now(); let k = BAK + t, seq = 0; while (ks.includes(k)) k = BAK + t + '-' + (++seq);
+  try { localStorage.setItem(k, raw); } catch (e) { return null; }
+  ks.push(k); while (ks.length > BAK_MAX) { try { localStorage.removeItem(ks.shift()); } catch (e) { } }
+  return k;
+};
+E.load = function () {
+  let raw = null; E.recovery = null; E.io = { fail: null, err: null, last: null, stale: false };
+  try { raw = localStorage.getItem(KEY); } catch (e) { E.io.fail = 'denied'; E.io.err = String(e && e.name); }
+  E.io.last = raw;
+  const fail = why => { E.recovery = { why, bak: E.backup(raw), size: raw.length }; const s = E.fresh(); E.set = s.set; return s; };
+  if (raw == null) { const s = E.fresh(); E.set = s.set; return s; }
+  let s; try { s = JSON.parse(raw); } catch (e) { return fail('parse'); }
+  if (!isObj(s)) return fail('shape');
+  if (s.v !== 1 || (s.sv != null && !(Number.isInteger(s.sv) && s.sv >= 0 && s.sv <= E.SV))) return fail('version');
+  const fx = { n: 0 };
+  try { s = E.normState(E.migrate(s), fx); } catch (e) { return fail('invalid'); }
+  // Known limitation: if this backup cannot be written (quota), the compaction above still stands, since freeing space is
+  // the point; totals are preserved, per-entry detail of the folded entries is not.
+  if (fx.n || fx.compacted) E.backup(raw); // repaired, or a log compacted for the first time: keep the original copy too
+  E.set = s.set;
+  return s;
+};
+// Leave recovery mode: the unreadable blob must already be in a backup (or downloaded); the next save overwrites the key.
+E.endRecovery = function () { E.recovery = null; E.io.fail = null; };
+E.save = function (st) {
+  const io = E.io;
+  if (E.recovery) { io.fail = 'locked'; return false; } // never overwrite a blob we could not read
+  if (io.stale) { io.fail = 'stale'; return false; }    // another tab wrote newer data; do not overwrite it blindly
+  const kind = e => { const n = String(e && e.name || ''); io.err = n; return /quota/i.test(n) || (e && (e.code === 22 || e.code === 1014)) ? 'quota' : /security/i.test(n) ? 'denied' : 'error'; };
+  let s; try { if (st && st.sv == null) st.sv = E.SV; s = JSON.stringify(st); } catch (e) { io.fail = kind(e); return false; }
+  const put = () => { localStorage.setItem(KEY, s); io.last = s; io.fail = null; io.err = null; return true; };
+  try { return put(); } catch (e) { io.fail = kind(e); }
+  // Backups (repair and compaction ones included) are evicted oldest-first under quota pressure and the user is not told yet:
+  // the notification is Step 3, a backup download UI is Step 4.
+  // Quota: live data wins over old copies. Drop backups oldest-first (never the one a recovery screen points at), retrying after each.
+  if (io.fail === 'quota') { const ks = bakKeys().filter(k => !(E.recovery && E.recovery.bak === k));
+    while (ks.length) { try { localStorage.removeItem(ks.shift()); } catch (e) { break; } try { return put(); } catch (e) { io.fail = kind(e); if (io.fail !== 'quota') break; } } }
+  return false;
+};
+// Called by the UI's `storage` listener: true if the key now holds data this tab did not write or read.
+E.external = function (newValue) { if (newValue === E.io.last) return false; E.io.stale = true; E.io.fail = 'stale'; return true; };
+
+/* ---------- log compaction (H3): keep the newest LOGMAX raw entries; fold older ones into per-day aggregates ----------
+   pr.logAgg = { 'dayStartMs|skillId|mode': [c, ok, tr, nb, h, i, f, nt, ms, k{}] }
+   c count, ok correct, tr sum of `try` on correct, nb not-correct, h with help, i idk/unk, f first-try correct without help,
+   nt correct without retry, ms time (each entry capped like E.totalMs), k error-kind counts. Readers add these to the raw log. */
+// Compaction starts when a log exceeds LOGTRIG raw entries and folds it down to the newest LOGMAX (hysteresis).
+const LOGMAX = 1500, LOGTRIG = 4000; E.LOGMAX = LOGMAX; E.LOGTRIG = LOGTRIG;
+function aggAdd(A, l) {
+  const d = dayStart(+l.t || 0), key = d + '|' + (l.id || '') + '|' + (l.m || ''); if (BADK.includes(key)) return;
+  const r = own(A, key) && Array.isArray(A[key]) ? A[key] : (A[key] = [0, 0, 0, 0, 0, 0, 0, 0, 0, {}]);
+  r[0]++; if (l.ok) { r[1]++; r[2] += l.try || 0; if (!l.try) { r[7]++; if (!l.help) r[6]++; } } else r[3]++;
+  if (l.help) r[4]++; if (l.idk || l.k === 'unk') r[5]++; r[8] += Math.min(l.ms || 0, CAP); if (l.k) r[9][l.k] = (r[9][l.k] || 0) + 1;
+}
+E.compact = function (pr, max, trig) {
+  max = max || LOGMAX; if (!Array.isArray(pr.log) || pr.log.length <= (trig || LOGTRIG)) return 0;
+  const old = pr.log.splice(0, pr.log.length - max); if (!isObj(pr.logAgg)) pr.logAgg = {}; old.forEach(l => aggAdd(pr.logAgg, l)); return old.length;
+};
+// Before a profile's first compaction, back up the stored blob (it still holds the full raw log). Known limitation: compaction
+// proceeds even if that backup fails (quota), because freeing space is the point; totals survive, per-entry detail does not.
+E.logPush = (pr, l) => { pr.log.push(l); if (pr.log.length > LOGTRIG) { if (!isObj(pr.logAgg)) { try { E.backup(localStorage.getItem(KEY)); } catch (e) { } } E.compact(pr); } };
+// Aggregated rows as objects (empty when nothing was compacted).
+E.aggRows = pr => !isObj(pr.logAgg) ? [] : Object.keys(pr.logAgg).map(key => { const r = pr.logAgg[key], a = key.split('|'), m = a.pop(), d = +a.shift();
+  return { d, id: a.join('|'), m, c: r[0], ok: r[1], tr: r[2], nb: r[3], h: r[4], i: r[5], f: r[6], nt: r[7], ms: r[8], k: r[9] }; });
+// Lifetime count of log entries whose mode is not `excl`, and how many of them used help (raw + aggregated).
+E.logTally = function (pr, excl) { let n = 0, help = 0; pr.log.forEach(l => { if (l.m !== excl) { n++; if (l.help) help++; } }); E.aggRows(pr).forEach(r => { if (r.m !== excl) { n += r.c; help += r.h; } }); return { n, help }; };
 E.newProf = function (name, gr, interests) {
   return { id: 'p' + now().toString(36) + Math.random().toString(36).slice(2, 5), name: String(name).slice(0, 30), gr, interests: interests || [], created: now(),
     sk: {}, seen: {}, stack: [], probe: null, cur: null, diags: [], dg: null, log: [], flags: [], refl: [], att: [], last: now(), cnt: {}, tot: 0, pet: null, pin: null, ppin: null, goal: { daily: 0, days: [] }, opt: {}, pts: 0, ptsAll: 0 };
@@ -95,7 +273,7 @@ E.diagNext = function (pr) {
 E.diagAnswer = function (pr, p, res, ms) {
   const d = pr.dg, T = d.q[d.i]; d.items++; T.n++; T.ms += Math.min(ms || 0, 300000);
   if (res.ok) T.ok++; else { const k = res.idk ? 'unk' : (res.err && res.err.k) || 'unk'; d.k[k] = (d.k[k] || 0) + 1; if (k === 'read') d.read++; if (res.idk) d.idk++; }
-  pr.log.push({ t: now(), id: p.id, lv: p.lv, ok: !!res.ok, k: res.ok ? null : (res.idk ? 'unk' : res.err && res.err.k), m: 'd', ms, idk: !!res.idk });
+  E.logPush(pr, { t: now(), id: p.id, lv: p.lv, ok: !!res.ok, k: res.ok ? null : (res.idk ? 'unk' : res.err && res.err.k), m: 'd', ms, idk: !!res.idk });
   if (T.n === 1 && !res.ok) return { more: true };
   T.res = T.n === 1 ? 'ok' : res.ok ? 'weak' : 'gap';
   if (T.res === 'gap' && T.depth < 2) { const sk = MP.byId[T.id]; const pre = sk.p.map(x => MP.byId[x]).find(x => x && x.gr <= sk.gr && !x.el && !d.q.some(y => y.id === x.id));
@@ -151,15 +329,22 @@ E.timeStats = function (pr, since) {
   const o = {}; pr.log.forEach(l => { if (!l.id || (since && l.t < since)) return; const x = o[l.id] = o[l.id] || { id: l.id, ms: 0, n: 0, ok: 0, bad: 0, help: 0, les: 0, d: 0, idk: 0, k: {} };
     x.ms += Math.min(l.ms || 0, CAP); if (l.m === 't') { x.les++; return; } if (l.m === 'd') x.d++; x.n++;
     if (l.ok) { x.ok++; x.bad += l.try || 0; } else { x.bad++; if (l.idk || l.k === 'unk') x.idk++; } if (l.k) x.k[l.k] = (x.k[l.k] || 0) + 1; if (l.help) x.help++; });
+  // Compacted rows are keyed by their day start: `since` is exact on day/week/month boundaries; a mid-day `since` leaves out that whole day's compacted rows.
+  E.aggRows(pr).forEach(r => { if (!r.id || (since && r.d < since)) return; const x = o[r.id] = o[r.id] || { id: r.id, ms: 0, n: 0, ok: 0, bad: 0, help: 0, les: 0, d: 0, idk: 0, k: {} };
+    x.ms += r.ms; if (r.m === 't') { x.les += r.c; return; } if (r.m === 'd') x.d += r.c; x.n += r.c; x.ok += r.ok; x.bad += r.tr + r.nb; x.idk += r.i; x.help += r.h;
+    Object.keys(r.k).forEach(k => { x.k[k] = (x.k[k] || 0) + r.k[k]; }); });
   return Object.values(o).map(x => Object.assign(x, { avg: x.n ? x.ms / x.n : 0, acc: x.n ? Math.round(x.ok / (x.ok + x.bad || 1) * 100) : 0 })).sort((a, b) => b.ms - a.ms);
 };
-E.totalMs = (pr, since) => pr.log.reduce((a, l) => a + (!since || l.t >= since ? Math.min(l.ms || 0, CAP) : 0), 0);
+E.totalMs = (pr, since) => pr.log.reduce((a, l) => a + (!since || l.t >= since ? Math.min(l.ms || 0, CAP) : 0), 0) + E.aggRows(pr).reduce((a, r) => a + (!since || r.d >= since ? r.ms : 0), 0);
 /* Хаана гацаж байгааг шинжлэх: давамгай алдааны төрөл, удаашрал (өөрийнхөө дундаж хугацаанаас 1.8 дахин урт) */
 E.insight = function (pr, id) {
   const L = pr.log.filter(l => l.id === id && l.m !== 't'); const c = {}; L.forEach(l => { if (!l.ok && l.k) c[l.k] = (c[l.k] || 0) + 1; });
-  const top = Object.entries(c).filter(e => e[0] !== 'unk').sort((a, b) => b[1] - a[1])[0]; const ms = L.map(l => Math.min(l.ms || 0, CAP)); const avg = ms.length ? ms.reduce((a, b) => a + b, 0) / ms.length : 0;
+  let n = L.length, tms = L.reduce((a, l) => a + Math.min(l.ms || 0, CAP), 0), idk = L.filter(l => l.idk || l.k === 'unk').length, les = pr.log.filter(l => l.id === id && l.m === 't').length;
+  E.aggRows(pr).forEach(r => { if (r.id !== id) return; if (r.m === 't') { les += r.c; return; } n += r.c; tms += r.ms; idk += r.i; Object.keys(r.k).forEach(k => { c[k] = (c[k] || 0) + r.k[k]; }); }); // r.k only counts wrong answers (correct ones carry k: null)
+  const top = Object.entries(c).filter(e => e[0] !== 'unk').sort((a, b) => b[1] - a[1])[0]; const avg = n ? tms / n : 0;
+  // The median of recent correct answers is a speed baseline; recent raw entries are enough for it.
   const all = pr.log.filter(l => l.ok && l.m === 'l').map(l => Math.min(l.ms || 0, CAP)).sort((a, b) => a - b), med = all.length >= 8 ? all[all.length >> 1] : 40000;
-  return { n: L.length, k: top ? top[0] : null, kN: top ? top[1] : 0, avg, med, slow: L.length >= 3 && avg > Math.max(60000, med * 1.8), idk: L.filter(l => l.idk || l.k === 'unk').length, les: pr.log.filter(l => l.id === id && l.m === 't').length };
+  return { n, k: top ? top[0] : null, kN: top ? top[1] : 0, avg, med, slow: n >= 3 && avg > Math.max(60000, med * 1.8), idk, les };
 };
 E.award = (pr, n) => { pr.pts = (pr.pts || 0) + n; pr.ptsAll = (pr.ptsAll || 0) + n; return n; };
 E.PTS = { clean: 10, ok: 5, review: 8, challenge: 15, levelup: 15, mastered: 40, diag: 50 };
@@ -197,7 +382,7 @@ E.item = function (pr, mode) {
 E.answer = function (pr, it, res) {
   const p = it.p, id = p.id, s = S(pr, id), ms = now() - it.t0, R = E.RULES; pr.last = now();
   if (res.ok) {
-    pr.log.push({ t: now(), id, lv: p.lv, ok: true, try: it.tries, help: it.help, m: p.mode[0], ms }); if (pr.log.length > 4000) pr.log.splice(0, 500);
+    E.logPush(pr, { t: now(), id, lv: p.lv, ok: true, try: it.tries, help: it.help, m: p.mode[0], ms });
     s.n++; s.ok++; solved(pr); const clean = it.tries === 0 && it.help === 0 && !p.fade; const note = it.tries > 0 ? 'fix' : it.help > 0 ? 'help' : null;
     if (p.mode === 'review') { s.box = Math.min(s.box + 1, R.gaps.length - 1); s.due = now() + R.gaps[s.box] * DAY; return { act: 'ok', note, review: true, clean, pts: E.award(pr, E.PTS.review) }; }
     if (p.mode === 'challenge') return { act: 'ok', note, challenge: true, clean, pts: E.award(pr, E.PTS.challenge) };
@@ -241,7 +426,7 @@ function pickPre(pr, id, err) {
   sk.p.forEach(q => { if (MP.byId[q] && MP.byId[q].gr <= pr.gr) cand.push(q); });
   return cand.find(q => { const st = (pr.sk[q] || {}).st; return st !== 'mast' && st !== 'ok' && !pr.stack.includes(q) && q !== pr.cur; }) || null;
 }
-function logFail(pr, p, k, it, ms) { pr.log.push({ t: now(), id: p.id, lv: p.lv, ok: false, k, try: it.tries, help: it.help, m: p.mode[0], ms, idk: !!it.idk }); if (pr.log.length > 4000) pr.log.splice(0, 500); }
+function logFail(pr, p, k, it, ms) { E.logPush(pr, { t: now(), id: p.id, lv: p.lv, ok: false, k, try: it.tries, help: it.help, m: p.mode[0], ms, idk: !!it.idk }); }
 function unflag(pr, id) { pr.flags.forEach(f => { if (f.id === id && !f.done) { f.done = true; f.auto = now(); } }); } // сэдвээ эзэмшвэл дохио өөрөө хаагдана
 E.openFlags = pr => pr.flags.filter(f => !f.done && !okSt((pr.sk[f.id] || {}).st));
 function flag(pr, id, why) { const f = pr.flags.find(x => x.id === id && !x.done); if (f) { f.t = now(); f.why = why; return; } pr.flags.push({ id, why, t: now(), done: false }); }
@@ -258,15 +443,16 @@ E.signals = function (pr) {
 const dayStart = t => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
 const weekStart = t => { const d = new Date(dayStart(t)); const w = (d.getDay() + 6) % 7; return d.getTime() - w * DAY; };
 E.dayStart = dayStart; E.weekStart = weekStart;
-E.today = pr => pr.log.filter(l => l.t >= dayStart(now()) && l.m !== 'd' && l.m !== 't').length;
+E.today = pr => { const a = dayStart(now()); return pr.log.filter(l => l.t >= a && l.m !== 'd' && l.m !== 't').length + E.aggRows(pr).reduce((s, r) => s + (r.d >= a && r.m !== 'd' && r.m !== 't' ? r.c : 0), 0); };
 E.week = function (pr, off) {
   const a = weekStart(now()) - (off || 0) * 7 * DAY, b = a + 7 * DAY; const L = pr.log.filter(l => l.t >= a && l.t < b && l.m !== 'd' && l.m !== 't');
-  const first = L.filter(l => l.ok && !l.try && !l.help).length; const done = L.length; const days = new Set(L.map(l => dayStart(l.t))).size;
-  const mast = Object.values(pr.sk).filter(s => s.mast >= a && s.mast < b).length; const help = L.filter(l => l.help).length;
+  let first = L.filter(l => l.ok && !l.try && !l.help).length, done = L.length, help = L.filter(l => l.help).length; const D = new Set(L.map(l => dayStart(l.t)));
+  E.aggRows(pr).forEach(r => { if (r.d < a || r.d >= b || r.m === 'd' || r.m === 't') return; first += r.f; done += r.c; help += r.h; D.add(r.d); });
+  const days = D.size; const mast = Object.values(pr.sk).filter(s => s.mast >= a && s.mast < b).length;
   return { done, first, acc: done ? Math.round(first / done * 100) : 0, days, mast, help };
 };
 E.errProfile = function (pr) { const c = {}; pr.log.filter(l => !l.ok && l.k).slice(-200).forEach(l => { c[l.k] = (c[l.k] || 0) + 1; }); return Object.entries(c).sort((a, b) => b[1] - a[1]); };
-E.retention = function (pr) { const L = pr.log.filter(l => l.m === 'r'); const ok = L.filter(l => l.ok && !l.try).length; return { n: L.length, ok }; };
+E.retention = function (pr) { const L = pr.log.filter(l => l.m === 'r'); let n = L.length, ok = L.filter(l => l.ok && !l.try).length; E.aggRows(pr).forEach(r => { if (r.m === 'r') { n += r.c; ok += r.nt; } }); return { n, ok }; };
 })();
 /* санг хадгалахгүйгээр тоолох (Сан хуудас) */
 MP.E.count = function (id, lv) { const sk = MP.byId[id], keys = new Set(); for (let i = 0; i < MP.PER * 6 && keys.size < MP.PER; i++) { let p; try { p = sk.g(new MP.R(MP.hash(id + '|' + lv + '|' + i)), lv); } catch (e) { continue; } if (p) keys.add(p.q + '|' + (p.fig || '') + (p.opts ? '|' + p.opts.map(o => o.h).sort().join('~') : '')); } return keys.size; };

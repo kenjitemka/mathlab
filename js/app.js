@@ -4,7 +4,8 @@ const MP = globalThis.MP, E = MP.E, Pet = MP.Pet, Stars = MP.Stars, Tu = MP.Tuto
 let st = E.load(); const mem = { sess: { n: 0 } };
 const pr = () => st.profs[st.cur] || null;
 const role = () => (st.sess && st.sess.role) || 'guest';
-const save = () => { if (!E.save(st) && !mem.warned) { mem.warned = 1; toast('Энэ хөтөч өгөгдөл хадгалахгүй байна. Админ хэсгээс хуулбар авна уу.'); } };
+// Every change calls save(); a failed save keeps the state in memory, shows a persistent banner and is retried on the next change.
+const save = () => { if (E.recovery) return false; const ok = E.save(st); saveBar(); return ok; };
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const SN = MP.DSTR, SHORT = { N: 'Тоо', A: 'Алгебр', G: 'Геометр', S: 'Статистик' };
 const T = id => (MP.byId[id] ? MP.byId[id].t : esc(id));
@@ -62,7 +63,7 @@ function recOf(x) { const kk = Object.entries(x.k || {}).filter(e => e[0] !== 'u
   return 'Хэвийн явж байна'; }
 function timeTable(p, lim) { const ts = E.timeStats(p).filter(x => MP.byId[x.id]).slice(0, lim || 12); if (!ts.length) return '<p class="sm mut">Одоогоор бодсон бодлого алга.</p>';
   return `<div class="scroll"><table class="stack"><thead><tr><th>Сэдэв</th><th>Нийт цаг</th><th>Бодлого</th><th>Нэг бодлогод</th><th>Зөв</th><th>Онолын хичээл</th><th>Дүгнэлт, зөвлөмж</th></tr></thead><tbody>${ts.map(x => `<tr><td>${T(x.id)} <span class="sm mut">${MP.byId[x.id].gr}-р анги</span></td><td class="num">${hm(x.ms)}</td><td class="num">${x.n}</td><td class="num">${secs(x.avg)}</td><td class="num">${x.acc}%</td><td class="num">${x.les || '—'}</td><td>${recOf(x)}</td></tr>`).join('')}</tbody></table></div>`; }
-function timeHead(p) { const now = Date.now(), w = E.totalMs(p, E.weekStart(now)), d0 = new Date(now); d0.setDate(1); d0.setHours(0, 0, 0, 0); const m = E.totalMs(p, d0.getTime()), all = E.totalMs(p); const n = p.log.filter(l => l.m !== 't').length;
+function timeHead(p) { const now = Date.now(), w = E.totalMs(p, E.weekStart(now)), d0 = new Date(now); d0.setDate(1); d0.setHours(0, 0, 0, 0); const m = E.totalMs(p, d0.getTime()), all = E.totalMs(p); const n = E.logTally(p, 't').n;
   return `<p>Энэ 7 хоногт <b>${hm(w)}</b>, энэ сард <b>${hm(m)}</b>, нийт <b>${hm(all)}</b>. ${n ? `Нэг бодлогод дунджаар ${secs(all / n)}.` : ''}</p><p class="sm mut">Нэг бодлогод 5 минутаас дээш хугацааг 5 минут гэж тоолно (завсарласан хугацаа орохгүй). Цаг их зарцуулсан, зөв хувь бага сэдэв нь гацаж буй газар.</p>`; }
 function classTime(ps) { const agg = {}; ps.forEach(p => E.timeStats(p).forEach(x => { if (!MP.byId[x.id]) return; const a = agg[x.id] = agg[x.id] || { id: x.id, ms: 0, n: 0, ok: 0, bad: 0, idk: 0, k: {}, who: [] }; a.ms += x.ms; a.n += x.n; a.ok += x.ok; a.bad += x.bad; a.idk += x.idk; Object.entries(x.k).forEach(([k, v]) => { a.k[k] = (a.k[k] || 0) + v; }); a.who.push([p.name, x.ms, x.acc]); }));
   const L = Object.values(agg).map(a => Object.assign(a, { avg: a.n ? a.ms / a.n : 0, acc: Math.round(a.ok / (a.ok + a.bad || 1) * 100) })).sort((a, b) => b.ms - a.ms).slice(0, 10); if (!L.length) return '';
@@ -91,6 +92,7 @@ const ALLOW = { home: ['guest', 'student'], learn: ['student'], review: ['studen
 function navList() { const r = role(), L = NAVS[r].slice(); if (r === 'student') L[3] = ['buddy', 'Тамагочи', 'buddy']; return L; }
 const V = {};
 function route() {
+  if (E.recovery) return recoveryView();
   let h = (location.hash || '#home').slice(1); if (!V[h]) h = 'home'; const r = role();
   if (r === 'student' && !pr()) { st.sess = null; save(); return route(); }
   if (h === 'home' && r !== 'guest' && r !== 'student') h = HOMEOF[r];
@@ -116,6 +118,51 @@ function chrome(h) {
 const GACT = { logout: () => { MP.GA && MP.GA.out(); st.sess = null; mem.it = null; mem.dItem = null; save(); document.querySelector('.menu') && document.querySelector('.menu').removeAttribute('open'); go('home'); toast('Гарлаа'); },
   fs: b => { const p = pr(); if (!p) return; p.fs = +b.dataset.v; save(); route(); },
   snd: () => { const p = pr(); if (!p) return; p.snd = p.snd === false; MP.Snd.on = p.snd !== false; save(); MP.Snd.on && MP.Snd.ok(); chrome(mem.view); } };
+/* ---------- storage safety: download, save-failure banner, recovery screen, other tabs ---------- */
+const stamp = () => new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
+function dl(name, text) { // returns false when the browser cannot download (the caller then offers copy instead)
+  try { const u = URL.createObjectURL(new Blob([text], { type: 'application/json' })), a = document.createElement('a'); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); return true; }
+  catch (e) { toast('Татаж чадсангүй. Админ хэсгийн «Бүх өгөгдлийг хуулах»-ыг ашиглана уу.'); return false; }
+}
+const SAVEMSG = { quota: 'Төхөөрөмжийн санах ой дүүрсэн тул сүүлийн өөрчлөлт хадгалагдсангүй.', denied: 'Энэ хөтөч өгөгдөл хадгалахыг зөвшөөрөхгүй байна (нууц горим байж магадгүй).', error: 'Өгөгдөл хадгалахад алдаа гарлаа.' };
+// Persistent banner while saving fails; hidden again as soon as a later save succeeds.
+function saveBar() {
+  const b = $('#savebar'); if (!b) return; const f = E.recovery ? null : E.io.fail;
+  if (!f) { if (!b.hidden) { b.hidden = true; b.innerHTML = ''; } return; }
+  b.hidden = false; b.dataset.fail = f;
+  b.innerHTML = f === 'stale' ? `<span>Энэ апп өөр цонхонд нээлттэй байж, тэнд өөрчлөлт хадгалагдлаа. Хоёулаа нэг нэгнээ дарж бичихгүйн тулд энд хадгалахыг түр зогсоолоо.</span><button class="btn sm" data-g="reload">Шинэчлэх</button>`
+    : `<span>${SAVEMSG[f] || SAVEMSG.error} Апп хаахаас өмнө хуулбар татаж аваарай. Дараагийн өөрчлөлтөөр дахин хадгалахыг оролдоно.</span><button class="btn sm" data-g="dlall">Хуулбар татах</button>`;
+}
+const WHY = { parse: 'Хадгалсан өгөгдөл гэмтсэн байна.', shape: 'Хадгалсан өгөгдлийн бүтэц танигдсангүй.', invalid: 'Хадгалсан өгөгдлийн бүтэц танигдсангүй.', version: 'Өгөгдлийг энэ аппын шинэ хувилбар хадгалсан байна. Хуудсаа шинэчилж (refresh) үзнэ үү.' };
+function recoveryView() {
+  const R = E.recovery; document.body.dataset.role = 'guest'; $('#nav').innerHTML = ''; $('#who').innerHTML = ''; $('#tabbar').innerHTML = ''; $('#tabbar').hidden = true; mem.view = 'recovery'; act = {};
+  app.innerHTML = `<section class="card recov" role="alert"><h1>Өгөгдлийг нээж чадсангүй</h1>
+    <p>${esc(WHY[R.why] || WHY.shape)}</p>
+    <p><b>Санаа зоволтгүй, юу ч устаагүй.</b> ${R.bak ? 'Өгөгдлийн хуулбарыг энэ төхөөрөмж дээр нөөцөлсөн.' : 'Өгөгдөл энэ төхөөрөмж дээр хэвээрээ байна.'} Багш эсвэл эцэг эхдээ энэ дэлгэцийг үзүүлээрэй.</p>
+    <div class="row"><button class="btn" data-g="retry">Дахин оролдох</button><button class="btn lt" data-g="dlraw">Нөөц файлыг татах</button>${R.why === 'version' ? '' : '<button class="btn lt" data-g="fresh">Шинээр эхлэх</button>'}</div>
+    ${R.bak ? `<p class="sm mut">Нөөцийн нэр: ${esc(R.bak)}</p>` : ''}</section>`;
+}
+Object.assign(GACT, {
+  dlall: () => dl(`mathlab-${stamp()}.json`, JSON.stringify(st)),
+  reload: () => location.reload(),
+  retry: () => location.reload(),
+  dlraw: () => { let raw = null; try { raw = localStorage.getItem(E.KEY); if (raw == null && E.recovery.bak) raw = localStorage.getItem(E.recovery.bak); } catch (e) { } if (raw != null && dl(`mathlab-noots-${stamp()}.json`, raw)) mem.rawSaved = raw; },
+  fresh: () => {
+    if (!E.recovery || E.recovery.why === 'version') return; // newer-version data: only a newer app may replace it
+    const guard = () => { // back up what is stored NOW (another tab may have written since we loaded); true if it is safe to overwrite
+      let raw = null; try { raw = localStorage.getItem(E.KEY); } catch (e) { } if (raw == null) return true;
+      const bak = E.backup(raw); if (bak) { E.recovery.bak = bak; return true; } return mem.rawSaved === raw; };
+    if (!guard()) return toast('Эхлээд «Нөөц файлыг татах»-аар хуулбараа аваарай.'); // the only copy must not be overwritten
+    dialog(`<h2>Шинээр эхлэх үү?</h2><p>Энэ төхөөрөмж дээр хоосон апп нээгдэнэ. Хуучин өгөгдлийн хуулбар ${E.recovery.bak ? 'төхөөрөмжийн нөөцөд' : 'таны татаж авсан файлд'} үлдэнэ.</p><div class="row"><button class="btn danger" data-d="y">Тийм, шинээр эхлэх</button><button class="btn lt" data-d="n">Болих</button></div>`,
+      { y: () => { if (!guard()) return toast('Эхлээд «Нөөц файлыг татах»-аар хуулбараа аваарай.'); E.endRecovery(); st = E.fresh(); save(); go('home'); }, n: () => { } });
+  }
+});
+// Another tab wrote the same key. Simplest safe rule: a hidden tab with nothing unsaved reloads itself; a visible tab stops
+// saving (so it cannot overwrite the other tab's newer data) and shows the banner with a reload button.
+addEventListener('storage', e => {
+  if (E.recovery || (e.key !== E.KEY && e.key !== null)) return; const unsaved = !!E.io.fail; if (!E.external(e.key === null ? null : e.newValue)) return;
+  if (document.hidden && !unsaved) return location.reload(); saveBar();
+});
 /* Орой 21 цагаас хойш: тамагочи гарч ирж унтахыг сануулна (хайраар, албадлагагүй) */
 function bedtime() { const p = pr(); if (!p || role() !== 'student') return; const pet = p.pet ? Pet.fix(p.pet) : null; MP.Snd.night();
   dialog(`<div class="gift night-g">${pet ? Pet.svg(pet, { mood: 'sleep' }) : '<span style="font-size:4rem">🌙</span>'}</div><h2>${pet ? esc(pet.name) + ': ' : ''}Оройтлоо…</h2><p>${Pet.say('шөнө')}</p><p class="sm mut">Өнөөдөр ${E.today(p)} бодлого бодсон байна. Сайн унтсан хүүхдийн тархи маргааш илүү сайн ажилладаг.</p>
@@ -434,7 +481,7 @@ function lessonView(mode) {
   freeRO(); const p = pr(), L = mem.lesson; if (!L || !MP.byId[L.id]) { mem.lesson = null; return practice(mode); }
   const id = L.id, sk = MP.byId[id], ins = E.insight(p, id), k = L.k && L.k !== 'unk' ? L.k : (ins.k || L.k), t0 = Date.now(), o = Math.floor(Math.random() * 60);
   const ex1 = pickB(id, 1, o), ex2 = pickB(id, 1, o + 7); let step = 0, shown = Math.min(1, (ex2.sol || []).length - 1);
-  const end = () => { p.log.push({ t: Date.now(), id, m: 't', ok: null, ms: Date.now() - t0 }); mem.lesson = null; save(); mem.it = null; practice(mode); Tu.changed(); };
+  const end = () => { E.logPush(p, { t: Date.now(), id, m: 't', ok: null, ms: Date.now() - t0 }); mem.lesson = null; save(); mem.it = null; practice(mode); Tu.changed(); };
   const pre = sk.p.map(x => MP.byId[x]).find(Boolean);
   const body = () => {
     if (step === 0) return `<h2>Гол санаа</h2><p class="big-tip">${sk.tip}</p>
@@ -695,8 +742,8 @@ V.teacher = function () {
   ${gl.length ? `<h2 class="sec">Жижиг бүлэг (ижил сэдэв дээр)</h2><div class="cards3">${gl.map(([id, m]) => `<div class="card"><p class="sm mut">${MP.byId[id].gr}-р анги · ${MP.byId[id].c} · ${m.length} сурагч</p><h3>${T(id)}</h3><p class="sm">${m.map(p => esc(p.name)).join(', ')}</p><button class="btn o" data-a="lesson" data-id="${id}">10–15 мин хичээлийн төлөвлөгөө</button></div>`).join('')}</div><div id="lesson"></div>` : ''}
   ${classTime(ps.map(x => x.p))}${schedCard()}
   <h2 class="sec">Хэмжилт</h2><div class="card scroll"><table class="stack"><thead><tr><th>Сурагч</th><th>Оношилгоо: эхний → сүүлийн (Т/А/Г/С)</th><th>Давтлагад санаж байсан</th><th>Тусламж хүссэн</th><th>Эргэцүүлэл</th><th>Хандлага (эхний → сүүлийн)</th></tr></thead><tbody>
-  ${ps.map(({ p }) => { const a = p.diags[0], b = p.diags[p.diags.length - 1], rt = E.retention(p), L = p.log.filter(l => l.m !== 'd'), hp = L.filter(l => l.help).length, at = x => x ? x.a.map(v => v == null ? '·' : v).join('') : '—';
-    return `<tr><td>${esc(p.name)}</td><td>${a ? MP.DKEYS.map(k => (a.st[k] ? (a.st[k].secure >= 3 ? a.st[k].secure : '&lt;3') : '—') + (b !== a && b.st[k] ? '→' + (b.st[k].secure >= 3 ? b.st[k].secure : '&lt;3') : '')).join(' / ') : '—'}</td><td>${rt.n ? Math.round(rt.ok / rt.n * 100) + '% (' + rt.n + ')' : 'давтлага хийгээгүй'}</td><td>${L.length ? Math.round(hp / L.length * 100) + '%' : '—'}</td><td>${p.refl.length}</td><td>${at(p.att[0])}${p.att.length > 1 ? ' → ' + at(p.att[p.att.length - 1]) : ''}</td></tr>`; }).join('')}</tbody></table>
+  ${ps.map(({ p }) => { const a = p.diags[0], b = p.diags[p.diags.length - 1], rt = E.retention(p), L = E.logTally(p, 'd'), hp = L.help, at = x => x ? x.a.map(v => v == null ? '·' : v).join('') : '—';
+    return `<tr><td>${esc(p.name)}</td><td>${a ? MP.DKEYS.map(k => (a.st[k] ? (a.st[k].secure >= 3 ? a.st[k].secure : '&lt;3') : '—') + (b !== a && b.st[k] ? '→' + (b.st[k].secure >= 3 ? b.st[k].secure : '&lt;3') : '')).join(' / ') : '—'}</td><td>${rt.n ? Math.round(rt.ok / rt.n * 100) + '% (' + rt.n + ')' : 'давтлага хийгээгүй'}</td><td>${L.n ? Math.round(hp / L.n * 100) + '%' : '—'}</td><td>${p.refl.length}</td><td>${at(p.att[0])}${p.att.length > 1 ? ' → ' + at(p.att[p.att.length - 1]) : ''}</td></tr>`; }).join('')}</tbody></table>
   <p class="sm mut">Давтан оношилгоо өөр бодлого ашиглана. Апп дээр зарцуулсан цаг, бодсон тоо нь сурсныг шууд хэмжихгүй. Хандлага: 3 асуулт, 2 = тийм, 1 = заримдаа, 0 = үгүй.</p></div>
   <h2 class="sec">Сурагч нэмэх</h2><div class="card">${addStudentForm()}<p class="sm mut" style="margin-top:10px">PIN, анги солих, устгах нь Админ хэсэгт. ${Object.values(st.profs).some(p => p.demo) ? '<button class="lnk" data-a="undemo">Жишээ сурагчдыг устгах</button>' : '<button class="lnk" data-a="demo">Жишээ анги нэмэх (5 сурагч)</button>'}</p></div>`;
   bindAdd(V.teacher); bindSv(); bindSched(V.teacher);
@@ -730,7 +777,7 @@ V.admin = function () {
     <p class="sm mut">Анхдагч 2400 (өдөрт ~80). Буудал бүр зорилгын 1/8. Зөвхөн зөв бодсон бодлого тоологдоно.</p>
     <h3 style="margin-top:14px">Суралцах дүрэм</h3><ul class="nice sm"><li>Түвшин бүрт эзэмшлийн тооцоо (BKT) ≥ 95%, тусламжгүй дараалсан 2+ зөв, 3+ цэвэр зөв → дараагийн түвшин.</li><li>3 алдааны дараа богино онолын хичээл (гол санаа → алхамтай жишээ → хамтдаа бодох), дараа нь «хагас бодсон» 2 жишээ.</li><li>Нэг төрлийн бодлогод 3 алдаа → тухайн сэдвийн Хялбар түвшин; Хялбар дээр 3 алдаа → суурь сэдэв, эзэмшмэгц буцна.</li><li>Давтлага 1, 3, 7, 21, 60 хоногийн дараа.</li><li>Бүх ангид тамагочи (оноогоор хувцас, эд анги, мини тоглоом); 7–12-р ангид мэдлэгийн одон орон нэмэлтээр. Орой 21 цагаас хойш тамагочи унтахыг сануулна.</li></ul></div></div>
   ${schedCard()}
-  ${ps.length ? `<h2 class="sec">Суралцсан хугацаа</h2><div class="card scroll"><table class="stack"><thead><tr><th>Сурагч</th><th>Анги</th><th>Энэ 7 хоног</th><th>Энэ сар</th><th>Нийт</th><th>Нэг бодлогод</th><th>Хамгийн их цаг зарцуулсан сэдэв</th></tr></thead><tbody>${ps.map(p => { const now = Date.now(), d0 = new Date(now); d0.setDate(1); d0.setHours(0, 0, 0, 0); const n = p.log.filter(l => l.m !== 't').length, all = E.totalMs(p), x = E.timeStats(p).find(y => MP.byId[y.id]); return `<tr><td><b>${esc(p.name)}</b></td><td>${p.gr}</td><td class="num">${hm(E.totalMs(p, E.weekStart(now)))}</td><td class="num">${hm(E.totalMs(p, d0.getTime()))}</td><td class="num">${hm(all)}</td><td class="num">${n ? secs(all / n) : '—'}</td><td>${x ? `${T(x.id)} <span class="sm mut">${hm(x.ms)}, ${x.acc}% зөв</span>` : '—'}</td></tr>`; }).join('')}</tbody></table><p class="sm mut">Сэдэв тус бүрийн дэлгэрэнгүй (алдаа, зөвлөмж) сурагчийн «Тайлан» хэсэгт.</p></div>${classTime(ps)}` : ''}
+  ${ps.length ? `<h2 class="sec">Суралцсан хугацаа</h2><div class="card scroll"><table class="stack"><thead><tr><th>Сурагч</th><th>Анги</th><th>Энэ 7 хоног</th><th>Энэ сар</th><th>Нийт</th><th>Нэг бодлогод</th><th>Хамгийн их цаг зарцуулсан сэдэв</th></tr></thead><tbody>${ps.map(p => { const now = Date.now(), d0 = new Date(now); d0.setDate(1); d0.setHours(0, 0, 0, 0); const n = E.logTally(p, 't').n, all = E.totalMs(p), x = E.timeStats(p).find(y => MP.byId[y.id]); return `<tr><td><b>${esc(p.name)}</b></td><td>${p.gr}</td><td class="num">${hm(E.totalMs(p, E.weekStart(now)))}</td><td class="num">${hm(E.totalMs(p, d0.getTime()))}</td><td class="num">${hm(all)}</td><td class="num">${n ? secs(all / n) : '—'}</td><td>${x ? `${T(x.id)} <span class="sm mut">${hm(x.ms)}, ${x.acc}% зөв</span>` : '—'}</td></tr>`; }).join('')}</tbody></table><p class="sm mut">Сэдэв тус бүрийн дэлгэрэнгүй (алдаа, зөвлөмж) сурагчийн «Тайлан» хэсэгт.</p></div>${classTime(ps)}` : ''}
   <h2 class="sec">Өгөгдөл</h2><div class="card"><p class="sm">Өгөгдөл зөвхөн энэ хөтөч дээр. Өөр төхөөрөмж рүү шилжүүлэх эсвэл нөөцлөхдөө хуулж аваад, нөгөө талд буулгана.</p>
   <div class="row"><button class="btn o" data-a="copy">Бүх өгөгдлийг хуулах</button><button class="btn lt" data-a="imp">Буулгасныг оруулах</button>${ps.some(p => p.demo) ? '<button class="btn lt" data-a="undemo">Жишээ сурагчдыг устгах</button>' : '<button class="btn lt" data-a="demo">Жишээ анги нэмэх</button>'}<button class="btn lt danger" data-a="wipe">Бүгдийг устгах</button></div>
   <textarea id="io" aria-label="Өгөгдөл JSON" placeholder="Энд JSON буулгана" style="margin-top:12px"></textarea></div>`;
@@ -747,7 +794,9 @@ V.admin = function () {
   act.demo = () => { demoClass(); save(); toast('5 жишээ сурагч нэмэгдлээ'); V.admin(); };
   act.undemo = () => { Object.keys(st.profs).forEach(id => { if (st.profs[id].demo) delete st.profs[id]; }); if (!st.profs[st.cur]) st.cur = null; save(); V.admin(); };
   act.copy = () => { const s = JSON.stringify(st); $('#io').value = s; if (navigator.clipboard) navigator.clipboard.writeText(s).then(() => toast('Хуулагдлаа'), () => toast('Доорх талбараас гараар хуулна уу')); else toast('Доорх талбараас гараар хуулна уу'); };
-  act.imp = () => { try { const o = JSON.parse($('#io').value); if (!o || o.v !== 1 || typeof o.profs !== 'object') throw 0; let n = 0; Object.values(o.profs).forEach(p => { if (p && typeof p.id === 'string' && p.name && p.sk && Array.isArray(p.log) && MP.GRADES.includes(+p.gr)) { p.gr = +p.gr; p.id = p.id.replace(/[^\w]/g, ''); p.name = String(p.name).slice(0, 30); p.interests = (p.interests || []).filter(x => INT[x]); if (p.pet && !Pet.KINDS[p.pet.kind]) p.pet = null; st.profs[p.id] = p; n++; } }); E.save(st); st = E.load(); toast(n + ' сурагчийн өгөгдөл орлоо'); V.admin(); } catch (e) { toast('JSON буруу байна'); } };
+  act.imp = () => { try { const o = JSON.parse($('#io').value); if (!o || o.v !== 1 || typeof o.profs !== 'object') throw 0; let n = 0; Object.values(o.profs).forEach(p => { if (p && typeof p.id === 'string' && p.name && p.sk && Array.isArray(p.log) && MP.GRADES.includes(+p.gr)) { p.gr = +p.gr; p.id = p.id.replace(/[^\w]/g, ''); p.name = String(p.name).slice(0, 30); p.interests = (p.interests || []).filter(x => INT[x]); st.profs[p.id] = E.normProf(p, p.id); n++; } });
+    if (!save()) { toast(`${n} сурагчийн өгөгдлийг энэ төхөөрөмжид хадгалж чадсангүй. Дээрх анхааруулгыг уншина уу.`); return V.admin(); } // keep it in memory, banner explains
+    st = E.load(); toast(n + ' сурагчийн өгөгдөл орлоо'); V.admin(); } catch (e) { toast('JSON буруу байна'); } };
   act.wipe = () => dialog('<h2>Энэ төхөөрөмж дээрх БҮХ өгөгдлийг устгах уу?</h2><p>Бүх сурагч, багш, PIN, тохиргоо устна. Буцаах боломжгүй.</p><div class="row"><button class="btn danger" data-d="y">Бүгдийг устгах</button><button class="btn lt" data-d="n">Болих</button></div>', { y: () => { st = E.fresh(); save(); go('home'); }, n: () => { } });
 };
 

@@ -35,7 +35,31 @@ Pet.CATS = { wear: 'Хувцас, чимэг', col: 'Өнгө', bot: 'Робот
 Pet.item = id => Pet.SHOP.find(x => x[1] === id);
 Pet.forKind = (cat, kind) => cat === 'bot' ? kind === 'robot' : cat === 'hm' ? kind === 'hiimori' : true;
 Pet.newPet = (kind, name) => ({ kind, name: String(name || Pet.KINDS[kind].n).slice(0, 20), xp: 0, food: 0, acc: [], wear: [], born: Date.now(), fed: 0, col: 'base', bg: 'tal', joy: 70, jt: Date.now(), car: false, fly: false, best: {} });
-Pet.fix = pet => { if (!pet) return pet; pet.acc = pet.acc || []; pet.wear = pet.wear || []; pet.col = pet.col || 'base'; pet.bg = pet.bg || 'tal'; if (pet.joy == null) { pet.joy = 70; pet.jt = Date.now(); } pet.best = pet.best || {}; return pet; };
+/* Repair a pet in place without ever throwing. A healthy pet is left untouched. kind must be a known key (an unknown one is
+   kept in `kindRaw` and the pet is shown as a lamb; once a build knows `kindRaw`, the original kind comes back); numbers are coerced; inventory keeps every string id, including ids this
+   build does not sell (they are ignored when drawing). fx.n counts repairs (optional, used by E.normProf). */
+Pet.fix = (pet, fx) => {
+  fx = fx || { n: 0 }; if (!pet || typeof pet !== 'object' || Array.isArray(pet)) return pet;
+  try {
+    const own = k => Object.prototype.hasOwnProperty.call(pet, k), fin = x => typeof x === 'number' && isFinite(x);
+    ['__proto__', 'constructor', 'prototype'].forEach(k => { if (own(k)) { delete pet[k]; fx.n++; } });
+    const known = k => typeof k === 'string' && Object.prototype.hasOwnProperty.call(Pet.KINDS, k);
+    if (pet.kindRaw !== undefined && known(pet.kindRaw)) { pet.kind = pet.kindRaw; delete pet.kindRaw; fx.n++; } // this build knows the kind again
+    if (!known(pet.kind)) { if (pet.kindRaw === undefined) pet.kindRaw = pet.kind; pet.kind = 'hurga'; fx.n++; }
+    if (typeof pet.name !== 'string') { pet.name = fin(pet.name) ? String(pet.name) : Pet.KINDS[pet.kind].n; fx.n++; } else if (pet.name.length > 20) { pet.name = pet.name.slice(0, 20); fx.n++; }
+    const num = (k, d, keep) => { const v = pet[k]; if (v === undefined) { if (!keep) pet[k] = d; return; } if (fin(v) && v >= 0) return; const n = typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN; pet[k] = isFinite(n) && n >= 0 ? n : d; fx.n++; };
+    num('xp', 0); num('food', 0); num('fed', 0, true); num('born', 0, true);
+    ['acc', 'wear'].forEach(k => { const v = pet[k]; if (!Array.isArray(v)) { if (v !== undefined) fx.n++; pet[k] = []; return; } const o = v.filter(x => typeof x === 'string'); if (o.length !== v.length) { pet[k] = o; fx.n++; } });
+    if (typeof pet.col !== 'string' || !pet.col) { if (pet.col !== undefined) fx.n++; pet.col = 'base'; }
+    if (typeof pet.bg !== 'string' || !pet.bg) { if (pet.bg !== undefined) fx.n++; pet.bg = 'tal'; }
+    if (pet.joy == null) { pet.joy = 70; pet.jt = Date.now(); } else if (!fin(pet.joy)) { const n = Number(pet.joy); pet.joy = isFinite(n) ? n : 70; fx.n++; }
+    if (pet.jt !== undefined && !fin(pet.jt)) { const n = Number(pet.jt); pet.jt = isFinite(n) ? n : Date.now(); fx.n++; }
+    ['car', 'fly', 'nap'].forEach(k => { if (pet[k] !== undefined && typeof pet[k] !== 'boolean') { pet[k] = !!pet[k]; fx.n++; } });
+    if (!pet.best || typeof pet.best !== 'object' || Array.isArray(pet.best)) { if (pet.best !== undefined) fx.n++; pet.best = {}; }
+    Object.keys(pet.best).forEach(k => { const v = pet.best[k]; if (['__proto__', 'constructor', 'prototype'].includes(k)) { delete pet.best[k]; fx.n++; return; } if (fin(v)) return; const n = Number(v); if (typeof v === 'string' && v.trim() !== '' && isFinite(n)) pet.best[k] = n; else delete pet.best[k]; fx.n++; });
+  } catch (e) { fx.n++; }
+  return pet;
+};
 Pet.has = (pet, id) => pet.acc.includes(id) || (id === 'car' && pet.kind === 'robot' && Pet.stage(pet.xp) >= 3) || (id === 'fly' && pet.kind === 'hiimori' && Pet.stage(pet.xp) >= 3);
 /* баяр: өдөрт 8 оноогоор аажмаар буурна, гэхдээ хэзээ ч 25-аас доош орохгүй (гуниглахгүй) */
 Pet.joy = pet => Math.max(25, Math.min(100, Math.round((pet.joy == null ? 70 : pet.joy) - (Date.now() - (pet.jt || Date.now())) / 864e5 * 8)));

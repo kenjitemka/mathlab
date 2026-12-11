@@ -112,6 +112,8 @@ details{border-top:1px solid var(--line);padding:12px 0}summary{cursor:pointer;f
 .fg .face,.fg .frame{fill:var(--paper);stroke:var(--ink);stroke-width:2}.fg .hand{stroke:var(--ink);stroke-width:4;stroke-linecap:round}.fg .hand.h{stroke-width:6}
 .fg .va,.fg .vb{fill:color-mix(in srgb,var(--yel) 30%,transparent);stroke:var(--ink);stroke-width:2}.fg .vb{fill:color-mix(in srgb,var(--grn) 18%,transparent)}
 .scroll{overflow-x:auto}
+.savebar{position:sticky;top:0;z-index:11;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;padding:10px 16px;background:var(--redS);color:var(--ink);border-bottom:2px solid var(--red);font-weight:700}.savebar[hidden]{display:none}
+.recov{max-width:620px;margin:24px auto}.recov .row{flex-wrap:wrap;gap:10px}
 .toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--paper);padding:12px 18px;border-radius:14px;font-weight:700;z-index:12;max-width:calc(100vw - 32px)}
 .dlg{position:fixed;inset:0;background:#0b1030a0;display:grid;place-items:center;z-index:11;padding:16px;overflow:auto}.dlg .card{max-width:480px;width:100%}
 /* нүүр хуудас */
@@ -286,6 +288,7 @@ details{border-top:1px solid var(--line);padding:12px 0}summary{cursor:pointer;f
 <a class="logo" href="#home" aria-label="Mathlab нүүр"><svg viewBox="0 0 30 30" aria-hidden="true"><path d="M7 3v24M23 3v24" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="M7 9h16M7 15h16M7 21h16" stroke="#ffc53d" stroke-width="3"/><circle cx="23" cy="3.5" r="3" fill="#e0353a"/></svg>Mathlab</a>
 <nav id="nav" aria-label="Үндсэн цэс"></nav><div class="who" id="who"></div>
 </div></header>
+<div id="savebar" class="savebar" role="alert" hidden></div>
 <main id="app"><p>Ачаалж байна…</p></main>
 <nav id="tabbar" aria-label="Сурагчийн цэс" hidden></nav>
 <script src="js/core.js"></script>

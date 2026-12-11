@@ -1,6 +1,12 @@
 // Shared test harness: deterministic clock + RNG, in-memory localStorage, stub DOM, and loader for the real js/*.js.
 // Not a suite (no .test.js suffix), so test/run.js does not execute it directly.
 'use strict';
+// Workaround for a V8 crash in Node 24.14 (not in our code): ~1-5% of ui.smoke runs died with SIGSEGV inside GC root
+// marking (ClearStaleLeftTrimmedPointerVisitor <- InternalFrame::Iterate <- Runtime_StackGuardWithGap <-
+// Builtins_BaselineOutOfLinePrologue): a Sparkplug-compiled function took a GC interrupt in its prologue and the GC read
+// Smi 7 (0xe) as a pointer. Measured with scratchpad loops: 14/300 crashes as-is, 0/300 with Sparkplug off, same code.
+// Must run before any vm-loaded code is compiled. Remove when the bug is fixed upstream (re-run the 300-run loop).
+require('v8').setFlagsFromString('--no-sparkplug');
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const JS = path.join(__dirname, '..', 'js');
 const RealDate = Date;
@@ -23,7 +29,8 @@ function installDeterminism(seed, start) {
 
 function installStorage() {
   const store = {};
-  globalThis.localStorage = { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; }, _s: store };
+  globalThis.localStorage = { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; }, _s: store,
+    get length() { return Object.keys(store).length; }, key: i => Object.keys(store)[i] ?? null };
   return store;
 }
 
@@ -44,7 +51,7 @@ function installDOM() {
   }
   function sub(k) { return els[k] || (els[k] = el(k)); }
   const g = globalThis; g.window = g; g.self = g;
-  g.document = { querySelector: s => sub(s), querySelectorAll: () => [], getElementById: id => sub('#' + id), createElement: t => el('new:' + t), addEventListener() { }, removeEventListener() { },
+  g.document = { querySelector: s => sub(s), querySelectorAll: () => [], getElementById: id => sub('#' + id), createElement: t => el('new:' + t), addEventListener: (t, f) => { (listeners['doc:' + t] = listeners['doc:' + t] || []).push(f); }, removeEventListener() { },
     body: Object.assign(el('body'), { dataset: {} }), documentElement: Object.assign(el('html'), { dataset: {} }), head: el('head'), hidden: false };
   g.addEventListener = (t, f) => { (listeners[t] = listeners[t] || []).push(f); };
   g.removeEventListener = () => { };

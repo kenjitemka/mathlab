@@ -1,0 +1,1782 @@
+{
+ "v": 1,
+ "profs": {
+  "p1x": {
+   "id": "p1x",
+   "name": "Болд",
+   "gr": 5,
+   "interests": [
+    "sport",
+    "animals"
+   ],
+   "created": 1789344000000,
+   "sk": {
+    "g3_place": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g3_compare": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g3_round": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g3_count": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g3_add": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g3_sub": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g3_missing": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g3_word": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g3_money": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g3_mult": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g3_mul10": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g3_mul2x1": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g3_div": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g3_divis": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g3_frac_id": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g3_frac_cmp": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g3_frac_add": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g3_frac_of": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g3_angle": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g3_tri": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g3_solid": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g3_sym": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g3_pos": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g3_len": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g3_area": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g3_perim": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g3_time": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g3_dur": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g3_carroll": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g3_bar": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g3_picto": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g4_place": {
+     "st": "gap",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0,
+     "dg": "weak"
+    },
+    "g4_round": {
+     "st": "gap",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0,
+     "dg": "weak"
+    },
+    "g4_addsub": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g4_eq": {
+     "st": "gap",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0,
+     "dg": "gap"
+    },
+    "g4_pattern": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g4_mul": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g4_div": {
+     "st": "gap",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0,
+     "dg": "weak"
+    },
+    "g4_divis": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g4_order": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g4_neg": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g4_mixed": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g4_mixed_add": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g4_dec": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g4_dec_add": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g4_ratio": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g4_word": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g4_protr": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g4_tri_sum": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g4_quad_sum": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g4_solid": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g4_coord": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g4_transl": {
+     "st": "gap",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0,
+     "dg": "weak"
+    },
+    "g4_meas": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g4_area": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g4_vol": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g4_time": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g4_bar": {
+     "st": "gap",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0,
+     "dg": "weak"
+    },
+    "g4_chance": {
+     "st": "gap",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0,
+     "dg": "weak"
+    },
+    "g5_big": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g5_eq2": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    }
+   },
+   "seen": {
+    "g5_big|2": [
+     64
+    ],
+    "g5_eq2|2": [
+     136
+    ],
+    "g4_place|2": [
+     64
+    ],
+    "g4_place|1": [
+     62
+    ],
+    "g4_round|2": [
+     2
+    ],
+    "g4_round|1": [
+     246
+    ],
+    "g4_addsub|2": [
+     84
+    ],
+    "g4_eq|2": [
+     84
+    ],
+    "g4_eq|1": [
+     158
+    ],
+    "g3_missing|2": [
+     240
+    ],
+    "g4_pattern|2": [
+     140
+    ],
+    "g4_mul|2": [
+     122
+    ],
+    "g4_div|2": [
+     122
+    ],
+    "g4_div|1": [
+     94
+    ],
+    "g4_divis|2": [
+     214
+    ],
+    "g4_order|2": [
+     140
+    ],
+    "g4_neg|2": [
+     146
+    ],
+    "g4_mixed|2": [
+     180
+    ],
+    "g4_mixed_add|2": [
+     106
+    ],
+    "g4_dec|2": [
+     88
+    ],
+    "g4_dec_add|2": [
+     236
+    ],
+    "g4_ratio|2": [
+     166
+    ],
+    "g4_word|2": [
+     230
+    ],
+    "g4_protr|2": [
+     28
+    ],
+    "g4_tri_sum|2": [
+     248
+    ],
+    "g4_quad_sum|2": [
+     14
+    ],
+    "g4_solid|2": [
+     16
+    ],
+    "g4_transl|2": [
+     224
+    ],
+    "g4_transl|1": [
+     46
+    ],
+    "g4_coord|2": [
+     26
+    ],
+    "g4_meas|2": [
+     226
+    ],
+    "g4_area|2": [
+     24
+    ],
+    "g4_vol|2": [
+     192
+    ],
+    "g4_time|2": [
+     232
+    ],
+    "g4_bar|2": [
+     92
+    ],
+    "g4_bar|1": [
+     72
+    ],
+    "g4_chance|2": [
+     34
+    ],
+    "g4_chance|1": [
+     84
+    ]
+   },
+   "stack": [],
+   "probe": null,
+   "cur": null,
+   "diags": [
+    {
+     "t": 1789344304000,
+     "v": 2,
+     "round": 0,
+     "items": 38,
+     "k": {
+      "cal": 2,
+      "ord": 1,
+      "not": 4,
+      "read": 1
+     },
+     "read": 1,
+     "idk": 0,
+     "gr": 5,
+     "upto": 1,
+     "all": false,
+     "map": {
+      "g5_big": "ok",
+      "g5_eq2": "ok",
+      "g4_place": "weak",
+      "g4_round": "weak",
+      "g4_addsub": "ok",
+      "g4_eq": "gap",
+      "g3_missing": "ok",
+      "g4_pattern": "ok",
+      "g4_mul": "ok",
+      "g4_div": "weak",
+      "g4_divis": "ok",
+      "g4_order": "ok",
+      "g4_neg": "ok",
+      "g4_mixed": "ok",
+      "g4_mixed_add": "ok",
+      "g4_dec": "ok",
+      "g4_dec_add": "ok",
+      "g4_ratio": "ok",
+      "g4_word": "ok",
+      "g4_protr": "ok",
+      "g4_tri_sum": "ok",
+      "g4_quad_sum": "ok",
+      "g4_solid": "ok",
+      "g4_transl": "weak",
+      "g4_coord": "ok",
+      "g4_meas": "ok",
+      "g4_area": "ok",
+      "g4_vol": "ok",
+      "g4_time": "ok",
+      "g4_bar": "weak",
+      "g4_chance": "weak"
+     },
+     "ms": {
+      "g5_big": 8000,
+      "g5_eq2": 8000,
+      "g4_place": 16000,
+      "g4_round": 16000,
+      "g4_addsub": 8000,
+      "g4_eq": 16000,
+      "g3_missing": 8000,
+      "g4_pattern": 8000,
+      "g4_mul": 8000,
+      "g4_div": 16000,
+      "g4_divis": 8000,
+      "g4_order": 8000,
+      "g4_neg": 8000,
+      "g4_mixed": 8000,
+      "g4_mixed_add": 8000,
+      "g4_dec": 8000,
+      "g4_dec_add": 8000,
+      "g4_ratio": 8000,
+      "g4_word": 8000,
+      "g4_protr": 8000,
+      "g4_tri_sum": 8000,
+      "g4_quad_sum": 8000,
+      "g4_solid": 8000,
+      "g4_transl": 16000,
+      "g4_coord": 8000,
+      "g4_meas": 8000,
+      "g4_area": 8000,
+      "g4_vol": 8000,
+      "g4_time": 8000,
+      "g4_bar": 16000,
+      "g4_chance": 16000
+     },
+     "q": [
+      {
+       "id": "g5_big",
+       "why": "gr",
+       "par": null,
+       "res": "ok"
+      },
+      {
+       "id": "g5_eq2",
+       "why": "gr",
+       "par": null,
+       "res": "ok"
+      },
+      {
+       "id": "g4_place",
+       "why": "prev",
+       "par": null,
+       "res": "weak"
+      },
+      {
+       "id": "g4_round",
+       "why": "prev",
+       "par": null,
+       "res": "weak"
+      },
+      {
+       "id": "g4_addsub",
+       "why": "prev",
+       "par": null,
+       "res": "ok"
+      },
+      {
+       "id": "g4_eq",
+       "why": "prev",
+       "par": null,
+       "res": "gap"
+      },
+      {
+       "id": "g3_missing",
+       "why": "pre",
+       "par": "g4_eq",
+       "res": "ok"
+      },
+      {
+       "id": "g4_pattern",
+       "why": "prev",
+       "par": null,
+       "res": "ok"
+      },
+      {
+       "id": "g4_mul",
+       "why": "prev",
+       "par": null,
+       "res": "ok"
+      },
+      {
+       "id": "g4_div",
+       "why": "prev",
+       "par": null,
+       "res": "weak"
+      },
+      {
+       "id": "g4_divis",
+       "why": "prev",
+       "par": null,
+       "res": "ok"
+      },
+      {
+       "id": "g4_order",
+       "why": "prev",
+       "par": null,
+       "res": "ok"
+      },
+      {
+       "id": "g4_neg",
+       "why": "prev",
+       "par": null,
+       "res": "ok"
+      },
+      {
+       "id": "g4_mixed",
+       "why": "prev",
+       "par": null,
+       "res": "ok"
+      },
+      {
+       "id": "g4_mixed_add",
+       "why": "prev",
+       "par": null,
+       "res": "ok"
+      },
+      {
+       "id": "g4_dec",
+       "why": "prev",
+       "par": null,
+       "res": "ok"
+      },
+      {
+       "id": "g4_dec_add",
+       "why": "prev",
+       "par": null,
+       "res": "ok"
+      },
+      {
+       "id": "g4_ratio",
+       "why": "prev",
+       "par": null,
+       "res": "ok"
+      },
+      {
+       "id": "g4_word",
+       "why": "prev",
+       "par": null,
+       "res": "ok"
+      },
+      {
+       "id": "g4_protr",
+       "why": "prev",
+       "par": null,
+       "res": "ok"
+      },
+      {
+       "id": "g4_tri_sum",
+       "why": "prev",
+       "par": null,
+       "res": "ok"
+      },
+      {
+       "id": "g4_quad_sum",
+       "why": "prev",
+       "par": null,
+       "res": "ok"
+      },
+      {
+       "id": "g4_solid",
+       "why": "prev",
+       "par": null,
+       "res": "ok"
+      },
+      {
+       "id": "g4_transl",
+       "why": "prev",
+       "par": null,
+       "res": "weak"
+      },
+      {
+       "id": "g4_coord",
+       "why": "prev",
+       "par": null,
+       "res": "ok"
+      },
+      {
+       "id": "g4_meas",
+       "why": "prev",
+       "par": null,
+       "res": "ok"
+      },
+      {
+       "id": "g4_area",
+       "why": "prev",
+       "par": null,
+       "res": "ok"
+      },
+      {
+       "id": "g4_vol",
+       "why": "prev",
+       "par": null,
+       "res": "ok"
+      },
+      {
+       "id": "g4_time",
+       "why": "prev",
+       "par": null,
+       "res": "ok"
+      },
+      {
+       "id": "g4_bar",
+       "why": "prev",
+       "par": null,
+       "res": "weak"
+      },
+      {
+       "id": "g4_chance",
+       "why": "prev",
+       "par": null,
+       "res": "weak"
+      }
+     ],
+     "st": {
+      "N": {
+       "secure": 5,
+       "top": 5,
+       "gaps": [
+        "g4_place",
+        "g4_round",
+        "g4_div"
+       ],
+       "n": 13
+      },
+      "A": {
+       "secure": 3,
+       "top": 5,
+       "gaps": [
+        "g4_eq"
+       ],
+       "n": 6
+      },
+      "G": {
+       "secure": 5,
+       "top": 5,
+       "gaps": [
+        "g4_transl"
+       ],
+       "n": 10
+      },
+      "S": {
+       "secure": 5,
+       "top": 5,
+       "gaps": [
+        "g4_bar",
+        "g4_chance"
+       ],
+       "n": 2
+      }
+     }
+    }
+   ],
+   "dg": null,
+   "log": [
+    {
+     "t": 1789344008000,
+     "id": "g5_big",
+     "lv": 2,
+     "ok": true,
+     "k": null,
+     "m": "d",
+     "ms": 8000,
+     "idk": false
+    },
+    {
+     "t": 1789344016000,
+     "id": "g5_eq2",
+     "lv": 2,
+     "ok": true,
+     "k": null,
+     "m": "d",
+     "ms": 8000,
+     "idk": false
+    },
+    {
+     "t": 1789344024000,
+     "id": "g4_place",
+     "lv": 2,
+     "ok": false,
+     "k": "cal",
+     "m": "d",
+     "ms": 8000,
+     "idk": false
+    },
+    {
+     "t": 1789344032000,
+     "id": "g4_place",
+     "lv": 1,
+     "ok": true,
+     "k": null,
+     "m": "d",
+     "ms": 8000,
+     "idk": false
+    },
+    {
+     "t": 1789344040000,
+     "id": "g4_round",
+     "lv": 2,
+     "ok": false,
+     "k": "ord",
+     "m": "d",
+     "ms": 8000,
+     "idk": false
+    },
+    {
+     "t": 1789344048000,
+     "id": "g4_round",
+     "lv": 1,
+     "ok": true,
+     "k": null,
+     "m": "d",
+     "ms": 8000,
+     "idk": false
+    },
+    {
+     "t": 1789344056000,
+     "id": "g4_addsub",
+     "lv": 2,
+     "ok": true,
+     "k": null,
+     "m": "d",
+     "ms": 8000,
+     "idk": false
+    },
+    {
+     "t": 1789344064000,
+     "id": "g4_eq",
+     "lv": 2,
+     "ok": false,
+     "k": "not",
+     "m": "d",
+     "ms": 8000,
+     "idk": false
+    },
+    {
+     "t": 1789344072000,
+     "id": "g4_eq",
+     "lv": 1,
+     "ok": false,
+     "k": "not",
+     "m": "d",
+     "ms": 8000,
+     "idk": false
+    },
+    {
+     "t": 1789344080000,
+     "id": "g3_missing",
+     "lv": 2,
+     "ok": true,
+     "k": null,
+     "m": "d",
+     "ms": 8000,
+     "idk": false
+    },
+    {
+     "t": 1789344088000,
+     "id": "g4_pattern",
+     "lv": 2,
+     "ok": true,
+     "k": null,
+     "m": "d",
+     "ms": 8000,
+     "idk": false
+    },
+    {
+     "t": 1789344096000,
+     "id": "g4_mul",
+     "lv": 2,
+     "ok": true,
+     "k": null,
+     "m": "d",
+     "ms": 8000,
+     "idk": false
+    },
+    {
+     "t": 1789344104000,
+     "id": "g4_div",
+     "lv": 2,
+     "ok": false,
+     "k": "not",
+     "m": "d",
+     "ms": 8000,
+     "idk": false
+    },
+    {
+     "t": 1789344112000,
+     "id": "g4_div",
+     "lv": 1,
+     "ok": true,
+     "k": null,
+     "m": "d",
+     "ms": 8000,
+     "idk": false
+    },
+    {
+     "t": 1789344120000,
+     "id": "g4_divis",
+     "lv": 2,
+     "ok": true,
+     "k": null,
+     "m": "d",
+     "ms": 8000,
+     "idk": false
+    },
+    {
+     "t": 1789344128000,
+     "id": "g4_order",
+     "lv": 2,
+     "ok": true,
+     "k": null,
+     "m": "d",
+     "ms": 8000,
+     "idk": false
+    },
+    {
+     "t": 1789344136000,
+     "id": "g4_neg",
+     "lv": 2,
+     "ok": true,
+     "k": null,
+     "m": "d",
+     "ms": 8000,
+     "idk": false
+    },
+    {
+     "t": 1789344144000,
+     "id": "g4_mixed",
+     "lv": 2,
+     "ok": true,
+     "k": null,
+     "m": "d",
+     "ms": 8000,
+     "idk": false
+    },
+    {
+     "t": 1789344152000,
+     "id": "g4_mixed_add",
+     "lv": 2,
+     "ok": true,
+     "k": null,
+     "m": "d",
+     "ms": 8000,
+     "idk": false
+    },
+    {
+     "t": 1789344160000,
+     "id": "g4_dec",
+     "lv": 2,
+     "ok": true,
+     "k": null,
+     "m": "d",
+     "ms": 8000,
+     "idk": false
+    },
+    {
+     "t": 1789344168000,
+     "id": "g4_dec_add",
+     "lv": 2,
+     "ok": true,
+     "k": null,
+     "m": "d",
+     "ms": 8000,
+     "idk": false
+    },
+    {
+     "t": 1789344176000,
+     "id": "g4_ratio",
+     "lv": 2,
+     "ok": true,
+     "k": null,
+     "m": "d",
+     "ms": 8000,
+     "idk": false
+    },
+    {
+     "t": 1789344184000,
+     "id": "g4_word",
+     "lv": 2,
+     "ok": true,
+     "k": null,
+     "m": "d",
+     "ms": 8000,
+     "idk": false
+    },
+    {
+     "t": 1789344192000,
+     "id": "g4_protr",
+     "lv": 2,
+     "ok": true,
+     "k": null,
+     "m": "d",
+     "ms": 8000,
+     "idk": false
+    },
+    {
+     "t": 1789344200000,
+     "id": "g4_tri_sum",
+     "lv": 2,
+     "ok": true,
+     "k": null,
+     "m": "d",
+     "ms": 8000,
+     "idk": false
+    },
+    {
+     "t": 1789344208000,
+     "id": "g4_quad_sum",
+     "lv": 2,
+     "ok": true,
+     "k": null,
+     "m": "d",
+     "ms": 8000,
+     "idk": false
+    },
+    {
+     "t": 1789344216000,
+     "id": "g4_solid",
+     "lv": 2,
+     "ok": true,
+     "k": null,
+     "m": "d",
+     "ms": 8000,
+     "idk": false
+    },
+    {
+     "t": 1789344224000,
+     "id": "g4_transl",
+     "lv": 2,
+     "ok": false,
+     "k": "cal",
+     "m": "d",
+     "ms": 8000,
+     "idk": false
+    },
+    {
+     "t": 1789344232000,
+     "id": "g4_transl",
+     "lv": 1,
+     "ok": true,
+     "k": null,
+     "m": "d",
+     "ms": 8000,
+     "idk": false
+    },
+    {
+     "t": 1789344240000,
+     "id": "g4_coord",
+     "lv": 2,
+     "ok": true,
+     "k": null,
+     "m": "d",
+     "ms": 8000,
+     "idk": false
+    },
+    {
+     "t": 1789344248000,
+     "id": "g4_meas",
+     "lv": 2,
+     "ok": true,
+     "k": null,
+     "m": "d",
+     "ms": 8000,
+     "idk": false
+    },
+    {
+     "t": 1789344256000,
+     "id": "g4_area",
+     "lv": 2,
+     "ok": true,
+     "k": null,
+     "m": "d",
+     "ms": 8000,
+     "idk": false
+    },
+    {
+     "t": 1789344264000,
+     "id": "g4_vol",
+     "lv": 2,
+     "ok": true,
+     "k": null,
+     "m": "d",
+     "ms": 8000,
+     "idk": false
+    },
+    {
+     "t": 1789344272000,
+     "id": "g4_time",
+     "lv": 2,
+     "ok": true,
+     "k": null,
+     "m": "d",
+     "ms": 8000,
+     "idk": false
+    },
+    {
+     "t": 1789344280000,
+     "id": "g4_bar",
+     "lv": 2,
+     "ok": false,
+     "k": "not",
+     "m": "d",
+     "ms": 8000,
+     "idk": false
+    },
+    {
+     "t": 1789344288000,
+     "id": "g4_bar",
+     "lv": 1,
+     "ok": true,
+     "k": null,
+     "m": "d",
+     "ms": 8000,
+     "idk": false
+    },
+    {
+     "t": 1789344296000,
+     "id": "g4_chance",
+     "lv": 2,
+     "ok": false,
+     "k": "read",
+     "m": "d",
+     "ms": 8000,
+     "idk": false
+    },
+    {
+     "t": 1789344304000,
+     "id": "g4_chance",
+     "lv": 1,
+     "ok": true,
+     "k": null,
+     "m": "d",
+     "ms": 8000,
+     "idk": false
+    }
+   ],
+   "flags": [],
+   "refl": [],
+   "att": [],
+   "last": 1789344304000,
+   "cnt": {},
+   "tot": 0,
+   "pet": null,
+   "pin": null,
+   "ppin": null,
+   "goal": {
+    "daily": 0,
+    "days": []
+   },
+   "opt": {},
+   "pts": 50,
+   "ptsAll": 50
+  }
+ },
+ "cur": "p1x",
+ "auth": {
+  "admin": null,
+  "teachers": [],
+  "salt": "fixedsalt"
+ },
+ "set": {
+  "month": 2400,
+  "yr": {}
+ },
+ "sess": {
+  "role": "student",
+  "id": "p1x",
+  "t": 1789344304000
+ }
+}

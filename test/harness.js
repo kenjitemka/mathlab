@@ -1,0 +1,69 @@
+// Shared test harness: deterministic clock + RNG, in-memory localStorage, stub DOM, and loader for the real js/*.js.
+// Not a suite (no .test.js suffix), so test/run.js does not execute it directly.
+'use strict';
+const fs = require('fs'), path = require('path'), vm = require('vm');
+const JS = path.join(__dirname, '..', 'js');
+const RealDate = Date;
+
+// Fixed instant used by every fixture and by the smoke test (Mon 2026-09-14 10:00 Ulaanbaatar time).
+const NOW = RealDate.UTC(2026, 8, 14, 2, 0, 0);
+
+function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+// Install a controllable clock and a seeded Math.random into this process.
+function installDeterminism(seed, start) {
+  const clock = { t: start == null ? NOW : start };
+  globalThis.Date = class extends RealDate {
+    constructor(...a) { if (a.length) super(...a); else super(clock.t); }
+    static now() { return clock.t; }
+  };
+  Math.random = mulberry32(seed == null ? 1 : seed);
+  return clock;
+}
+
+function installStorage() {
+  const store = {};
+  globalThis.localStorage = { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; }, _s: store };
+  return store;
+}
+
+// Minimal DOM: every selector yields a sticky element whose innerHTML can be read back.
+function installDOM() {
+  const listeners = {}, els = {};
+  function el(name) {
+    const L = {};
+    const o = { _n: name, innerHTML: '', textContent: '', value: '', hidden: false, dataset: {}, style: { setProperty() { }, cssText: '' },
+      classList: { add() { }, remove() { }, toggle() { }, contains() { return false; } }, children: [], isConnected: true, offsetWidth: 0, width: 300, height: 150,
+      addEventListener(t, f) { (L[t] = L[t] || []).push(f); }, removeEventListener() { }, _L: L, removeAttribute() { }, setAttribute() { }, getAttribute() { return null; },
+      append() { }, appendChild() { }, remove() { }, focus() { }, blur() { }, click() { }, scrollIntoView() { }, insertAdjacentHTML(_, h) { o.innerHTML += h; },
+      querySelector(s) { return sub(name + ' ' + s); }, querySelectorAll() { return []; }, closest() { return null; }, matches() { return false; }, requestSubmit() { },
+      getContext() { return new Proxy(function () { }, { get: (_, k) => (k === 'canvas' ? o : () => ({ addColorStop() { }, width: 0 })), set: () => true, apply: () => undefined }); },
+      getBoundingClientRect() { return { left: 0, top: 0, width: 300, height: 150 }; } };
+    Object.defineProperty(o, 'firstChild', { get() { return sub(name + '>first'); } });
+    return o;
+  }
+  function sub(k) { return els[k] || (els[k] = el(k)); }
+  const g = globalThis; g.window = g; g.self = g;
+  g.document = { querySelector: s => sub(s), querySelectorAll: () => [], getElementById: id => sub('#' + id), createElement: t => el('new:' + t), addEventListener() { }, removeEventListener() { },
+    body: Object.assign(el('body'), { dataset: {} }), documentElement: Object.assign(el('html'), { dataset: {} }), head: el('head'), hidden: false };
+  g.addEventListener = (t, f) => { (listeners[t] = listeners[t] || []).push(f); };
+  g.removeEventListener = () => { };
+  g.location = { hash: '', hostname: 'example.test', href: 'http://example.test/', search: '' };
+  g.history = { replaceState(_, __, h) { g.location.hash = h; } };
+  g.scrollTo = () => { }; g.setTimeout = () => 0; g.clearTimeout = () => { }; g.setInterval = () => 0; g.clearInterval = () => { };
+  g.requestAnimationFrame = () => 0; g.cancelAnimationFrame = () => { };
+  Object.defineProperty(g, 'navigator', { value: { language: 'mn', userAgent: 'node' }, configurable: true, writable: true });
+  g.MutationObserver = class { observe() { } }; g.ResizeObserver = class { observe() { } disconnect() { } };
+  g.matchMedia = () => ({ matches: false, addEventListener() { } });
+  g.getComputedStyle = () => ({ getPropertyValue: () => '' });
+  g.fetch = async () => ({ ok: false, json: async () => ({}) });
+  return { listeners, app: () => sub('#app'), els };
+}
+
+function loadFiles(files) {
+  for (const f of files) vm.runInThisContext(fs.readFileSync(path.join(JS, f + '.js'), 'utf8'), { filename: f + '.js' });
+}
+const ENGINE = ['core', 'g-primary', 'g-suuri', 'g-ahlah', 'engine'];
+const ALL = ENGINE.concat(['snd', 'pet', 'games', 'tutor', 'gauth']); // app.js is loaded separately, after state is in storage
+
+module.exports = { NOW, JS, installDeterminism, installStorage, installDOM, loadFiles, ENGINE, ALL };

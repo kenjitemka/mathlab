@@ -1,0 +1,4360 @@
+{
+ "v": 1,
+ "profs": {
+  "p1x": {
+   "id": "p1x",
+   "name": "Сарнай",
+   "gr": 7,
+   "interests": [
+    "art",
+    "tech",
+    "nature"
+   ],
+   "created": 1785895200000,
+   "sk": {
+    "g3_place": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g3_compare": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g3_round": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g3_count": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g3_add": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g3_sub": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g3_missing": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g3_word": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g3_money": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g3_mult": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g3_mul10": {
+     "st": "mast",
+     "lv": 3,
+     "run": 0,
+     "err": 0,
+     "n": 14,
+     "ok": 14,
+     "fails": 0,
+     "box": 1,
+     "due": 1789351221000,
+     "k": {
+      "ord": 1
+     },
+     "mast": 1787277768000,
+     "pk": 0.999,
+     "nl": 0
+    },
+    "g3_mul2x1": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g3_div": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g3_divis": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g3_frac_id": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g3_frac_cmp": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g3_frac_add": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g3_frac_of": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g3_angle": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g3_tri": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g3_solid": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g3_sym": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g3_pos": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g3_len": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g3_area": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g3_perim": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g3_time": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g3_dur": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g3_carroll": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g3_bar": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g3_picto": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g4_place": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g4_round": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g4_addsub": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g4_eq": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g4_pattern": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g4_mul": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g4_div": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g4_divis": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g4_order": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g4_neg": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g4_mixed": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g4_mixed_add": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g4_dec": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g4_dec_add": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g4_ratio": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g4_word": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g4_protr": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g4_tri_sum": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g4_quad_sum": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g4_solid": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g4_coord": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g4_transl": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g4_meas": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g4_area": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g4_vol": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g4_time": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g4_bar": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g4_chance": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g5_big": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g5_eq2": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g5_roman": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g5_mul": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g5_div": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g5_gcd": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g5_divis": {
+     "st": "learn",
+     "lv": 3,
+     "run": 1,
+     "err": 0,
+     "n": 10,
+     "ok": 10,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {
+      "pro": 1,
+      "not": 1
+     },
+     "mast": 0,
+     "pk": 0.6539325842696629,
+     "nl": 1
+    },
+    "g5_neg": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g5_frac_equiv": {
+     "st": "learn",
+     "lv": 1,
+     "run": 1,
+     "err": 0,
+     "n": 3,
+     "ok": 3,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.8736744406515314,
+     "nl": 1
+    },
+    "g5_frac_add": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g5_dec": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g5_dec_add": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g5_dec10": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g5_pct": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g5_prop": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g5_word": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g5_circle": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g5_quad": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g5_solids": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g5_reflect": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g5_coord": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g5_mass": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g5_trad": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g5_area": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g5_surf": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g5_vol": {
+     "st": "gap",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0,
+     "dg": "weak"
+    },
+    "g5_sched": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g5_line": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g5_mean": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g5_prob": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g5_pie": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g6_int": {
+     "st": "mast",
+     "lv": 3,
+     "run": 0,
+     "err": 0,
+     "n": 9,
+     "ok": 9,
+     "fails": 0,
+     "box": 0,
+     "due": 1789092086000,
+     "k": {
+      "cal": 1
+     },
+     "mast": 1789005686000,
+     "pk": 0.999,
+     "nl": 0
+    },
+    "g6_divis": {
+     "st": "learn",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 5,
+     "ok": 4,
+     "fails": 1,
+     "box": 0,
+     "due": 0,
+     "k": {
+      "not": 1,
+      "read": 2
+     },
+     "mast": 0,
+     "pk": 0.43332159938381226,
+     "nl": 0
+    },
+    "g6_sq": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g6_round": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g6_dec_mul": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g6_dec_order": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g6_frac_cmp": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g6_frac_add": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g6_frac_mul": {
+     "st": "gap",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0,
+     "dg": "weak"
+    },
+    "g6_dec_frac": {
+     "st": "learn",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 5,
+     "ok": 4,
+     "fails": 1,
+     "box": 0,
+     "due": 0,
+     "k": {
+      "att": 2,
+      "read": 1
+     },
+     "mast": 0,
+     "pk": 0.9254525892925356,
+     "nl": 0,
+     "dg": "gap"
+    },
+    "g6_pct": {
+     "st": "gap",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0,
+     "dg": "weak"
+    },
+    "g6_ratio": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g6_direct": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g6_expr": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g6_eq": {
+     "st": "gap",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0,
+     "dg": "weak"
+    },
+    "g6_seq": {
+     "st": "gap",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0,
+     "dg": "gap"
+    },
+    "g6_coord": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g6_angles": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g6_tri_ineq": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g6_rect": {
+     "st": "gap",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0,
+     "dg": "weak"
+    },
+    "g6_vol": {
+     "st": "gap",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0,
+     "dg": "gap"
+    },
+    "g6_avg": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g6_prob": {
+     "st": "dp",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 0,
+     "ok": 0,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {},
+     "mast": 0,
+     "pk": 0.3,
+     "nl": 0
+    },
+    "g7_int": {
+     "st": "mast",
+     "lv": 3,
+     "run": 0,
+     "err": 0,
+     "n": 20,
+     "ok": 19,
+     "fails": 0,
+     "box": 0,
+     "due": 1786327410000,
+     "k": {
+      "cal": 1,
+      "ord": 1,
+      "read": 1,
+      "con": 2,
+      "unk": 1,
+      "pre": 1
+     },
+     "mast": 1786241010000,
+     "pk": 0.999,
+     "nl": 0
+    },
+    "g7_cube": {
+     "st": "mast",
+     "lv": 3,
+     "run": 0,
+     "err": 0,
+     "n": 13,
+     "ok": 13,
+     "fails": 0,
+     "box": 0,
+     "due": 1786672932000,
+     "k": {
+      "cal": 1,
+      "read": 2
+     },
+     "mast": 1786586532000,
+     "pk": 0.999,
+     "nl": 0
+    },
+    "g7_factor": {
+     "st": "mast",
+     "lv": 3,
+     "run": 0,
+     "err": 0,
+     "n": 11,
+     "ok": 11,
+     "fails": 0,
+     "box": 1,
+     "due": 1789351214000,
+     "k": {
+      "att": 1
+     },
+     "mast": 1786932095000,
+     "pk": 0.999,
+     "nl": 0
+    },
+    "g7_pow10": {
+     "st": "mast",
+     "lv": 3,
+     "run": 0,
+     "err": 0,
+     "n": 15,
+     "ok": 14,
+     "fails": 0,
+     "box": 1,
+     "due": 1789351207000,
+     "k": {
+      "pro": 1,
+      "con": 1,
+      "pre": 1,
+      "cal": 1,
+      "read": 1
+     },
+     "mast": 1787277868000,
+     "pk": 0.999,
+     "nl": 0
+    },
+    "g7_frac_div": {
+     "st": "learn",
+     "lv": 3,
+     "run": 1,
+     "err": 0,
+     "n": 10,
+     "ok": 10,
+     "fails": 0,
+     "box": 0,
+     "due": 0,
+     "k": {
+      "cal": 1,
+      "pro": 1
+     },
+     "mast": 0,
+     "pk": 0.8990163934426231,
+     "nl": 1
+    },
+    "g7_frac_mix": {
+     "st": "mast",
+     "lv": 3,
+     "run": 0,
+     "err": 0,
+     "n": 12,
+     "ok": 12,
+     "fails": 0,
+     "box": 0,
+     "due": 1789435827000,
+     "k": {
+      "unk": 1
+     },
+     "mast": 1789349427000,
+     "pk": 0.999,
+     "nl": 0
+    },
+    "g7_pct_conv": {
+     "st": "learn",
+     "lv": 1,
+     "run": 0,
+     "err": 0,
+     "n": 4,
+     "ok": 3,
+     "fails": 1,
+     "box": 0,
+     "due": 0,
+     "k": {
+      "not": 1,
+      "con": 1,
+      "pre": 1
+     },
+     "mast": 0,
+     "pk": 0.9688494252523284,
+     "nl": 0
+    },
+    "g7_pct_change": {
+     "st": "mast",
+     "lv": 3,
+     "run": 0,
+     "err": 0,
+     "n": 11,
+     "ok": 11,
+     "fails": 0,
+     "box": 0,
+     "due": 1788746509000,
+     "k": {
+      "pre": 2
+     },
+     "mast": 1788660109000,
+     "pk": 0.999,
+     "nl": 0
+    }
+   },
+   "seen": {
+    "g6_int|2": [
+     2,
+     46,
+     158,
+     28
+    ],
+    "g6_divis|2": [
+     218
+    ],
+    "g6_sq|2": [
+     8
+    ],
+    "g6_round|2": [
+     234
+    ],
+    "g6_dec_mul|2": [
+     218
+    ],
+    "g6_dec_order|2": [
+     20
+    ],
+    "g6_frac_cmp|2": [
+     42
+    ],
+    "g6_frac_add|2": [
+     204
+    ],
+    "g6_frac_mul|2": [
+     48
+    ],
+    "g6_frac_mul|1": [
+     12
+    ],
+    "g6_dec_frac|2": [
+     34
+    ],
+    "g6_dec_frac|1": [
+     8,
+     3,
+     5,
+     0,
+     7,
+     1
+    ],
+    "g5_frac_equiv|2": [
+     28
+    ],
+    "g6_pct|2": [
+     86
+    ],
+    "g6_pct|1": [
+     6
+    ],
+    "g6_ratio|2": [
+     44
+    ],
+    "g6_direct|2": [
+     118
+    ],
+    "g6_expr|2": [
+     140
+    ],
+    "g6_eq|2": [
+     156
+    ],
+    "g6_eq|1": [
+     106
+    ],
+    "g6_seq|2": [
+     106
+    ],
+    "g6_seq|1": [
+     198
+    ],
+    "g4_pattern|2": [
+     118
+    ],
+    "g6_coord|2": [
+     94
+    ],
+    "g6_angles|2": [
+     42
+    ],
+    "g6_tri_ineq|2": [
+     28
+    ],
+    "g6_rect|2": [
+     72
+    ],
+    "g6_rect|1": [
+     82
+    ],
+    "g6_vol|2": [
+     6
+    ],
+    "g6_vol|1": [
+     134
+    ],
+    "g5_vol|2": [
+     10
+    ],
+    "g5_vol|1": [
+     204
+    ],
+    "g6_avg|2": [
+     74
+    ],
+    "g6_prob|2": [
+     2
+    ],
+    "g7_int|1": [
+     16,
+     20,
+     109,
+     248,
+     180,
+     46,
+     140,
+     171,
+     185,
+     195,
+     9
+    ],
+    "g7_int|2": [
+     183,
+     186,
+     33,
+     37,
+     227,
+     247,
+     12
+    ],
+    "g7_int|3": [
+     67,
+     151,
+     65
+    ],
+    "g7_cube|1": [
+     2,
+     1,
+     3,
+     0
+    ],
+    "g7_cube|2": [
+     7,
+     6,
+     4,
+     2
+    ],
+    "g7_cube|3": [
+     9,
+     19,
+     3,
+     20,
+     2,
+     6
+    ],
+    "g7_factor|1": [
+     28,
+     27,
+     2,
+     14
+    ],
+    "g7_factor|2": [
+     2,
+     149,
+     55,
+     112
+    ],
+    "g7_factor|3": [
+     133,
+     148,
+     61,
+     206
+    ],
+    "g7_pow10|1": [
+     0,
+     5,
+     4,
+     2,
+     3,
+     6,
+     7,
+     1
+    ],
+    "g3_mul10|1": [
+     136,
+     164,
+     120,
+     121,
+     14
+    ],
+    "g3_mul10|2": [
+     113,
+     51,
+     135
+    ],
+    "g3_mul10|3": [
+     179,
+     19,
+     30,
+     21,
+     77,
+     107
+    ],
+    "g7_pow10|2": [
+     22,
+     60,
+     3,
+     1
+    ],
+    "g7_pow10|3": [
+     25,
+     33,
+     35,
+     34
+    ],
+    "g7_frac_div|1": [
+     223,
+     6,
+     80,
+     205,
+     66,
+     9,
+     176
+    ],
+    "g7_frac_div|2": [
+     189,
+     132,
+     236
+    ],
+    "g7_frac_div|3": [
+     90
+    ],
+    "g7_frac_mix|1": [
+     196,
+     189,
+     121,
+     8
+    ],
+    "g7_frac_mix|2": [
+     87,
+     53,
+     96
+    ],
+    "g7_frac_mix|3": [
+     208,
+     246,
+     47,
+     49,
+     222,
+     244,
+     172
+    ],
+    "g7_pct_conv|1": [
+     119,
+     129,
+     88,
+     17,
+     123
+    ],
+    "g5_frac_equiv|1": [
+     80,
+     104,
+     129
+    ],
+    "g7_pct_change|1": [
+     44,
+     41,
+     46,
+     49
+    ],
+    "g7_pct_change|2": [
+     86,
+     195,
+     222
+    ],
+    "g7_pct_change|3": [
+     20,
+     7,
+     17,
+     23,
+     14
+    ],
+    "g6_int|1": [
+     143,
+     165,
+     34,
+     76
+    ],
+    "g6_int|3": [
+     70,
+     169,
+     59
+    ],
+    "g6_divis|1": [
+     173,
+     226,
+     71,
+     166,
+     15,
+     86
+    ],
+    "g5_divis|1": [
+     141,
+     70,
+     235,
+     80,
+     144,
+     79
+    ],
+    "g5_divis|2": [
+     247,
+     151,
+     54
+    ],
+    "g5_divis|3": [
+     93
+    ]
+   },
+   "stack": [],
+   "probe": null,
+   "cur": null,
+   "diags": [
+    {
+     "t": 1785895472000,
+     "v": 2,
+     "round": 0,
+     "items": 34,
+     "k": {
+      "unk": 3,
+      "att": 1,
+      "pro": 2,
+      "read": 1,
+      "not": 1,
+      "pre": 1,
+      "ord": 2
+     },
+     "read": 1,
+     "idk": 0,
+     "gr": 7,
+     "upto": -1,
+     "all": false,
+     "map": {
+      "g6_int": "ok",
+      "g6_divis": "ok",
+      "g6_sq": "ok",
+      "g6_round": "ok",
+      "g6_dec_mul": "ok",
+      "g6_dec_order": "ok",
+      "g6_frac_cmp": "ok",
+      "g6_frac_add": "ok",
+      "g6_frac_mul": "weak",
+      "g6_dec_frac": "gap",
+      "g5_frac_equiv": "ok",
+      "g6_pct": "weak",
+      "g6_ratio": "ok",
+      "g6_direct": "ok",
+      "g6_expr": "ok",
+      "g6_eq": "weak",
+      "g6_seq": "gap",
+      "g4_pattern": "ok",
+      "g6_coord": "ok",
+      "g6_angles": "ok",
+      "g6_tri_ineq": "ok",
+      "g6_rect": "weak",
+      "g6_vol": "gap",
+      "g5_vol": "weak",
+      "g6_avg": "ok",
+      "g6_prob": "ok"
+     },
+     "ms": {
+      "g6_int": 8000,
+      "g6_divis": 8000,
+      "g6_sq": 8000,
+      "g6_round": 8000,
+      "g6_dec_mul": 8000,
+      "g6_dec_order": 8000,
+      "g6_frac_cmp": 8000,
+      "g6_frac_add": 8000,
+      "g6_frac_mul": 16000,
+      "g6_dec_frac": 16000,
+      "g5_frac_equiv": 8000,
+      "g6_pct": 16000,
+      "g6_ratio": 8000,
+      "g6_direct": 8000,
+      "g6_expr": 8000,
+      "g6_eq": 16000,
+      "g6_seq": 16000,
+      "g4_pattern": 8000,
+      "g6_coord": 8000,
+      "g6_angles": 8000,
+      "g6_tri_ineq": 8000,
+      "g6_rect": 16000,
+      "g6_vol": 16000,
+      "g5_vol": 16000,
+      "g6_avg": 8000,
+      "g6_prob": 8000
+     },
+     "q": [
+      {
+       "id": "g6_int",
+       "why": "prev",
+       "par": null,
+       "res": "ok"
+      },
+      {
+       "id": "g6_divis",
+       "why": "prev",
+       "par": null,
+       "res": "ok"
+      },
+      {
+       "id": "g6_sq",
+       "why": "prev",
+       "par": null,
+       "res": "ok"
+      },
+      {
+       "id": "g6_round",
+       "why": "prev",
+       "par": null,
+       "res": "ok"
+      },
+      {
+       "id": "g6_dec_mul",
+       "why": "prev",
+       "par": null,
+       "res": "ok"
+      },
+      {
+       "id": "g6_dec_order",
+       "why": "prev",
+       "par": null,
+       "res": "ok"
+      },
+      {
+       "id": "g6_frac_cmp",
+       "why": "prev",
+       "par": null,
+       "res": "ok"
+      },
+      {
+       "id": "g6_frac_add",
+       "why": "prev",
+       "par": null,
+       "res": "ok"
+      },
+      {
+       "id": "g6_frac_mul",
+       "why": "prev",
+       "par": null,
+       "res": "weak"
+      },
+      {
+       "id": "g6_dec_frac",
+       "why": "prev",
+       "par": null,
+       "res": "gap"
+      },
+      {
+       "id": "g5_frac_equiv",
+       "why": "pre",
+       "par": "g6_dec_frac",
+       "res": "ok"
+      },
+      {
+       "id": "g6_pct",
+       "why": "prev",
+       "par": null,
+       "res": "weak"
+      },
+      {
+       "id": "g6_ratio",
+       "why": "prev",
+       "par": null,
+       "res": "ok"
+      },
+      {
+       "id": "g6_direct",
+       "why": "prev",
+       "par": null,
+       "res": "ok"
+      },
+      {
+       "id": "g6_expr",
+       "why": "prev",
+       "par": null,
+       "res": "ok"
+      },
+      {
+       "id": "g6_eq",
+       "why": "prev",
+       "par": null,
+       "res": "weak"
+      },
+      {
+       "id": "g6_seq",
+       "why": "prev",
+       "par": null,
+       "res": "gap"
+      },
+      {
+       "id": "g4_pattern",
+       "why": "pre",
+       "par": "g6_seq",
+       "res": "ok"
+      },
+      {
+       "id": "g6_coord",
+       "why": "prev",
+       "par": null,
+       "res": "ok"
+      },
+      {
+       "id": "g6_angles",
+       "why": "prev",
+       "par": null,
+       "res": "ok"
+      },
+      {
+       "id": "g6_tri_ineq",
+       "why": "prev",
+       "par": null,
+       "res": "ok"
+      },
+      {
+       "id": "g6_rect",
+       "why": "prev",
+       "par": null,
+       "res": "weak"
+      },
+      {
+       "id": "g6_vol",
+       "why": "prev",
+       "par": null,
+       "res": "gap"
+      },
+      {
+       "id": "g5_vol",
+       "why": "pre",
+       "par": "g6_vol",
+       "res": "weak"
+      },
+      {
+       "id": "g6_avg",
+       "why": "prev",
+       "par": null,
+       "res": "ok"
+      },
+      {
+       "id": "g6_prob",
+       "why": "prev",
+       "par": null,
+       "res": "ok"
+      }
+     ],
+     "st": {
+      "N": {
+       "secure": 5,
+       "top": 7,
+       "gaps": [
+        "g6_frac_mul",
+        "g6_dec_frac",
+        "g6_pct"
+       ],
+       "n": 13
+      },
+      "A": {
+       "secure": 5,
+       "top": 7,
+       "gaps": [
+        "g6_eq",
+        "g6_seq"
+       ],
+       "n": 5
+      },
+      "G": {
+       "secure": 5,
+       "top": 7,
+       "gaps": [
+        "g6_rect",
+        "g6_vol",
+        "g5_vol"
+       ],
+       "n": 6
+      },
+      "S": {
+       "secure": 7,
+       "top": 7,
+       "gaps": [],
+       "n": 2
+      }
+     }
+    }
+   ],
+   "dg": null,
+   "log": [
+    {
+     "t": 1785895208000,
+     "id": "g6_int",
+     "lv": 2,
+     "ok": true,
+     "k": null,
+     "m": "d",
+     "ms": 8000,
+     "idk": false
+    },
+    {
+     "t": 1785895216000,
+     "id": "g6_divis",
+     "lv": 2,
+     "ok": true,
+     "k": null,
+     "m": "d",
+     "ms": 8000,
+     "idk": false
+    },
+    {
+     "t": 1785895224000,
+     "id": "g6_sq",
+     "lv": 2,
+     "ok": true,
+     "k": null,
+     "m": "d",
+     "ms": 8000,
+     "idk": false
+    },
+    {
+     "t": 1785895232000,
+     "id": "g6_round",
+     "lv": 2,
+     "ok": true,
+     "k": null,
+     "m": "d",
+     "ms": 8000,
+     "idk": false
+    },
+    {
+     "t": 1785895240000,
+     "id": "g6_dec_mul",
+     "lv": 2,
+     "ok": true,
+     "k": null,
+     "m": "d",
+     "ms": 8000,
+     "idk": false
+    },
+    {
+     "t": 1785895248000,
+     "id": "g6_dec_order",
+     "lv": 2,
+     "ok": true,
+     "k": null,
+     "m": "d",
+     "ms": 8000,
+     "idk": false
+    },
+    {
+     "t": 1785895256000,
+     "id": "g6_frac_cmp",
+     "lv": 2,
+     "ok": true,
+     "k": null,
+     "m": "d",
+     "ms": 8000,
+     "idk": false
+    },
+    {
+     "t": 1785895264000,
+     "id": "g6_frac_add",
+     "lv": 2,
+     "ok": true,
+     "k": null,
+     "m": "d",
+     "ms": 8000,
+     "idk": false
+    },
+    {
+     "t": 1785895272000,
+     "id": "g6_frac_mul",
+     "lv": 2,
+     "ok": false,
+     "k": "unk",
+     "m": "d",
+     "ms": 8000,
+     "idk": false
+    },
+    {
+     "t": 1785895280000,
+     "id": "g6_frac_mul",
+     "lv": 1,
+     "ok": true,
+     "k": null,
+     "m": "d",
+     "ms": 8000,
+     "idk": false
+    },
+    {
+     "t": 1785895288000,
+     "id": "g6_dec_frac",
+     "lv": 2,
+     "ok": false,
+     "k": "unk",
+     "m": "d",
+     "ms": 8000,
+     "idk": false
+    },
+    {
+     "t": 1785895296000,
+     "id": "g6_dec_frac",
+     "lv": 1,
+     "ok": false,
+     "k": "att",
+     "m": "d",
+     "ms": 8000,
+     "idk": false
+    },
+    {
+     "t": 1785895304000,
+     "id": "g5_frac_equiv",
+     "lv": 2,
+     "ok": true,
+     "k": null,
+     "m": "d",
+     "ms": 8000,
+     "idk": false
+    },
+    {
+     "t": 1785895312000,
+     "id": "g6_pct",
+     "lv": 2,
+     "ok": false,
+     "k": "pro",
+     "m": "d",
+     "ms": 8000,
+     "idk": false
+    },
+    {
+     "t": 1785895320000,
+     "id": "g6_pct",
+     "lv": 1,
+     "ok": true,
+     "k": null,
+     "m": "d",
+     "ms": 8000,
+     "idk": false
+    },
+    {
+     "t": 1785895328000,
+     "id": "g6_ratio",
+     "lv": 2,
+     "ok": true,
+     "k": null,
+     "m": "d",
+     "ms": 8000,
+     "idk": false
+    },
+    {
+     "t": 1785895336000,
+     "id": "g6_direct",
+     "lv": 2,
+     "ok": true,
+     "k": null,
+     "m": "d",
+     "ms": 8000,
+     "idk": false
+    },
+    {
+     "t": 1785895344000,
+     "id": "g6_expr",
+     "lv": 2,
+     "ok": true,
+     "k": null,
+     "m": "d",
+     "ms": 8000,
+     "idk": false
+    },
+    {
+     "t": 1785895352000,
+     "id": "g6_eq",
+     "lv": 2,
+     "ok": false,
+     "k": "read",
+     "m": "d",
+     "ms": 8000,
+     "idk": false
+    },
+    {
+     "t": 1785895360000,
+     "id": "g6_eq",
+     "lv": 1,
+     "ok": true,
+     "k": null,
+     "m": "d",
+     "ms": 8000,
+     "idk": false
+    },
+    {
+     "t": 1785895368000,
+     "id": "g6_seq",
+     "lv": 2,
+     "ok": false,
+     "k": "not",
+     "m": "d",
+     "ms": 8000,
+     "idk": false
+    },
+    {
+     "t": 1785895376000,
+     "id": "g6_seq",
+     "lv": 1,
+     "ok": false,
+     "k": "pre",
+     "m": "d",
+     "ms": 8000,
+     "idk": false
+    },
+    {
+     "t": 1785895384000,
+     "id": "g4_pattern",
+     "lv": 2,
+     "ok": true,
+     "k": null,
+     "m": "d",
+     "ms": 8000,
+     "idk": false
+    },
+    {
+     "t": 1785895392000,
+     "id": "g6_coord",
+     "lv": 2,
+     "ok": true,
+     "k": null,
+     "m": "d",
+     "ms": 8000,
+     "idk": false
+    },
+    {
+     "t": 1785895400000,
+     "id": "g6_angles",
+     "lv": 2,
+     "ok": true,
+     "k": null,
+     "m": "d",
+     "ms": 8000,
+     "idk": false
+    },
+    {
+     "t": 1785895408000,
+     "id": "g6_tri_ineq",
+     "lv": 2,
+     "ok": true,
+     "k": null,
+     "m": "d",
+     "ms": 8000,
+     "idk": false
+    },
+    {
+     "t": 1785895416000,
+     "id": "g6_rect",
+     "lv": 2,
+     "ok": false,
+     "k": "ord",
+     "m": "d",
+     "ms": 8000,
+     "idk": false
+    },
+    {
+     "t": 1785895424000,
+     "id": "g6_rect",
+     "lv": 1,
+     "ok": true,
+     "k": null,
+     "m": "d",
+     "ms": 8000,
+     "idk": false
+    },
+    {
+     "t": 1785895432000,
+     "id": "g6_vol",
+     "lv": 2,
+     "ok": false,
+     "k": "unk",
+     "m": "d",
+     "ms": 8000,
+     "idk": false
+    },
+    {
+     "t": 1785895440000,
+     "id": "g6_vol",
+     "lv": 1,
+     "ok": false,
+     "k": "ord",
+     "m": "d",
+     "ms": 8000,
+     "idk": false
+    },
+    {
+     "t": 1785895448000,
+     "id": "g5_vol",
+     "lv": 2,
+     "ok": false,
+     "k": "pro",
+     "m": "d",
+     "ms": 8000,
+     "idk": false
+    },
+    {
+     "t": 1785895456000,
+     "id": "g5_vol",
+     "lv": 1,
+     "ok": true,
+     "k": null,
+     "m": "d",
+     "ms": 8000,
+     "idk": false
+    },
+    {
+     "t": 1785895464000,
+     "id": "g6_avg",
+     "lv": 2,
+     "ok": true,
+     "k": null,
+     "m": "d",
+     "ms": 8000,
+     "idk": false
+    },
+    {
+     "t": 1785895472000,
+     "id": "g6_prob",
+     "lv": 2,
+     "ok": true,
+     "k": null,
+     "m": "d",
+     "ms": 8000,
+     "idk": false
+    },
+    {
+     "t": 1786240814000,
+     "id": "g7_int",
+     "lv": 1,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 6000
+    },
+    {
+     "t": 1786240823000,
+     "id": "g7_int",
+     "lv": 1,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1786240832000,
+     "id": "g7_int",
+     "lv": 1,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1786240846000,
+     "id": "g7_int",
+     "lv": 2,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 6000
+    },
+    {
+     "t": 1786240860000,
+     "id": "g7_int",
+     "lv": 2,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 6000
+    },
+    {
+     "t": 1786240869000,
+     "id": "g7_int",
+     "lv": 2,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1786240878000,
+     "id": "g7_int",
+     "lv": 2,
+     "ok": false,
+     "k": "con",
+     "try": 1,
+     "help": 0,
+     "m": "l",
+     "ms": 15000,
+     "idk": false
+    },
+    {
+     "t": 1786240887000,
+     "id": "g7_int",
+     "lv": 1,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1786240896000,
+     "id": "g7_int",
+     "lv": 1,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1786240905000,
+     "id": "g7_int",
+     "lv": 1,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1786240914000,
+     "id": "g7_int",
+     "lv": 1,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1786240928000,
+     "id": "g7_int",
+     "lv": 1,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 6000
+    },
+    {
+     "t": 1786240937000,
+     "id": "g7_int",
+     "lv": 1,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1786240946000,
+     "id": "g7_int",
+     "lv": 1,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1786240960000,
+     "id": "g7_int",
+     "lv": 2,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 6000
+    },
+    {
+     "t": 1786240969000,
+     "id": "g7_int",
+     "lv": 2,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1786240978000,
+     "id": "g7_int",
+     "lv": 2,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1786240992000,
+     "id": "g7_int",
+     "lv": 3,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 6000
+    },
+    {
+     "t": 1786241001000,
+     "id": "g7_int",
+     "lv": 3,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1786241010000,
+     "id": "g7_int",
+     "lv": 3,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1786586409000,
+     "id": "g7_cube",
+     "lv": 1,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1786586418000,
+     "id": "g7_cube",
+     "lv": 1,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1786586427000,
+     "id": "g7_cube",
+     "lv": 1,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1786586436000,
+     "id": "g7_cube",
+     "lv": 2,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1786586450000,
+     "id": "g7_cube",
+     "lv": 2,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 6000
+    },
+    {
+     "t": 1786586459000,
+     "id": "g7_cube",
+     "lv": 2,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1786586468000,
+     "id": "g7_cube",
+     "lv": 2,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1786586477000,
+     "id": "g7_cube",
+     "lv": 3,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1786586491000,
+     "id": "g7_cube",
+     "lv": 3,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 6000
+    },
+    {
+     "t": 1786586500000,
+     "id": "g7_cube",
+     "lv": 3,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1786586514000,
+     "id": "g7_cube",
+     "lv": 3,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 6000
+    },
+    {
+     "t": 1786586523000,
+     "id": "g7_cube",
+     "lv": 3,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1786586532000,
+     "id": "g7_cube",
+     "lv": 3,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1786932009000,
+     "id": "g7_factor",
+     "lv": 1,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1786932018000,
+     "id": "g7_factor",
+     "lv": 1,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1786932027000,
+     "id": "g7_factor",
+     "lv": 1,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1786932036000,
+     "id": "g7_factor",
+     "lv": 2,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1786932050000,
+     "id": "g7_factor",
+     "lv": 2,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 6000
+    },
+    {
+     "t": 1786932059000,
+     "id": "g7_factor",
+     "lv": 2,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1786932068000,
+     "id": "g7_factor",
+     "lv": 2,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1786932077000,
+     "id": "g7_factor",
+     "lv": 3,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1786932086000,
+     "id": "g7_factor",
+     "lv": 3,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1786932095000,
+     "id": "g7_factor",
+     "lv": 3,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1787277614000,
+     "id": "g7_pow10",
+     "lv": 1,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 6000
+    },
+    {
+     "t": 1787277623000,
+     "id": "g7_pow10",
+     "lv": 1,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1787277637000,
+     "id": "g7_pow10",
+     "lv": 1,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 6000
+    },
+    {
+     "t": 1787277646000,
+     "id": "g7_pow10",
+     "lv": 1,
+     "ok": false,
+     "k": "pre",
+     "try": 1,
+     "help": 0,
+     "m": "l",
+     "ms": 15000,
+     "idk": false
+    },
+    {
+     "t": 1787277655000,
+     "id": "g3_mul10",
+     "lv": 1,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1787277664000,
+     "id": "g3_mul10",
+     "lv": 1,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1787277673000,
+     "id": "g3_mul10",
+     "lv": 1,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1787277682000,
+     "id": "g3_mul10",
+     "lv": 1,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1787277691000,
+     "id": "g3_mul10",
+     "lv": 1,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1787277700000,
+     "id": "g3_mul10",
+     "lv": 2,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1787277709000,
+     "id": "g3_mul10",
+     "lv": 2,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1787277718000,
+     "id": "g3_mul10",
+     "lv": 2,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1787277727000,
+     "id": "g3_mul10",
+     "lv": 3,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1787277736000,
+     "id": "g3_mul10",
+     "lv": 3,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1787277750000,
+     "id": "g3_mul10",
+     "lv": 3,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 6000
+    },
+    {
+     "t": 1787277759000,
+     "id": "g3_mul10",
+     "lv": 3,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1787277768000,
+     "id": "g3_mul10",
+     "lv": 3,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1787277782000,
+     "id": "g7_pow10",
+     "lv": 1,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 6000
+    },
+    {
+     "t": 1787277791000,
+     "id": "g7_pow10",
+     "lv": 1,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1787277800000,
+     "id": "g7_pow10",
+     "lv": 1,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1787277809000,
+     "id": "g7_pow10",
+     "lv": 2,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1787277823000,
+     "id": "g7_pow10",
+     "lv": 2,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 6000
+    },
+    {
+     "t": 1787277832000,
+     "id": "g7_pow10",
+     "lv": 2,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1787277841000,
+     "id": "g7_pow10",
+     "lv": 2,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1787277850000,
+     "id": "g7_pow10",
+     "lv": 3,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1787277859000,
+     "id": "g7_pow10",
+     "lv": 3,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1787277868000,
+     "id": "g7_pow10",
+     "lv": 3,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1787623209000,
+     "id": "g7_frac_div",
+     "lv": 1,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1787623218000,
+     "id": "g7_frac_div",
+     "lv": 1,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1787623232000,
+     "id": "g7_frac_div",
+     "lv": 1,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 6000
+    },
+    {
+     "t": 1787623246000,
+     "id": "g7_frac_div",
+     "lv": 1,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 6000
+    },
+    {
+     "t": 1787623255000,
+     "id": "g7_frac_div",
+     "lv": 1,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1787623264000,
+     "id": "g7_frac_div",
+     "lv": 1,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1787623273000,
+     "id": "g7_frac_div",
+     "lv": 2,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1787623282000,
+     "id": "g7_frac_div",
+     "lv": 2,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1787623291000,
+     "id": "g7_frac_div",
+     "lv": 2,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1787623300000,
+     "id": "g7_frac_div",
+     "lv": 3,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1787968814000,
+     "id": "g7_frac_mix",
+     "lv": 1,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 6000
+    },
+    {
+     "t": 1787968823000,
+     "id": "g7_frac_mix",
+     "lv": 1,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1787968832000,
+     "id": "g7_frac_mix",
+     "lv": 1,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1787968841000,
+     "id": "g7_frac_mix",
+     "lv": 2,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1787968850000,
+     "id": "g7_frac_mix",
+     "lv": 2,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1787968859000,
+     "id": "g7_frac_mix",
+     "lv": 2,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1787968868000,
+     "id": "g7_frac_mix",
+     "lv": 3,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1787968877000,
+     "id": "g7_frac_mix",
+     "lv": 3,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1787968886000,
+     "id": "g7_frac_mix",
+     "lv": 3,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1788314414000,
+     "id": "g7_pct_conv",
+     "lv": 1,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 6000
+    },
+    {
+     "t": 1788314428000,
+     "id": "g7_pct_conv",
+     "lv": 1,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 6000
+    },
+    {
+     "t": 1788314437000,
+     "id": "g7_pct_conv",
+     "lv": 1,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1788314446000,
+     "id": "g7_pct_conv",
+     "lv": 1,
+     "ok": false,
+     "k": "pre",
+     "try": 1,
+     "help": 0,
+     "m": "l",
+     "ms": 15000,
+     "idk": false
+    },
+    {
+     "t": 1788314460000,
+     "id": "g6_dec_frac",
+     "lv": 1,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 6000
+    },
+    {
+     "t": 1788314474000,
+     "id": "g6_dec_frac",
+     "lv": 1,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 6000
+    },
+    {
+     "t": 1788314483000,
+     "id": "g6_dec_frac",
+     "lv": 1,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1788314492000,
+     "id": "g6_dec_frac",
+     "lv": 1,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1788314501000,
+     "id": "g6_dec_frac",
+     "lv": 1,
+     "ok": false,
+     "k": "att",
+     "try": 1,
+     "help": 0,
+     "m": "l",
+     "ms": 15000,
+     "idk": false
+    },
+    {
+     "t": 1788314510000,
+     "id": "g5_frac_equiv",
+     "lv": 1,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1788314519000,
+     "id": "g5_frac_equiv",
+     "lv": 1,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1788314528000,
+     "id": "g5_frac_equiv",
+     "lv": 1,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1788660009000,
+     "id": "g7_pct_change",
+     "lv": 1,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1788660018000,
+     "id": "g7_pct_change",
+     "lv": 1,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1788660027000,
+     "id": "g7_pct_change",
+     "lv": 1,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1788660036000,
+     "id": "g7_pct_change",
+     "lv": 2,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1788660045000,
+     "id": "g7_pct_change",
+     "lv": 2,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1788660054000,
+     "id": "g7_pct_change",
+     "lv": 2,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1788660063000,
+     "id": "g7_pct_change",
+     "lv": 3,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1788660077000,
+     "id": "g7_pct_change",
+     "lv": 3,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 6000
+    },
+    {
+     "t": 1788660091000,
+     "id": "g7_pct_change",
+     "lv": 3,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 6000
+    },
+    {
+     "t": 1788660100000,
+     "id": "g7_pct_change",
+     "lv": 3,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1788660109000,
+     "id": "g7_pct_change",
+     "lv": 3,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1789005609000,
+     "id": "g6_int",
+     "lv": 1,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1789005618000,
+     "id": "g6_int",
+     "lv": 1,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1789005627000,
+     "id": "g6_int",
+     "lv": 1,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1789005636000,
+     "id": "g6_int",
+     "lv": 2,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1789005645000,
+     "id": "g6_int",
+     "lv": 2,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1789005654000,
+     "id": "g6_int",
+     "lv": 2,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1789005668000,
+     "id": "g6_int",
+     "lv": 3,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 6000
+    },
+    {
+     "t": 1789005677000,
+     "id": "g6_int",
+     "lv": 3,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1789005686000,
+     "id": "g6_int",
+     "lv": 3,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1789351209000,
+     "id": "g6_divis",
+     "lv": 1,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1789351218000,
+     "id": "g6_divis",
+     "lv": 1,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1789351232000,
+     "id": "g6_divis",
+     "lv": 1,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 6000
+    },
+    {
+     "t": 1789351246000,
+     "id": "g6_divis",
+     "lv": 1,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 6000
+    },
+    {
+     "t": 1789351255000,
+     "id": "g6_divis",
+     "lv": 1,
+     "ok": false,
+     "k": "read",
+     "try": 1,
+     "help": 0,
+     "m": "l",
+     "ms": 15000,
+     "idk": false
+    },
+    {
+     "t": 1789351264000,
+     "id": "g5_divis",
+     "lv": 1,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1789351273000,
+     "id": "g5_divis",
+     "lv": 1,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1789351287000,
+     "id": "g5_divis",
+     "lv": 1,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 6000
+    },
+    {
+     "t": 1789351301000,
+     "id": "g5_divis",
+     "lv": 1,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 6000
+    },
+    {
+     "t": 1789351310000,
+     "id": "g5_divis",
+     "lv": 1,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1789351319000,
+     "id": "g5_divis",
+     "lv": 1,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1789351328000,
+     "id": "g5_divis",
+     "lv": 2,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1789351337000,
+     "id": "g5_divis",
+     "lv": 2,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1789351346000,
+     "id": "g5_divis",
+     "lv": 2,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1789351355000,
+     "id": "g5_divis",
+     "lv": 3,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1789092007000,
+     "id": "g7_pow10",
+     "lv": 3,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "r",
+     "ms": 6000
+    },
+    {
+     "t": 1789092014000,
+     "id": "g7_factor",
+     "lv": 3,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "r",
+     "ms": 6000
+    },
+    {
+     "t": 1789092021000,
+     "id": "g3_mul10",
+     "lv": 3,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "r",
+     "ms": 6000
+    },
+    {
+     "t": 1789349409000,
+     "id": "g7_frac_mix",
+     "lv": 3,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1789349418000,
+     "id": "g7_frac_mix",
+     "lv": 3,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    },
+    {
+     "t": 1789349427000,
+     "id": "g7_frac_mix",
+     "lv": 3,
+     "ok": true,
+     "try": 0,
+     "help": 0,
+     "m": "l",
+     "ms": 15000
+    }
+   ],
+   "flags": [
+    {
+     "id": "g7_pow10",
+     "why": "Хялбар түвшинд 3 алдаад суурь сэдэв рүү буцсан",
+     "t": 1787277646000,
+     "done": true,
+     "auto": 1787277868000
+    },
+    {
+     "id": "g7_pct_conv",
+     "why": "Хялбар түвшинд 3 алдаад суурь сэдэв рүү буцсан",
+     "t": 1788314446000,
+     "done": false
+    },
+    {
+     "id": "g6_dec_frac",
+     "why": "Хялбар түвшинд 3 алдаад суурь сэдэв рүү буцсан",
+     "t": 1788314501000,
+     "done": false
+    },
+    {
+     "id": "g6_divis",
+     "why": "Хялбар түвшинд 3 алдаад суурь сэдэв рүү буцсан",
+     "t": 1789351255000,
+     "done": false
+    }
+   ],
+   "refl": [
+    {
+     "t": 1788919200000,
+     "id": "g7_int",
+     "v": 2
+    }
+   ],
+   "att": [],
+   "last": 1789349400000,
+   "cnt": {
+    "2026-08": 87,
+    "2026-09": 50
+   },
+   "tot": 137,
+   "pet": {
+    "kind": "hurga",
+    "name": "Цагаан",
+    "xp": 120,
+    "food": 140,
+    "acc": [
+     "scarf",
+     "hat"
+    ],
+    "wear": [
+     "scarf"
+    ],
+    "born": 1785895472000,
+    "fed": 0,
+    "col": "base",
+    "bg": "tal",
+    "joy": 70,
+    "jt": 1785895472000,
+    "car": false,
+    "fly": false,
+    "best": {}
+   },
+   "pin": null,
+   "ppin": null,
+   "goal": {
+    "daily": 10,
+    "days": []
+   },
+   "opt": {},
+   "pts": 2039,
+   "ptsAll": 2039,
+   "dc": {
+    "2026-08-09": 19,
+    "2026-08-13": 13,
+    "2026-08-17": 10,
+    "2026-08-21": 26,
+    "2026-08-25": 10,
+    "2026-08-29": 9,
+    "2026-09-02": 10,
+    "2026-09-06": 11,
+    "2026-09-10": 9,
+    "2026-09-14": 17,
+    "2026-09-11": 3
+   },
+   "fade": {
+    "id": "g5_divis",
+    "n": 0
+   },
+   "mile": 2,
+   "theme": "aurora",
+   "fs": 1.12
+  }
+ },
+ "cur": "p1x",
+ "auth": {
+  "admin": null,
+  "teachers": [],
+  "salt": "fixedsalt"
+ },
+ "set": {
+  "month": 2400,
+  "yr": {}
+ },
+ "sess": {
+  "role": "student",
+  "id": "p1x",
+  "t": 1789351200000
+ }
+}

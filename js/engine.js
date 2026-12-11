@@ -35,12 +35,12 @@ E.example = function (pr, id, lv, notIx) { const b = E.bank(id, lv); let p; for 
 
 /* ---------- хадгалах ---------- */
 const KEY = 'mathchin.v1';
-E.fresh = () => ({ v: 1, profs: {}, cur: null, auth: { admin: null, teachers: [], salt: Math.random().toString(36).slice(2) }, set: { month: 2400, yr: {} }, sess: null });
+E.fresh = () => ({ v: 1, profs: {}, cur: null, auth: { admin: null, teachers: [], salt: Math.random().toString(36).slice(2) }, set: { month: 2400, yr: {} }, promos: [], sess: null });
 E.set = { month: 2400, yr: {} };
 E.load = function () { let s = null; try { s = JSON.parse(localStorage.getItem(KEY)); } catch (e) { } if (!s || s.v !== 1) s = E.fresh(); const f = E.fresh();
   s.auth = Object.assign(f.auth, s.auth || {}); s.set = Object.assign(f.set, s.set || {}); if (!('sess' in s)) s.sess = null;
   Object.values(s.profs || {}).forEach(p => { p.cnt = p.cnt || {}; if (p.tot == null) p.tot = (p.log || []).filter(l => l.ok && l.m !== 'd').length; if (!('pet' in p)) p.pet = null; if (!('pin' in p)) p.pin = null; if (!('ppin' in p)) p.ppin = null; });
-  E.set = s.set; s.set.yr = s.set.yr || {};
+  E.set = s.set; s.set.yr = s.set.yr || {}; s.promos = s.promos || [];
   return s; };
 E.save = function (st) { try { localStorage.setItem(KEY, JSON.stringify(st)); return true; } catch (e) { return false; } };
 E.newProf = function (name, gr, interests) {
@@ -162,6 +162,19 @@ E.insight = function (pr, id) {
   return { n: L.length, k: top ? top[0] : null, kN: top ? top[1] : 0, avg, med, slow: L.length >= 3 && avg > Math.max(60000, med * 1.8), idk: L.filter(l => l.idk || l.k === 'unk').length, les: pr.log.filter(l => l.id === id && l.m === 't').length };
 };
 E.award = (pr, n) => { pr.pts = (pr.pts || 0) + n; pr.ptsAll = (pr.ptsAll || 0) + n; return n; };
+/* ---- Промо код: админ тухайн сард хүчинтэй код үүсгэнэ; хэрэглэгч бүр код бүрийг нэг л удаа ашиглана ---- */
+const CA = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+E.promoNorm = s => String(s || '').toUpperCase().replace(/\s+/g, '').replace(/[^A-Z0-9-]/g, '');
+E.monthKey = t => { const d = new Date(t == null ? Date.now() : t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); };
+E.promoGen = () => { let x = ''; for (let i = 0; i < 6; i++) x += CA[Math.floor(Math.random() * 32)]; return 'ML-' + x; };
+E.promoNew = (st, o) => { st.promos = st.promos || []; const code = E.promoNorm(o.code) || E.promoGen(), pts = Math.round(+o.pts), max = Math.max(0, Math.round(+o.max || 0));
+  if (!/^[A-Z0-9][A-Z0-9-]{2,19}$/.test(code)) return { err: 'code' }; if (!(pts >= 1 && pts <= 1000)) return { err: 'pts' };
+  if (st.promos.some(x => x.code === code)) return { err: 'dup' };
+  const x = { code, pts, month: o.month || E.monthKey(), max, n: 0, on: true, t: Date.now() }; st.promos.unshift(x); return { promo: x }; };
+E.promoRedeem = (st, p, code, now) => { const c = E.promoNorm(code), x = (st.promos || []).find(y => y.code === c); if (!c) return { err: 'empty' };
+  if (!x || !x.on) return { err: 'invalid' }; const m = E.monthKey(now); if (x.month && x.month !== m) return { err: x.month < m ? 'expired' : 'early', month: x.month };
+  p.promo = p.promo || {}; if (p.promo[c]) return { err: 'used' }; if (x.max && x.n >= x.max) return { err: 'full' };
+  p.promo[c] = { t: now || Date.now(), pts: x.pts }; x.n++; E.award(p, x.pts); return { ok: true, pts: x.pts, code: c }; };
 E.PTS = { clean: 10, ok: 5, review: 8, challenge: 15, levelup: 15, mastered: 40, diag: 50 };
 
 /* ---------- дадлага: нэг бодлогын мөчлөг ----------

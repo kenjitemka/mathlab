@@ -113,7 +113,7 @@ function chrome(h) {
     ${r === 'student' ? `<p class="sm mut">Дуу</p><div class="row"><button class="chip" data-g="snd" aria-pressed="${p.snd !== false}">${p.snd !== false ? '🔊 Асаалттай' : '🔇 Унтраалттай'}</button></div>` : ''}
     <button class="btn lt" data-g="logout">${ico('out')} Гарах</button></div></details>`;
 }
-const GACT = { logout: () => { st.sess = null; mem.it = null; mem.dItem = null; save(); document.querySelector('.menu') && document.querySelector('.menu').removeAttribute('open'); go('home'); toast('Гарлаа'); },
+const GACT = { logout: () => { MP.GA && MP.GA.out(); st.sess = null; mem.it = null; mem.dItem = null; save(); document.querySelector('.menu') && document.querySelector('.menu').removeAttribute('open'); go('home'); toast('Гарлаа'); },
   fs: b => { const p = pr(); if (!p) return; p.fs = +b.dataset.v; save(); route(); },
   snd: () => { const p = pr(); if (!p) return; p.snd = p.snd === false; MP.Snd.on = p.snd !== false; save(); MP.Snd.on && MP.Snd.ok(); chrome(mem.view); } };
 /* Орой 21 цагаас хойш: тамагочи гарч ирж унтахыг сануулна (хайраар, албадлагагүй) */
@@ -199,11 +199,19 @@ V.home = function () {
 
 /* ================= НЭВТРЭХ ================= */
 const back = '<p><a href="#home">← Нүүр хуудас</a></p>';
+/* Gmail (Google)-ээр нэвтрэх: сервер дээр token шалгагдана. Сервер, Client ID байхгүй үед хэсэг нуугдаж PIN нэвтрэлт ажиллана. */
+const gBox = (t, d) => `<div class="card gbox" id="gbox" hidden><div><b>Gmail-ээр ${t}</b><p class="sm mut">${d || 'Google бүртгэлээрээ нэг товшоод нэвтэрнэ. PIN санах шаардлагагүй.'}</p></div><div class="gbtn" id="gbtn"></div></div>`;
+function gMount(cb, text) { const el = $('#gbtn'); if (!el || !MP.GA) return Promise.resolve(false);
+  return MP.GA.mount(el, (e, g) => { if (e) return toast('Gmail-ээр нэвтэрч чадсангүй. Дахин оролдоно уу.'); cb(g); }, text).then(ok => { const b = $('#gbox'); if (ok && b) b.hidden = false; return ok; }); }
 V['in-student'] = function () {
   const ps = Object.values(st.profs).sort((a, b) => a.name.localeCompare(b.name));
   app.innerHTML = `${back}<h1>Сурагч нэвтрэх</h1><p class="lead">Нэрээ сонго. Анх удаа бол «Шинэ сурагч» дар.</p>
   <div class="who-grid">${ps.map(p => `<button class="who-c" data-a="pick" data-id="${p.id}"><span class="who-i">${petMini(p)}</span><b>${esc(p.name)}</b><span class="sm mut">${p.gr}-р анги ${p.pin ? ico('lock', 'sm-ic') : ''}</span></button>`).join('')}
   <button class="who-c new" data-a="new"><span class="who-i">${ico('plus')}</span><b>Шинэ сурагч</b><span class="sm mut">бүртгүүлэх</span></button></div><div id="reg"></div>`;
+  $('.lead').insertAdjacentHTML('afterend', gBox('нэвтрэх, бүртгүүлэх'));
+  gMount(g => { const p = Object.values(st.profs).find(x => x.g === g.sub); if (p) { if (p.gmail !== g.email) { p.gmail = g.email; save(); } return login('student', p.id); }
+    $('#reg').innerHTML = `<div class="card" style="margin-top:20px;max-width:620px"><h2>Шинэ сурагч</h2><p class="sm">Gmail: <b>${esc(g.email)}</b> энэ бүртгэлтэй холбогдоно. Дараа нь энэ товчоор шууд нэвтэрнэ.</p>${profForm('Бүртгүүлээд эхлэх')}</div>`;
+    bindProf(p => { p.g = g.sub; p.gmail = g.email; save(); login('student', p.id); }); if (g.name) $('#pn').value = g.name.slice(0, 30); $('#pn').focus(); $('#reg').scrollIntoView({ behavior: 'smooth' }); });
   act.pick = b => { const p = st.profs[b.dataset.id]; if (!p) return; if (!p.pin) return login('student', p.id); pinPad(`${esc(p.name)}, PIN-ээ оруул`, '', async v => (await hpin(v)) === p.pin ? (login('student', p.id), true) : false); };
   act.new = () => { $('#reg').innerHTML = `<div class="card" style="margin-top:20px;max-width:620px"><h2>Шинэ сурагч</h2>${profForm('Бүртгүүлээд эхлэх')}</div>`; bindProf(p => login('student', p.id)); $('#pn').focus(); };
   if (!ps.length) act.new();
@@ -220,6 +228,11 @@ V['in-teacher'] = function () {
   app.innerHTML = `${back}<h1>Багш нэвтрэх</h1><p class="lead">${ts.length ? 'Нэрээ сонгоод PIN-ээ оруул.' : 'Энэ төхөөрөмж дээр багшийн бүртгэл алга. Эхний багшийн бүртгэлийг үүсгэнэ үү.'}</p>
   ${ts.length ? `<div class="who-grid">${ts.map(t => `<button class="who-c" data-a="pick" data-id="${t.id}"><span class="who-i">${ico('teacher')}</span><b>${esc(t.name)}</b><span class="sm mut">багш</span></button>`).join('')}<button class="who-c new" data-a="new"><span class="who-i">${ico('plus')}</span><b>Шинэ багш</b><span class="sm mut">${st.auth.admin ? 'админы PIN шаардана' : 'бүртгүүлэх'}</span></button></div>` : ''}
   <div id="reg"></div>`;
+  $('.lead').insertAdjacentHTML('afterend', gBox('нэвтрэх', 'Google бүртгэлээрээ нэвтэрнэ. Анх удаа бол багшийн бүртгэл автоматаар үүснэ.'));
+  const mk = g => { const t = { id: 't' + Date.now().toString(36), name: (g.name || g.email.split('@')[0]).slice(0, 30), g: g.sub, gmail: g.email }; st.auth.teachers.push(t); save(); login('teacher', null, { tid: t.id, name: t.name }); };
+  gMount(g => { const t = ts.find(x => x.g === g.sub); if (t) return login('teacher', null, { tid: t.id, name: t.name });
+    if (!st.auth.admin || g.admin) return mk(g);
+    pinPad('Админы PIN', `${esc(g.email)}-ийг багшаар бүртгэхэд админы зөвшөөрөл хэрэгтэй.`, async v => (await hpin(v)) === st.auth.admin ? (mk(g), true) : false); });
   const form = () => { $('#reg').innerHTML = `<form id="tf" class="card form" style="margin-top:20px;max-width:520px"><h2>Багшийн бүртгэл</h2><label class="f">Нэр <input id="tn" maxlength="30" required autocomplete="off" placeholder="жишээ нь Сараа багш"></label><button class="btn" type="submit">PIN үүсгэх</button></form>`;
     $('#tf').addEventListener('submit', e => { e.preventDefault(); const n = $('#tn').value.trim(); if (!n) return; newPin('Багшийн PIN үүсгэх', h => { const t = { id: 't' + Date.now().toString(36), name: n.slice(0, 30), pin: h }; st.auth.teachers.push(t); save(); login('teacher', null, { tid: t.id, name: t.name }); }); }); $('#tn').focus(); };
   act.pick = b => { const t = ts.find(x => x.id === b.dataset.id); if (!t) return; pinPad(`${esc(t.name)}, PIN-ээ оруул`, '', async v => (await hpin(v)) === t.pin ? (login('teacher', null, { tid: t.id, name: t.name }), true) : false); };
@@ -230,8 +243,9 @@ V['in-admin'] = function () {
   app.innerHTML = `${back}<h1>Админ</h1><div class="card" style="max-width:620px"><p>${st.auth.admin ? 'Админы PIN-ээ оруулна уу.' : 'Энэ төхөөрөмжийн админы PIN-ийг анх удаа үүсгэнэ. Админ сурагч, багшийн бүртгэл, PIN, тохиргоо, өгөгдлийг удирдана.'}</p>
   <p class="sm mut">Нэвтрэх нь зөвхөн энэ төхөөрөмж дээр ажиллана. Сервергүй тул банкны түвшний хамгаалалт биш: ах дүү, ангийнхан бие биеийн хэсэгт санамсаргүй орохоос сэргийлнэ.</p>
   <button class="btn" data-a="go">${st.auth.admin ? 'PIN оруулах' : 'Админы PIN үүсгэх'}</button></div>`;
+  $('h1').insertAdjacentHTML('afterend', gBox('нэвтрэх', 'Админ эрх олгогдсон Gmail-ээр нэвтэрвэл PIN шаардахгүй. Эрхийг сервер дээр шалгана.'));
   act.go = () => st.auth.admin ? pinPad('Админы PIN', '', async v => (await hpin(v)) === st.auth.admin ? (login('admin'), true) : false) : newPin('Админы PIN үүсгэх', h => { st.auth.admin = h; save(); login('admin'); });
-  act.go();
+  gMount(g => { if (g.admin) return login('admin', null, { gmail: g.email }); toast(`${g.email}: энэ Gmail-д админ эрх олгогдоогүй байна.`); }).then(ok => { if (!ok && location.hash === '#in-admin') act.go(); });
 };
 
 /* ================= СУРАГЧИЙН НҮҮР ================= */
@@ -704,12 +718,12 @@ V.admin = function () {
   freeRO(); const ps = Object.values(st.profs).sort((a, b) => a.gr - b.gr || a.name.localeCompare(b.name)), ts = st.auth.teachers;
   app.innerHTML = `<h1>Удирдлага</h1><p class="lead">Сурагч, багшийн бүртгэл, PIN, тохиргоо, өгөгдөл. Нэвтрэлт зөвхөн энэ төхөөрөмж дээр ажиллана (сервергүй): ах дүү, ангийнхан бие биеийн хэсэгт санамсаргүй орохоос сэргийлнэ.</p>
   <h2 class="sec">Сурагчид (${ps.length})</h2><div class="card scroll"><table class="stack"><thead><tr><th>Нэр</th><th>Анги</th><th>Сурагчийн PIN</th><th>Эцэг эхийн PIN</th><th>Энэ сар</th><th></th></tr></thead><tbody>
-  ${ps.map(p => `<tr><td><b>${esc(p.name)}</b></td><td><select data-gr="${p.id}" aria-label="Анги">${MP.GRADES.map(g => `<option value="${g}"${g === p.gr ? ' selected' : ''}>${g}</option>`).join('')}</select></td>
+  ${ps.map(p => `<tr><td><b>${esc(p.name)}</b>${p.gmail ? ` <span class="tag" title="${esc(p.gmail)}">Gmail</span>` : ''}</td><td><select data-gr="${p.id}" aria-label="Анги">${MP.GRADES.map(g => `<option value="${g}"${g === p.gr ? ' selected' : ''}>${g}</option>`).join('')}</select></td>
     <td>${p.pin ? `<span class="tag m">бий</span> <button class="chip sm" data-a="spin" data-id="${p.id}">Солих</button> <button class="chip sm" data-a="cpin" data-id="${p.id}" data-k="pin">Арилгах</button>` : `<button class="chip sm" data-a="spin" data-id="${p.id}">Тавих</button>`}</td>
     <td>${p.ppin ? `<span class="tag m">бий</span> <button class="chip sm" data-a="cpin" data-id="${p.id}" data-k="ppin">Шинэчлэх</button>` : '<span class="sm mut">эцэг эх анх нэвтрэхэд үүсгэнэ</span>'}</td>
     <td class="num">${fmtN(E.month(p, st.set.month).n)}</td><td><button class="chip sm" data-a="delp" data-id="${p.id}">Устгах</button></td></tr>`).join('') || '<tr><td colspan="6">Сурагч алга</td></tr>'}</tbody></table>
   <div style="margin-top:14px">${addStudentForm()}</div></div>
-  <div class="cards2" style="margin-top:20px"><div class="card"><h2>Багш нар</h2>${ts.length ? `<ul class="nice">${ts.map(t => `<li><b>${esc(t.name)}</b> <button class="chip sm" data-a="tpin" data-id="${t.id}">PIN солих</button> <button class="chip sm" data-a="tdel" data-id="${t.id}">Устгах</button></li>`).join('')}</ul>` : '<p class="sm mut">Багшийн бүртгэл алга.</p>'}
+  <div class="cards2" style="margin-top:20px"><div class="card"><h2>Багш нар</h2>${ts.length ? `<ul class="nice">${ts.map(t => `<li><b>${esc(t.name)}</b>${t.gmail ? ` <span class="tag" title="${esc(t.gmail)}">Gmail</span>` : ''} <button class="chip sm" data-a="tpin" data-id="${t.id}">PIN солих</button> <button class="chip sm" data-a="tdel" data-id="${t.id}">Устгах</button></li>`).join('')}</ul>` : '<p class="sm mut">Багшийн бүртгэл алга.</p>'}
     <form id="tf" class="row filt"><label class="f grow">Шинэ багш <input id="tn" maxlength="30" required autocomplete="off" placeholder="Нэр"></label><button class="btn o" type="submit">PIN-тэй нэмэх</button></form>
     <p style="margin-top:14px"><button class="btn lt" data-a="apin">Админы PIN солих</button></p></div>
   <div class="card"><h2>Тохиргоо</h2><label class="f">Сарын бодлогын зорилго <span class="row"><input id="mt" type="number" min="300" max="6000" step="100" value="${st.set.month}" style="width:140px"><button class="btn o" data-a="setm">Хадгалах</button></span></label>

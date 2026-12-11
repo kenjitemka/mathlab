@@ -1,0 +1,62 @@
+{
+  "js/app.js": {
+    "sinks": 60,
+    "raw": 754,
+    "allowed": 9
+  },
+  "js/core.js": {
+    "sinks": 0,
+    "raw": 198,
+    "allowed": 0
+  },
+  "js/engine.js": {
+    "sinks": 0,
+    "raw": 3,
+    "allowed": 0
+  },
+  "js/g-ahlah.js": {
+    "sinks": 0,
+    "raw": 964,
+    "allowed": 0
+  },
+  "js/g-primary.js": {
+    "sinks": 0,
+    "raw": 1504,
+    "allowed": 0
+  },
+  "js/g-suuri.js": {
+    "sinks": 0,
+    "raw": 1461,
+    "allowed": 0
+  },
+  "js/games.js": {
+    "sinks": 5,
+    "raw": 24,
+    "allowed": 0
+  },
+  "js/gauth.js": {
+    "sinks": 0,
+    "raw": 0,
+    "allowed": 0
+  },
+  "js/pet.js": {
+    "sinks": 0,
+    "raw": 244,
+    "allowed": 0
+  },
+  "js/snd.js": {
+    "sinks": 0,
+    "raw": 0,
+    "allowed": 0
+  },
+  "js/stack-labels.js": {
+    "sinks": 0,
+    "raw": 0,
+    "allowed": 0
+  },
+  "js/tutor.js": {
+    "sinks": 6,
+    "raw": 35,
+    "allowed": 0
+  }
+}

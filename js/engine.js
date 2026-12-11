@@ -43,7 +43,9 @@ E.SV = 1; // current schema revision; E.MIGR[i] upgrades sv i -> i+1
 E.fresh = () => ({ v: 1, profs: {}, cur: null, auth: { admin: null, teachers: [], salt: Math.random().toString(36).slice(2) }, set: { month: 2400, yr: {} }, sess: null, sv: E.SV });
 E.set = { month: 2400, yr: {} };
 // I/O health shared with the UI: fail = null | 'quota' | 'denied' | 'error' | 'stale' | 'locked'; last = last string read or written.
-E.io = { fail: null, err: null, last: null, stale: false };
+E.io = { fail: null, err: null, last: null, stale: false, evicted: 0, unsaved: false };
+// evicted: backups dropped under quota pressure since load; unsaved: the last E.save attempt failed, so memory holds work
+// that is not in storage (the UI must offer a download before it reloads).
 E.recovery = null; // { why: 'parse'|'shape'|'version'|'invalid', bak: key|null, size } while the stored blob could not be read
 
 const isObj = x => x != null && typeof x === 'object' && !Array.isArray(x);
@@ -63,8 +65,11 @@ function numF(o, k, d, min, max, fx) {
 const numOpt = (o, k, d, min, max, fx) => { if (k in o) numF(o, k, d, min, max, fx); };
 function strF(o, k, d, max, fx, nullable) {
   const v = o[k]; if (v === undefined) { o[k] = d; return; } if (nullable && v === null) return;
-  let s = typeof v === 'string' ? v : fin(v) ? String(v) : d; if (s != null && max && s.length > max) s = s.slice(0, max); if (s !== v) { o[k] = s; fx.n++; }
+  let s = typeof v === 'string' ? v : fin(v) ? String(v) : d; if (s === undefined) s = ''; if (s != null && max && s.length > max) s = s.slice(0, max); if (s !== v) { o[k] = s; fx.n++; }
 }
+// Optional string field: left alone when absent; a non-string becomes its String() (numbers) or the default.
+function strOpt(o, k, d, max, fx) { if (!(k in o) || o[k] === null) return; strF(o, k, d, max, fx); }
+const boolOpt = (o, k, fx) => { if (k in o && typeof o[k] !== 'boolean') { o[k] = !!o[k]; fx.n++; } };
 function arrF(o, k, keep, fx, map) {
   const v = o[k]; if (v === undefined) { o[k] = []; return; } if (!Array.isArray(v)) { o[k] = []; fx.n++; return; }
   const out = v.filter(keep); if (out.length !== v.length) { o[k] = out; fx.n++; }
@@ -99,9 +104,10 @@ E.normProf = function (p, key, fx) {
   arrF(p, 'diags', isObj, fx); p.diags.forEach(d => { scrub(d, fx); ['t', 'v', 'round', 'items', 'read', 'idk', 'gr', 'upto'].forEach(k => { if (d[k] !== null) numOpt(d, k, 0, null, null, fx); }); if ('k' in d && !isObj(d.k)) { d.k = {}; fx.n++; } });
   if (p.dg === undefined) p.dg = null; else if (p.dg !== null && !isObj(p.dg)) { p.dg = null; fx.n++; }
   arrF(p, 'log', isObj, fx); p.log.forEach(l => { numF(l, 't', 0, 0, null, fx); numOpt(l, 'ms', 0, 0, null, fx); });
-  arrF(p, 'flags', f => isObj(f) && typeof f.id === 'string', fx);
-  arrF(p, 'refl', isObj, fx);
-  arrF(p, 'att', isObj, fx); p.att.forEach(a => { if (!('a' in a)) return; if (!Array.isArray(a.a)) { a.a = []; fx.n++; return; }
+  // flags / refl / att reach the teacher board: every field a view prints gets its type back (H1).
+  arrF(p, 'flags', f => isObj(f) && typeof f.id === 'string', fx); p.flags.forEach(f => { scrub(f, fx); strOpt(f, 'why', '', 200, fx); numOpt(f, 't', 0, 0, null, fx); numOpt(f, 'auto', 0, 0, null, fx); boolOpt(f, 'done', fx); });
+  arrF(p, 'refl', isObj, fx); p.refl.forEach(r => { scrub(r, fx); numOpt(r, 't', 0, 0, null, fx); strOpt(r, 'id', '', 40, fx); strOpt(r, 'txt', '', 500, fx); });
+  arrF(p, 'att', isObj, fx); p.att.forEach(a => { scrub(a, fx); numOpt(a, 't', 0, 0, null, fx); numOpt(a, 'round', 0, 0, null, fx); if (!('a' in a)) return; if (!Array.isArray(a.a)) { a.a = []; fx.n++; return; }
     a.a.forEach((v, i) => { const y = v == null || typeof v === 'string' ? v : fin(v) ? String(v) : null; if (y !== v) { a.a[i] = y; fx.n++; } }); });
   numF(p, 'last', L0.length && fin(L0[L0.length - 1].t) ? L0[L0.length - 1].t : t, 0, null, fx);
   objF(p, 'cnt', {}, fx); numMap(p.cnt, fx);
@@ -139,7 +145,7 @@ E.normState = function (s, fx) {
   const f = E.fresh();
   if (s.auth !== undefined && !isObj(s.auth)) fx.n++; s.auth = safeAssign(f.auth, s.auth);
   strF(s.auth, 'admin', null, 0, fx, true); strF(s.auth, 'salt', f.auth.salt, 0, fx);
-  arrF(s.auth, 'teachers', x => isObj(x) && typeof x.id === 'string', fx); s.auth.teachers.forEach(x => { scrub(x, fx); strF(x, 'name', 'Багш', 30, fx); });
+  arrF(s.auth, 'teachers', x => isObj(x) && typeof x.id === 'string', fx); s.auth.teachers.forEach(x => { scrub(x, fx); strF(x, 'name', 'Багш', 30, fx); strOpt(x, 'gmail', '', 254, fx); strOpt(x, 'g', '', 255, fx); strOpt(x, 'pin', '', 0, fx); });
   if (s.set !== undefined && !isObj(s.set)) fx.n++; s.set = safeAssign(f.set, s.set);
   numF(s.set, 'month', 2400, 300, 6000, fx); objF(s.set, 'yr', {}, fx);
   if (!('sess' in s)) s.sess = null; else if (s.sess !== null && !isObj(s.sess)) { s.sess = null; fx.n++; } else if (s.sess) scrub(s.sess, fx);
@@ -161,7 +167,7 @@ E.backup = function (raw) {
   return k;
 };
 E.load = function () {
-  let raw = null; E.recovery = null; E.io = { fail: null, err: null, last: null, stale: false };
+  let raw = null; E.recovery = null; E.io = { fail: null, err: null, last: null, stale: false, evicted: 0, unsaved: false };
   try { raw = localStorage.getItem(KEY); } catch (e) { E.io.fail = 'denied'; E.io.err = String(e && e.name); }
   E.io.last = raw;
   const fail = why => { E.recovery = { why, bak: E.backup(raw), size: raw.length }; const s = E.fresh(); E.set = s.set; return s; };
@@ -179,7 +185,8 @@ E.load = function () {
 };
 // Leave recovery mode: the unreadable blob must already be in a backup (or downloaded); the next save overwrites the key.
 E.endRecovery = function () { E.recovery = null; E.io.fail = null; };
-E.save = function (st) {
+E.save = function (st) { const ok = saveTry(st); E.io.unsaved = !ok; return ok; };
+function saveTry(st) {
   const io = E.io;
   if (E.recovery) { io.fail = 'locked'; return false; } // never overwrite a blob we could not read
   if (io.stale) { io.fail = 'stale'; return false; }    // another tab wrote newer data; do not overwrite it blindly
@@ -187,13 +194,12 @@ E.save = function (st) {
   let s; try { if (st && st.sv == null) st.sv = E.SV; s = JSON.stringify(st); } catch (e) { io.fail = kind(e); return false; }
   const put = () => { localStorage.setItem(KEY, s); io.last = s; io.fail = null; io.err = null; return true; };
   try { return put(); } catch (e) { io.fail = kind(e); }
-  // Backups (repair and compaction ones included) are evicted oldest-first under quota pressure and the user is not told yet:
-  // the notification is Step 3, a backup download UI is Step 4.
   // Quota: live data wins over old copies. Drop backups oldest-first (never the one a recovery screen points at), retrying after each.
+  // Backups (repair and compaction ones included) can go this way; io.evicted counts them so the UI can tell the user.
   if (io.fail === 'quota') { const ks = bakKeys().filter(k => !(E.recovery && E.recovery.bak === k));
-    while (ks.length) { try { localStorage.removeItem(ks.shift()); } catch (e) { break; } try { return put(); } catch (e) { io.fail = kind(e); if (io.fail !== 'quota') break; } } }
+    while (ks.length) { try { localStorage.removeItem(ks.shift()); io.evicted++; } catch (e) { break; } try { return put(); } catch (e) { io.fail = kind(e); if (io.fail !== 'quota') break; } } }
   return false;
-};
+}
 // Called by the UI's `storage` listener: true if the key now holds data this tab did not write or read.
 E.external = function (newValue) { if (newValue === E.io.last) return false; E.io.stale = true; E.io.fail = 'stale'; return true; };
 

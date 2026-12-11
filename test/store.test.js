@@ -5,7 +5,8 @@ process.env.TZ = 'Asia/Ulaanbaatar';
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const H = require('./harness.js');
 const FIX = path.join(__dirname, 'fixtures'), KEY = 'mathchin.v1';
-const fixtures = fs.readdirSync(FIX).filter(f => f.endsWith('.json')).sort().map(f => [f.replace('.json', ''), fs.readFileSync(path.join(FIX, f), 'utf8')]);
+// hostile.json is an attack fixture (repaired on load by design), not a compatibility contract: see make-hostile.js.
+const fixtures = fs.readdirSync(FIX).filter(f => f.endsWith('.json') && f !== 'hostile.json').sort().map(f => [f.replace('.json', ''), fs.readFileSync(path.join(FIX, f), 'utf8')]);
 const appSrc = fs.readFileSync(path.join(H.JS, 'app.js'), 'utf8');
 
 let bad = 0, total = 0;

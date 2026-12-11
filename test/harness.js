@@ -73,4 +73,19 @@ function loadFiles(files) {
 const ENGINE = ['core', 'g-primary', 'g-suuri', 'g-ahlah', 'engine'];
 const ALL = ENGINE.concat(['snd', 'pet', 'games', 'tutor', 'gauth']); // app.js is loaded separately, after state is in storage
 
-module.exports = { NOW, JS, installDeterminism, installStorage, installDOM, loadFiles, ENGINE, ALL };
+// XSS oracle for rendered HTML (test/fixtures/hostile.json payloads). Escaped text such as "&lt;img onerror=x&gt;" is
+// harmless, so plain substring checks would be wrong. Instead: (1) no <img>, <script>, <iframe>, <object>, <embed> tag
+// may exist at all (the app never renders one); (2) inside every real tag, after removing quoted attribute values, no
+// on*= event attribute may appear; (3) no attribute value may start with javascript:. Returns a list of problems.
+function liveMarkup(html) {
+  const bad = [];
+  const m = /<(img|script|iframe|object|embed)\b/i.exec(html); if (m) bad.push('raw <' + m[1] + '> tag: ' + html.slice(Math.max(0, m.index - 60), m.index + 80));
+  for (const t of html.matchAll(/<[a-zA-Z][^<>]*>/g)) {
+    const bare = t[0].replace(/"[^"]*"|'[^']*'/g, '""');
+    if (/[\s/"']on[a-z]+\s*=/i.test(bare)) bad.push('event attribute in tag: ' + t[0].slice(0, 160));
+    if (/=\s*["']?\s*javascript:/i.test(t[0])) bad.push('javascript: URL in tag: ' + t[0].slice(0, 160));
+  }
+  return bad;
+}
+
+module.exports = { liveMarkup, NOW, JS, installDeterminism, installStorage, installDOM, loadFiles, ENGINE, ALL };

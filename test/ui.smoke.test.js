@@ -63,6 +63,7 @@ for (const [fx, json] of fixtures) {
         if (allowed(role, view)) { ok(globalThis.location.hash === '#' + view, `${k}${who ? '#' + who : ''} was redirected to ${globalThis.location.hash} although the role may open it`); direct[role].add(view); } else redirected[role]++;
         ok(typeof r.html === 'string' && r.html.trim().length > 0, `${k}${who ? '#' + who : ''} rendered empty HTML`);
         ok(!/undefined|NaN|\[object Object\]/.test(r.html.replace(/<svg[\s\S]*?<\/svg>/g, '')), `${k}${who ? '#' + who : ''} leaks undefined/NaN/[object Object] into HTML`);
+        const live = H.liveMarkup(r.html + ((ctx.dom.els['#nav'] || {}).innerHTML || '')); ok(live.length === 0, `${k}${who ? '#' + who : ''} renders stored data as live markup: ${live[0]}`);
       }
     }
   }
@@ -71,10 +72,11 @@ for (const k of Object.keys(DATA_REDIRECT)) ok(used.has(k), `data-redirect entry
 for (const k of Object.keys(KNOWN)) ok(used.has(k), `allow-list entry ${k} matches no rendered view`);
 
 // 2. Load -> save round-trip keeps what a child has earned.
+// (hostile.json is an attack fixture that load() repairs on purpose; it is checked in section 1 and test/security.test.js.)
 const project = st => Object.fromEntries(Object.entries(st.profs).map(([id, p]) => [id, { pts: p.pts, ptsAll: p.ptsAll, tot: p.tot, mile: p.mile,
   pet: p.pet ? { kind: p.pet.kind, stage: p.pet.xp, name: p.pet.name, acc: p.pet.acc, wear: p.pet.wear, col: p.pet.col, bg: p.pet.bg, best: p.pet.best } : null,
   lv: Object.fromEntries(Object.entries(p.sk).map(([s, v]) => [s, [v.st, v.lv]])) }]));
-for (const [fx, json] of fixtures) {
+for (const [fx, json] of fixtures.filter(f => f[0] !== 'hostile')) {
   H.installDeterminism(7, H.NOW); const store = H.installStorage(); H.installDOM(); delete globalThis.MP; H.loadFiles(H.ENGINE.concat(['pet']));
   const E = globalThis.MP.E, Pet = globalThis.MP.Pet; store['mathchin.v1'] = json;
   const before = project(JSON.parse(json)); const st = E.load(); ok(E.save(st), `${fx}: save succeeds`);

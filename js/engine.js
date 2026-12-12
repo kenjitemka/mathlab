@@ -537,6 +537,9 @@ E.need = function (pr, id) {
 };
 // Grades 3-6 get the worked example opened for them after two missed items in a row (decisions.md A8).
 E.autoEx = (pr, id) => { const s = isObj(pr.sk) && own(pr.sk, id) ? pr.sk[id] : null; if (!s || pr.gr > 6 || !Array.isArray(s.w)) return false; const n = s.w.length; return n >= 2 && s.w[n - 1] === 'x' && s.w[n - 2] === 'x'; };
+/* Button «Жишээ үзэх»: opens a similar worked example. Free (not help) while the item has no attempt yet; after an attempt it
+   counts as help like a hint does (so a correct answer after it does not advance the level). Returns the example item. */
+E.openExample = function (pr, it) { const p = it.p; if (!p || p.mode === 'mix') return null; if (it.tries > 0) it.help++; return E.example(pr, p.id, p.lv, p.ix); };
 // Make-up set after two review misses in a row: Дунд for grades 3-6, Хүнд for 7-12 (never back to Хялбар / box 0).
 const boostLv = pr => (pr.gr <= 6 ? 2 : 3);
 

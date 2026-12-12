@@ -105,4 +105,11 @@ for (const f of fs.readdirSync(FIX).filter(f => f.endsWith('.json') && f !== 'ho
   const st2 = E.load(), fx = { n: 0 }; Object.keys(st2.profs).forEach(id => E.normProf(st2.profs[id], id, fx)); ok(fx.n === 0 && !E.recovery, f + ': reloaded data needs no repair');
   ok(JSON.stringify(st2.profs) === JSON.stringify(JSON.parse(localStorage._s['mathchin.v1']).profs), f + ': second load is a fixed point');
 }
+// 9. «Жишээ үзэх»: free before the first attempt, counts as help after one; a mixed-review item gets none.
+{ const [p] = learner(7, 'g7_eq'); const x = it(E.item(p)); const ex = E.openExample(p, x);
+  ok(ex && ex.id === 'g7_eq' && x.help === 0, 'example before any attempt: shown, not counted as help');
+  const a = E.answer(p, x, R); ok(a.act === 'ok' && a.note == null && E.S(p, 'g7_eq').w.slice(-1)[0] === 'c', 'correct after a free example is still a clean item (' + a.note + ')');
+  const y = it(E.item(p)); E.answer(p, y, W); E.openExample(p, y); ok(y.help === 1, 'example after a wrong attempt counts as help');
+  const b = E.answer(p, y, R); ok(b.act === 'ok' && b.note === 'fix', 'corrected item stays not-clean (' + b.note + ')');
+  const z = it(Object.assign({}, E.item(p), { mode: 'mix' })); ok(E.openExample(p, z) === null, 'no example in a mixed review'); }
 console.log(`mastery: ${total} assertions, ${bad} failed`); process.exit(bad ? 1 : 0);

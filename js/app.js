@@ -397,6 +397,7 @@ function studentHome() {
   const buddy = (p.pet ? (Pet.fix(p.pet), `<a class="card buddy" href="#buddy"><div class="scene">${Pet.scene(p.pet.bg)}<div class="pet-wrap">${Pet.svg(p.pet, { mood: Pet.mood(p.pet, p.last) })}</div></div><div class="row sp"><b>${esc(p.pet.name)}</b><span class="tag l">${Pet.stageName(p.pet)}</span>${PT(p.pts)}<span class="sm">${num(p.pet.food) ? `<b>${num(p.pet.food)}</b> ${/* sink-ok: pet kind table */ Pet.KINDS[p.pet.kind].food} хүлээж байна` : 'Бодлого бодоод амттан цуглуул'}</span></div></a>`)
       : `<a class="card buddy adopt" href="#buddy"><div class="pets sm4">${['robot', 'hiimori', 'botgo', 'irves'].map(k => Pet.svg(k, { stage: 2 })).join('')}</div><h3>Өөрийн тамагочиг сонго!</h3><p class="sm">Робот, хийморийн хүлэг, ботго, унага, хурга, ирвэс. Зөв бодсон бодлого бүр түүнийг өсгөнө.</p></a>`)
     + (!young(p) ? `<a class="card buddy sky" href="#stars"><div class="fig stars-box" id="sbox"></div><div class="row sp"><b>${Stars.title(Object.values(p.sk).filter(s => s.st === 'mast').length)}</b><span class="sm">${Object.values(p.sk).filter(s => s.st === 'mast').length} од асчээ</span></div></a>` : '');
+  if (r && !p.dg && E.mixSettle(p)) save(); // a run left open on an earlier day is judged first (see E.mixSettle)
   const mx = r && !p.dg ? E.challengeAvail(p) : null;
   const mixC = mx && mx.ok ? `<div class="card mix-c"><h3>Холимог давтлага</h3><p>${num(mx.size / 2)} сэдвээс тус бүр 2 бодлого, холилдож гарна. Цаг хэмжихгүй, зөвлөгөөгүй, эхний хариу тооцогдоно. Бүгдийг зөв бодсон сэдэв Эзэмшсэн болно.</p><button class="btn" data-a="go" data-h="mix">${esc(mx.resume ? 'Үргэлжлүүлэх' : 'Эхлэх')}</button></div>` : '';
   app.innerHTML = `<div class="dash"><div class="dash-l"><h1>Сайн уу, ${esc(p.name)}!</h1>
@@ -508,12 +509,13 @@ function practice(mode) {
   if (mode === 'learn' && !p.diags.length && !p.cur) return go('diag');
   if (mode === 'learn' && !p.cur) { const ns = E.nextSteps(p, 1)[0]; if (!ns) { app.innerHTML = `<div class="card g prac"><h2>Ангийнхаа замыг дуусгасан байна!</h2><p>Сорилтын бодлого эсвэл давтлага хийж болно.</p><div class="row"><a class="btn" href="#challenge">Сорилт</a><a class="btn o" href="#review">Давтлага</a></div></div>`; return; } E.start(p, ns.id); save(); }
   if (!mem.it || mem.it.done || mem.it.mode !== mode) {
-    let item = null;
+    let item = null, settled = null;
     if (mode === 'review') item = (mem.sess.rev || 0) >= 10 ? null : E.item(p, 'review');
     else if (mode === 'challenge') item = E.item(p, 'challenge');
-    else if (mode === 'mix') { const its = E.challengeAvail(p).ok ? E.challengeItems(p) : null; save(); item = its && its[p.mix.r.length] || null; }
+    else if (mode === 'mix') { settled = E.mixSettle(p); // the day rolled over mid-run: show that run's results first
+      const its = !settled && E.challengeAvail(p).ok ? E.challengeItems(p) : null; save(); item = its && p.mix && its[p.mix.r.length] || null; }
     else { if (mem.sess.n % 4 === 3 && E.due(p).length) item = E.item(p, 'review'); if (!item) item = E.item(p); }
-    if (!item) { app.innerHTML = mode === 'mix' ? mixEnd(p) : `<div class="card g prac"><h2>${mode === 'review' ? 'Өнөөдрийн давтлага дууслаа' : 'Сэдэв алга'}</h2><p>${mode === 'review' ? 'Давтлага мартахаас сэргийлнэ. Дараагийн давтлагын хугацаа болоход энд гарна.' : ''}</p><a class="btn" href="#home">Нүүр рүү</a></div>`; mem.sess.rev = 0; return; }
+    if (!item) { app.innerHTML = mode === 'mix' ? mixEnd(p, settled) : `<div class="card g prac"><h2>${mode === 'review' ? 'Өнөөдрийн давтлага дууслаа' : 'Сэдэв алга'}</h2><p>${mode === 'review' ? 'Давтлага мартахаас сэргийлнэ. Дараагийн давтлагын хугацаа болоход энд гарна.' : ''}</p><a class="btn" href="#home">Нүүр рүү</a></div>`; mem.sess.rev = 0; return; }
     mem.it = { p: item, tries: 0, help: 0, t0: Date.now(), done: false, mode, last: '' }; mem.sel = null;
   }
   const it = mem.it, q = it.p, sk = MP.byId[q.id], s = E.S(p, q.id), m = E.month(p, st.set.month);
@@ -556,8 +558,8 @@ function practice(mode) {
     const FORGOT = '<p>Энэ сэдвээ бага зэрэг мартжээ. Маргааш дахин сэргээе.</p>', DOWN = 'Энэ шат одоохондоо хүнд байна. Нэг шат буцаж бэхжүүлээд дахин ахья.';
     const boostT = a.boostDone ? '<p>Нөхөх дасгал дууслаа. Маргааш давтлагаар дахин шалгана.</p>' : a.boost && a.review ? '<p>Дараагийн давтлагад энэ сэдвээр 3 бодлого бодож сэргээнэ.</p>' : '';
     if (q.type === 'mc' && ['ok', 'levelup', 'proficient', 'reveal', 'reset', 'down'].includes(a.act)) app.querySelectorAll('.opt').forEach((x, i) => { if (q.opts[i].ok) x.classList.add('ok'); x.disabled = true; });
-    const SFX = { ok: 'ok', levelup: 'level', proficient: 'mast', hint: 'bad', example: 'bad', reset: 'hint', reveal: 'hint', down: 'hint' }; if (MP.Snd[SFX[a.act]]) MP.Snd[SFX[a.act]]();
-    if (['ok', 'levelup', 'proficient'].includes(a.act) || (a.act === 'down' && a.solved)) { hop(a.pts); setTimeout(() => milestone(p, before), 700); }
+    const SFX = a.solved ? { reset: 'ok', down: 'ok' } : { ok: 'ok', levelup: 'level', proficient: 'mast', hint: 'bad', example: 'bad', reset: 'hint', reveal: 'hint', down: 'hint' }; if (MP.Snd[SFX[a.act]]) MP.Snd[SFX[a.act]]();
+    if (['ok', 'levelup', 'proficient'].includes(a.act) || ((a.act === 'down' || a.act === 'reset') && a.solved)) { hop(a.pts); setTimeout(() => milestone(p, before), 700); }
     if (a.act === 'ok') return finish(['ok', `<b>${OKS[Math.floor(Math.random() * OKS.length)]}</b>${note}${a.forgot ? FORGOT + boostT : a.review ? ` Дараагийн давтлага ${E.RULES.gaps[s.box]} хоногийн дараа.` : boostT}${a.challenge ? ' Сорилтын бодлогыг даван туллаа!' : ''}`]);
     if (a.act === 'levelup') return finish(['ok', `<b>Сайн байна! Одоо ${MP.LV[a.lv]} шат.</b>${note} Бодлого жаахан хүндрэнэ.`]);
     if (a.act === 'proficient') return finish(['ok', `<b>«${sk.t}» — Чадварлаг боллоо!</b>${note} Маргааш нэг шалгаад Эзэмшсэн болгоё.${a.back ? ` Одоо «${T(a.back)}» руугаа Хялбар шатнаас нь буцъя: суурь нь бэхжсэн.` : ''}`]);
@@ -569,7 +571,7 @@ function practice(mode) {
     if (a.act === 'reset') {
       if (a.lesson) mem.lesson = { id: a.lesson, k: a.k, from: q.id };
       const nxt = a.down ? `<p><b>Дараа нь:</b> суурь сэдэв «${T(a.down)}»-ийн богино онолын хичээл, дараа нь Хялбар шатнаас бэхжүүлнэ. Чадварлаг болмогц «${sk.t}» руу буцна.</p>` : `<p><b>Дараа нь:</b> «${sk.t}» сэдвийн богино онолын хичээл (гол санаа → алхамтай жишээ → хамтдаа бодох), дараа нь Хялбар шатнаас шинэ бодлогоор үргэлжилнэ.</p>`;
-      return finish(['ex', `<b>Энэ бодлогын бодолтыг харъя.</b>${sv(q, sk, true)}<p><b>Энэ шат одоохондоо хүнд байна. Суурийг нь хамт бэхжүүлье.</b></p>${nxt}${a.stuck ? '<p>Багш эсвэл AI багшаас асуух нь сайн санаа.</p>' : ''}<p class="sm mut">${SUPPORT[Math.floor(Math.random() * SUPPORT.length)]}</p>`], true, a.lesson ? 'Онолын хичээл үзэх' : 'Дараагийн бодлого');
+      return finish([a.solved ? 'ok' : 'ex', `${a.solved ? '<b>Зөв!</b>' : `<b>Энэ бодлогын бодолтыг харъя.</b>${sv(q, sk, true)}`}<p><b>Энэ шат одоохондоо хүнд байна. Суурийг нь хамт бэхжүүлье.</b></p>${nxt}${a.stuck ? '<p>Багш эсвэл AI багшаас асуух нь сайн санаа.</p>' : ''}<p class="sm mut">${SUPPORT[Math.floor(Math.random() * SUPPORT.length)]}</p>`], !a.solved, a.lesson ? 'Онолын хичээл үзэх' : 'Дараагийн бодлого');
     }
     if (a.act === 'reveal') { const extra = (a.forgot ? FORGOT : '') + boostT + (a.challenge ? '<p>Сорилт хүнд байх ёстой. Бодолтоос нь суралцаад дахин оролдоорой.</p>' : '');
       return finish(['ex', `<b>${esc(it.idk && !a.mix ? 'Зүгээр ээ. Хамтдаа харъя.' : 'Энэ бодлогын бодолтыг харъя.')}</b>${mis ? `<p>Анхаарах: ${mis}</p>` : ''}${sv(q, sk, true)}${extra}<p>Дараагийн бодлогод ашиглаарай.</p>`], !a.mix); }
@@ -620,11 +622,11 @@ V.challenge = () => practice('challenge');
 V.mix = () => practice('mix');
 /* Mixed review «Холимог давтлага»: card markup (rendered by practice()) for the end of today's run, with the results
    applied once, or for why the run is not open. */
-function mixEnd(p) {
-  const m = p.mix, today = m && m.d === E.dKey(Date.now()); let res = null;
-  if (today && !m.done && m.r.length >= m.q.length) { res = E.challengeFinish(p); mem.mixRes = res; save(); } else if (today && m.done) res = mem.mixRes || null;
-  const av = E.challengeAvail(p), TO = x => (x.to === 'mast' && x.from !== 'mast' ? 'Эзэмшсэн боллоо' : x.ok === x.n ? 'Эзэмшсэн хэвээр' : x.ok ? 'хэвээр' : x.to === 'learn' ? 'Хүнд шатаар дахин бэхжүүлнэ' : 'Чадварлаг болж буурлаа');
-  const body = res ? `<h2>Холимог давтлага дууслаа</h2><ul>${res.map(x => `<li>${T(x.id)}: <b>${num(x.ok)}/${num(x.n)}</b> · ${TO(x)}</li>`).join('')}</ul><p class="sm mut">Дараагийн холимог давтлага маргааш.</p>`
+function mixEnd(p, settled) {
+  const m = p.mix, today = m && m.d === E.dKey(Date.now()); let res = settled || null;
+  if (res) { /* an earlier day's run, already judged by E.mixSettle */ } else if (today && !m.done && m.r.length >= m.q.length) { res = E.challengeFinish(p); mem.mixRes = res; save(); } else if (today && m.done) res = mem.mixRes || null;
+  const av = E.challengeAvail(p), TO = x => (x.part ? 'хэвээр (дуусаагүй)' : x.to === 'mast' && x.from !== 'mast' ? 'Эзэмшсэн боллоо' : x.ok === x.n ? 'Эзэмшсэн хэвээр' : x.ok ? 'хэвээр' : x.to === 'learn' ? 'Хүнд шатаар дахин бэхжүүлнэ' : 'Чадварлаг болж буурлаа');
+  const body = res ? `<h2>${settled ? 'Өмнөх холимог давтлагын дүн' : 'Холимог давтлага дууслаа'}</h2><ul>${res.map(x => `<li>${T(x.id)}: <b>${num(x.ok)}/${num(x.n)}</b> · ${TO(x)}</li>`).join('')}</ul><p class="sm mut">${settled ? 'Хариулсан бодлогууд л тооцогдлоо. Өнөөдрийнхийг нүүр хуудаснаас эхлүүлж болно.' : 'Дараагийн холимог давтлага маргааш.'}</p>`
     : av.done ? '<h2>Өнөөдрийн холимог давтлага хийгдсэн</h2><p>Маргааш дахин нээгдэнэ.</p>'
     : `<h2>Холимог давтлага одоохондоо хаалттай</h2><p>Өчигдөр буюу түүнээс өмнө Чадварлаг болсон ${num(av.need)} сэдэв хэрэгтэй. Одоо: ${num(av.have)}.</p>`;
   return `<div class="card g prac">${body}<a class="btn" href="#home">Нүүр рүү</a></div>`;

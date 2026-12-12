@@ -129,9 +129,25 @@ for (const [fx, json] of fixtures.filter(f => f[0] !== 'hostile')) {
   let n = 0; for (let i = 0; i < 6; i++) { click('idk'); n += /Энэ бодлогын бодолтыг харъя/.test(c.dom.els['#fb'] ? c.dom.els['#fb'].innerHTML : '') ? 1 : 0; click('next'); }
   const html = c.dom.app().innerHTML, st = JSON.parse(c.store['mathchin.v1']), q = st && st.profs.p1x;
   ok(/Холимог давтлага дууслаа/.test(html) && n === 6, `mix: six final answers, then the result card (${n})`);
-  ok(q && q.mix && q.mix.done && q.mix.r.join('') === '000000' && ['g7_eq', 'g6_ratio', 'g7_int'].every(id => q.sk[id].st === 'learn' && q.sk[id].lv === 3), 'mix: 0/2 on each proficient skill -> back to Хүнд practice, saved');
+  ok(q && q.mix && q.mix.done && q.mix.r.join('') === '000000' && [...new Set(q.mix.q.map(x => x[0]))].every(id => q.sk[id].st === 'learn' && q.sk[id].lv === 3), 'mix: 0/2 on each proficient (or diagnostic-solid) skill -> back to Хүнд practice, saved');
   r = render(c, 'home'); ok(!r.err && !/data-h="mix"/.test(r.html), 'mix: once a day, no entry card after the run');
   r = render(c, 'mix'); ok(!r.err && /хийгдсэн|дууслаа/.test(c.dom.app().innerHTML), 'mix: reopening today shows that it is done'); }
+
+// 4b. Mixed review that crosses midnight (cto-engine.md M1): the next item judges the answered ones and shows that result.
+{ const mp = JSON.parse(fixtures.find(f => f[0] === 'mid-practice')[1]), p = mp.profs.p1x, D = 864e5;
+  ['g7_eq', 'g6_ratio', 'g7_int'].forEach(id => { p.sk[id] = Object.assign({ st: 'ok', lv: 3, run: 0, err: 0, n: 9, ok: 9, fails: 0, box: 0, due: H.NOW + D, k: {}, mast: 0, pk: 0.9, nl: 0 }, { okT: H.NOW - 2 * D }); });
+  const c = boot(JSON.stringify(mp), { role: 'student', id: 'p1x', t: H.NOW }, '#home');
+  const click = a => (c.dom.app()._L.click || []).forEach(f => f({ target: { closest: s => (s === '[data-a]' ? { dataset: { a } } : null) }, preventDefault() { } }));
+  let r = render(c, 'mix'); for (let i = 0; i < 3; i++) { click('idk'); if (i < 2) click('next'); }
+  c.clock.t += D; click('next'); const html = c.dom.app().innerHTML, q = JSON.parse(c.store['mathchin.v1']).profs.p1x;
+  const cnt = {}; q.mix.q.slice(0, 3).forEach(([id]) => { cnt[id] = (cnt[id] || 0) + 1; }); const two = Object.keys(cnt).filter(id => cnt[id] === 2);
+  ok(!r.err && /Өмнөх холимог давтлагын дүн/.test(html) && q.mix.done && q.mix.r.length === 3 && two.every(id => q.sk[id].st === 'learn'), `mix across midnight: 3 answered items judged, result shown (${two.length} dropped)`); }
+// 4c. A correct answer that ends in a level reset (cto-engine.md L4) is shown as correct, not as a solution walk-through.
+{ const mp = JSON.parse(fixtures.find(f => f[0] === 'mid-practice')[1]); const c = boot(JSON.stringify(mp), { role: 'student', id: 'p1x', t: H.NOW }, '#home');
+  const click = a => (c.dom.app()._L.click || []).forEach(f => f({ target: { closest: s => (s === '[data-a]' ? { dataset: { a } } : null) }, preventDefault() { } }));
+  const r = render(c, 'learn'), E = globalThis.MP.E, orig = E.answer; E.answer = () => ({ act: 'reset', solved: true, pts: 5, k: 'unk', down: 'g6_eq', lesson: 'g6_eq' });
+  click('idk'); E.answer = orig; const fb = (c.dom.els['#fb'] || {}).innerHTML || '';
+  ok(!r.err && /<b>Зөв!<\/b>/.test(fb) && !/Энэ бодлогын бодолтыг харъя/.test(fb) && /g6_eq|суурь сэдэв/.test(fb), 'reset after a correct answer: «Зөв!», no solution walk-through'); }
 
 // 5. Practice header: the exact counter from E.need in grade-dependent words, no BKT % for the student, hint pre-warning.
 for (const [gr, re] of [[7, /(Дунд шат|Хүнд шат|Чадварлаг) хүртэл: \d+ зөв/], [5, /Дахиад \d+ бодлогыг өөрөө зөв бод → (Дунд шат|Хүнд шат|Чадварлаг)/]]) {

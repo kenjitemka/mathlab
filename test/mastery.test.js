@@ -91,7 +91,7 @@ const prof = (gr, ids, ago) => { const p = E.newProf('T', gr, []); ids.forEach((
 // 9. Saved data: new fields are optional and validated; every fixture round-trips through practice without losing a field.
 { const fx = { n: 0 }, p = E.newProf('T', 7, []); p.sk.g7_eq = { st: 'ok', lv: 3, w: ['c', 'zz', 'x'], okT: 'x', mk: 9 }; p.mix = { d: 5 };
   E.normProf(p, p.id, fx); ok(p.sk.g7_eq.w.join() === 'c,x' && p.sk.g7_eq.okT === 0 && p.sk.g7_eq.mk === 3 && !('mix' in p) && fx.n >= 4, 'bad w / okT / mk / mix are repaired');
-  const fy = { n: 0 }, q = E.newProf('T', 7, []); q.sk.g7_eq = { st: 'learn', lv: 2, run: 0, err: 0, n: 1, ok: 1, fails: 0, box: 0, due: 0, k: {}, mast: 0, pk: 0.3, nl: 0, w: ['c'], okT: 5, mk: 2, rm: 1, dn: 1 }; q.mix = { d: '2026-12-12', q: [['a', 3, 1]], r: [1], done: true };
+  const fy = { n: 0 }, q = E.newProf('T', 7, []); q.sk.g7_eq = { st: 'learn', lv: 2, run: 0, err: 0, n: 1, ok: 1, fails: 0, box: 0, due: 0, k: {}, mast: 0, pk: 0.3, nl: 0, w: ['c'], okT: 5, mk: 2, rm: 1, dn: 1 }; q.mix = { d: '2026-12-12', q: [['g7_eq', 3, 1]], r: [1], done: true };
   const before = JSON.stringify(q); E.normProf(q, q.id, fy); ok(fy.n === 0 && JSON.stringify(q) === before, 'valid new fields are left untouched'); }
 const FIX = path.join(__dirname, 'fixtures');
 for (const f of fs.readdirSync(FIX).filter(f => f.endsWith('.json') && f !== 'hostile.json')) {
@@ -112,4 +112,44 @@ for (const f of fs.readdirSync(FIX).filter(f => f.endsWith('.json') && f !== 'ho
   const y = it(E.item(p)); E.answer(p, y, W); E.openExample(p, y); ok(y.help === 1, 'example after a wrong attempt counts as help');
   const b = E.answer(p, y, R); ok(b.act === 'ok' && b.note === 'fix', 'corrected item stays not-clean (' + b.note + ')');
   const z = it(Object.assign({}, E.item(p), { mode: 'mix' })); ok(E.openExample(p, z) === null, 'no example in a mixed review'); }
+// 10. CTO review of the mixed review (cto-engine.md M1, L1-L5, owner decisions a/b).
+{ const g7 = Object.keys(MP.byId).filter(id => MP.byId[id].gr === 7 && !MP.byId[id].el && E.bank(id, 3).length >= 2).slice(0, 3), Y = E.dKey(Date.now() - DAY);
+  const answered = (p, k) => { E.challengeItems(p); p.mix.q.sort((u, v) => (u[0] < v[0] ? -1 : u[0] > v[0] ? 1 : 0)); const its = E.challengeItems(p); its.slice(0, k).forEach(x => E.answer(p, it(x), W)); return its; };
+  const full = (p, k) => { const c = {}; p.mix.q.forEach(([id], i) => { c[id] = c[id] || [0, 0]; c[id][0]++; if (i < k) c[id][1]++; }); return c; };
+  // M1: walked away after 3 wrong answers; the next day's first challengeAvail judges them before a new run.
+  { const p = prof(7, g7); answered(p, 3); const c = full(p, 3); p.mix.d = Y; const old = p.mix; E.challengeAvail(p);
+    const two = Object.keys(c).filter(id => c[id][1] === 2), rest = Object.keys(c).filter(id => c[id][1] < 2);
+    ok(old.done && two.length === 1 && rest.length === 2 && two.every(id => E.S(p, id).st === 'learn' && E.S(p, id).lv === 3) && rest.every(id => E.S(p, id).st === 'ok'),
+      `M1: abandoned run (3 wrong) judged next day: ${two.length} skill(s) with 2 answered drop, the rest stay Чадварлаг`); }
+  { const p = prof(7, g7); answered(p, 3); p.mix.d = Y; const old = p.mix, its = E.challengeItems(p); ok(old.done && (its === null || p.mix !== old), 'M1: challengeItems never overwrites an unjudged run'); }
+  { const p = prof(7, g7); answered(p, 2); p.mix.d = Y; const res = E.mixSettle(p); ok(Array.isArray(res) && res.length >= 1 && p.mix.done && E.mixSettle(p) === null, 'M1: midnight rollover: E.mixSettle returns the results once'); }
+  { const p = prof(7, g7); E.challengeItems(p); p.mix.d = Y; ok(E.mixSettle(p) === null && !('mix' in p) && E.challengeAvail(p).ok, 'M1: a stale run with no answers is cleared, today is free'); }
+  // L1: unanswered items are not scored as 0.
+  { const p = prof(7, g7); answered(p, 1); E.challengeFinish(p); ok(g7.every(id => E.S(p, id).st === 'ok'), 'L1: finishing after 1 of 6 answers changes no skill'); }
+  { const p = prof(7, g7); answered(p, 1); const r = E.challengeFinish(p); ok(r.length === 1 && r[0].part === true && r[0].n === 1, 'L1: a half-answered skill is reported as part, untouched ones are not listed'); }
+  // L2: the run vanished while an item was on screen.
+  { const p = prof(7, g7); const its = E.challengeItems(p); delete p.mix; let a, err = null; try { a = E.answer(p, it(its[0]), R); } catch (e) { err = e; }
+    ok(!err && a && a.mix && a.left === 0, 'L2: mixAnswer without pr.mix does not throw (' + (err && err.message) + ')'); }
+  // L3: mixOk rejects bad lv / ix / ids; a stored run pointing at a missing item is dropped, not locked.
+  for (const bad of [[g7[0], 3, 999.5], [g7[0], 1e9, 0], ['__proto__', 3, 0], ['nope_x', 3, 0], [g7[0], 3, -1]]) {
+    const fx = { n: 0 }, p = E.newProf('T', 7, []); p.mix = { d: E.dKey(Date.now()), q: [bad], r: [] }; E.normProf(p, p.id, fx); ok(!('mix' in p) && fx.n === 1, 'L3: bad mix entry is repaired away: ' + JSON.stringify(bad)); }
+  { const p = prof(7, g7); E.challengeItems(p); p.mix.q[0][2] = 999; const its = E.challengeItems(p); ok(Array.isArray(its) && its.length && !its.includes(null) && !p.mix.q.some(x => x[2] === 999), 'L3: a resume with a missing item drops the run and starts a fresh one'); }
+  // L5: Хүнд pays proficient; the first Эзэмшсэн pays mastered once per skill.
+  { const [p, s] = learner(7, 'g7_eq', 3); item(p, 0); item(p, 0); const a = item(p, 0); ok(a.act === 'proficient' && a.pts === E.PTS.clean + E.PTS.proficient, 'L5: proficient pays E.PTS.proficient (' + a.pts + ')'); }
+  { const p = prof(7, g7); const its = E.challengeItems(p); its.forEach(x => E.answer(p, it(x), R)); const p0 = p.pts; E.challengeFinish(p);
+    ok(p.pts - p0 === 3 * E.PTS.mastered && g7.every(id => E.S(p, id).st === 'mast'), 'L5: first Эзэмшсэн pays mastered once per skill');
+    g7.forEach(id => Object.assign(E.S(p, id), { st: 'ok', okT: Date.now() - 2 * DAY })); delete p.mix; E.challengeItems(p).forEach(x => E.answer(p, it(x), R)); const p1 = p.pts; E.challengeFinish(p);
+    ok(p.pts === p1 && g7.every(id => E.S(p, id).st === 'mast'), 'L5: earning Эзэмшсэн again pays no second mastered award'); }
+  // Owner decision a: due Эзэмшсэн skills and diagnostic-solid (dp) skills count and enter the run.
+  { const p = E.newProf('T', 7, []); Object.assign(E.S(p, g7[0]), { st: 'mast', box: 2, due: Date.now() - 1000, mast: 1 }); E.S(p, g7[1]).st = 'dp'; Object.assign(E.S(p, g7[2]), { st: 'ok', okT: Date.now() - 2 * DAY });
+    const av = E.challengeAvail(p); ok(av.ok && av.have === 3, 'a: due mast + dp + ok count toward the unlock (' + av.have + ')');
+    const its = E.challengeItems(p); ok(new Set(its.map(x => x.id)).size === 3, 'a: all three enter the run');
+    its.forEach(x => E.answer(p, it(x), x.id === g7[1] ? R : W)); E.challengeFinish(p);
+    ok(E.S(p, g7[1]).st === 'mast' && E.S(p, g7[1]).box === 1, 'a: dp 2/2 -> Эзэмшсэн'); ok(E.S(p, g7[0]).st === 'ok' && E.S(p, g7[0]).box === 1, 'a+b: mast 0/2 -> Чадварлаг, box 2 -> 1'); }
+  { const p = E.newProf('T', 7, []); Object.assign(E.S(p, g7[0]), { st: 'mast', box: 2, due: Date.now() + 5 * DAY }); ok(E.challengeAvail(p).have === 0, 'a: a mast skill not yet due is not in the run'); }
+  { const p = E.newProf('T', 7, []); g7.forEach(id => { E.S(p, id).st = 'dp'; }); E.challengeItems(p).forEach(x => E.answer(p, it(x), W)); E.challengeFinish(p); ok(g7.every(id => E.S(p, id).st === 'learn' && E.S(p, id).lv === 3), 'a: dp 0/2 -> Хүнд practice like Чадварлаг'); }
+  // Owner decision b: a review miss never takes a box below 1.
+  { const p = E.newProf('T', 7, []), s = E.S(p, 'g7_eq'); Object.assign(s, { st: 'ok', box: 2, due: 1 }); item(p, 2, { mode: 'review' }); s.due = 1; item(p, 2, { mode: 'review' });
+    ok(s.box === 1 && s.mk === 3, 'b: two review misses from box 2 -> box 1 (not 0), make-up set owed'); }
+}
 console.log(`mastery: ${total} assertions, ${bad} failed`); process.exit(bad ? 1 : 0);

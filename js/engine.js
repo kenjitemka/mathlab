@@ -135,7 +135,7 @@ E.normProf = function (p, key, fx) {
   skIds(p, fx);
   return p;
 };
-const mixOk = m => isObj(m) && typeof m.d === 'string' && Array.isArray(m.q) && m.q.length <= 12 && m.q.every(x => Array.isArray(x) && x.length === 3 && typeof x[0] === 'string' && fin(x[1]) && fin(x[2]))
+const mixOk = m => isObj(m) && typeof m.d === 'string' && Array.isArray(m.q) && m.q.length <= 12 && m.q.every(x => Array.isArray(x) && x.length === 3 && MP.skId(x[0]) === x[0] && (x[1] === 2 || x[1] === 3) && Number.isInteger(x[2]) && x[2] >= 0)
   && Array.isArray(m.r) && m.r.length <= m.q.length && m.r.every(x => x === 0 || x === 1) && (!('done' in m) || typeof m.done === 'boolean');
 // One stored skill state: type repairs in place; false when it is not an object at all (the caller drops it).
 function normSk(s, fx) {
@@ -497,7 +497,8 @@ E.insight = function (pr, id) {
   return { n, k: top ? top[0] : null, kN: top ? top[1] : 0, avg, med, slow: n >= 3 && avg > Math.max(60000, med * 1.8), idk, les };
 };
 E.award = (pr, n) => { pr.pts = (pr.pts || 0) + n; pr.ptsAll = (pr.ptsAll || 0) + n; return n; };
-E.PTS = { clean: 10, ok: 5, review: 8, challenge: 15, levelup: 15, mastered: 40, diag: 50 };
+// proficient: finishing Хүнд. mastered: the first Эзэмшсэн of a skill through the mixed review, paid once per skill.
+E.PTS = { clean: 10, ok: 5, review: 8, challenge: 15, levelup: 15, proficient: 40, mastered: 20, diag: 50 };
 
 /* ---------- practice: one item at a time ----------
    Rules (items, not attempts): see the comment at E.RULES. Within an item: 1st wrong -> hint, 2nd -> similar example,
@@ -576,7 +577,7 @@ E.answer = function (pr, it, res) {
     if (upOk(wOf(s))) {
       s.w = []; s.run = 0; s.err = 0; s.nl = 0; if (s.lv < 3) { s.lv++; s.pk = BK.p0; pts += E.award(pr, E.PTS.levelup); return { act: 'levelup', lv: s.lv, note, clean, pts }; }
       // Хүнд finished: Чадварлаг. Dependent skills unlock (E.ready); the first review is due tomorrow.
-      s.st = 'ok'; s.okT = now(); s.box = 0; s.due = now() + R.gaps[0] * DAY; unflag(pr, id); pts += E.award(pr, E.PTS.mastered);
+      s.st = 'ok'; s.okT = now(); s.box = 0; s.due = now() + R.gaps[0] * DAY; unflag(pr, id); pts += E.award(pr, E.PTS.proficient);
       if (pr.stack.length) { const back = pr.stack.pop(); pr.cur = back; const b = S(pr, back); b.fails = 0; b.lv = 1; b.run = 0; b.err = 0; b.pk = BK.p0; b.nl = 0; b.w = []; return { act: 'proficient', back, note, clean, pts }; }
       pr.cur = null; return { act: 'proficient', note, clean, pts };
     }
@@ -616,8 +617,10 @@ function drop(pr, id, s, err, k) {
   s.pk = BK.pReset; pr.fade = { id, n: 2 }; flag(pr, id, 'Хялбар түвшинд олон бодлого алдсан'); return { act: 'reset', err, k, lv: 1, stuck: true, lesson: id };
 }
 // A missed review item: one box down, Эзэмшсэн -> Чадварлаг, back tomorrow; two in a row owe a make-up set. Never L1/box 0 reset.
+// One box down for a Чадварлаг/Эзэмшсэн skill, never below box 1 once it got there (decisions.md A4: never back to box 0).
+const boxDown = b => { b = b || 0; return Math.max(Math.min(1, b), b - 1); };
 function reviewMiss(s) {
-  s.box = Math.max(0, (s.box || 0) - 1); if (s.st === 'mast') { s.st = 'ok'; s.okT = now(); }
+  s.box = boxDown(s.box); if (s.st === 'mast') { s.st = 'ok'; s.okT = now(); }
   s.due = now() + DAY; s.rm = (s.rm || 0) + 1; if (s.rm >= 2) { s.mk = E.RULES.boost; s.rm = 0; }
 }
 function boostEnd(pr, s, out) { s.mk = Math.max(0, (s.mk || 0) - 1); out.boost = true; if (!s.mk) { delete s.mk; s.due = now() + DAY; out.boostDone = true; } return out; }
@@ -628,8 +631,20 @@ function boostEnd(pr, s, out) { s.mk = Math.max(0, (s.mk || 0) - 1); out.boost =
    Per skill: 2/2 -> Эзэмшсэн (+1 box), 1/2 -> unchanged, 0/2 -> one step down (Эзэмшсэн -> Чадварлаг, Чадварлаг -> Хүнд practice).
    The run lives in pr.mix so a reload resumes it; it is marked for the day when it starts (no restarting for a better draw). */
 const mixSize = pr => (pr.gr <= 4 ? 2 : 3); // skills per run; 2 items each
-const mixReady = (pr, id) => { const s = pr.sk[id]; return liveId(id) && !MP.byId[id].el && MP.byId[id].gr <= pr.gr && s.st === 'ok' && (fin(s.okT) ? s.okT : 0) <= now() - DAY; };
+/* A skill can enter a run when it is Чадварлаг for at least a day, Эзэмшсэн with its review due, or marked solid by the
+   diagnostic ('dp', treated as Чадварлаг since okT 0) so it can still reach Эзэмшсэн. */
+const mixReady = (pr, id) => { if (!liveId(id) || MP.byId[id].el || MP.byId[id].gr > pr.gr) return false; const s = pr.sk[id];
+  if (s.st === 'dp') return true; if (s.st === 'mast') return s.due <= now();
+  return s.st === 'ok' && (fin(s.okT) ? s.okT : 0) <= now() - DAY; };
+/* A run left open on an earlier day (walked away, or the day rolled over mid-run) is judged on its answered items before
+   anything else, so skipping a bad run is not a way out. Returns the results, or null when nothing was pending. */
+E.mixSettle = function (pr) {
+  const m = pr.mix; if (!isObj(m) || m.done || m.d === dKey(now())) return null;
+  if (!m.r.length) { delete pr.mix; return null; } // nothing answered: nothing to judge, the slot is free
+  return E.challengeFinish(pr);
+};
 E.challengeAvail = function (pr) {
+  E.mixSettle(pr);
   const today = dKey(now()), m = isObj(pr.mix) && pr.mix.d === today ? pr.mix : null, n = mixSize(pr);
   const have = Object.keys(pr.sk).filter(id => mixReady(pr, id)).length;
   if (m && !m.done) return { ok: true, resume: true, size: m.q.length, need: n, have, done: false };
@@ -648,23 +663,29 @@ E.challengeItems = function (pr) {
     if (!q.length) return null;
     pr.mix = { d: dKey(now()), q: rnd(q), r: [] };
   }
-  return pr.mix.q.map(([id, lv, ix], i) => { const b = E.bank(id, lv), src = b[ix]; if (!src) return null; const p = Object.assign({}, src); p.mode = 'mix'; p.mi = i; return p; });
+  const out = pr.mix.q.map(([id, lv, ix], i) => { const b = E.bank(id, lv), src = b[ix]; if (!src) return null; const p = Object.assign({}, src); p.mode = 'mix'; p.mi = i; return p; });
+  if (!out.includes(null)) return out;
+  // An item no longer exists (content update, bad import): drop that run instead of locking the review for the day.
+  delete pr.mix; return av.resume ? E.challengeItems(pr) : null;
 };
 function mixAnswer(pr, it, res, s, ms) {
-  const m = pr.mix, i = it.p.mi; it.tries++; const first = isObj(m) && Array.isArray(m.r) && m.r[i] === undefined && i === m.r.length;
-  if (first) m.r.push(res.ok ? 1 : 0);
+  const m = pr.mix, i = it.p.mi; it.tries++; const live = isObj(m) && Array.isArray(m.q) && Array.isArray(m.r), first = live && m.r[i] === undefined && i === m.r.length;
+  if (first) m.r.push(res.ok ? 1 : 0); const left = live ? m.q.length - m.r.length : 0; // the run may be gone (import, repair)
   E.logPush(pr, { t: now(), id: it.p.id, lv: it.p.lv, ok: !!res.ok, k: res.ok ? null : res.idk ? 'unk' : (res.err && res.err.k) || 'unk', try: 0, help: 0, m: 'x', ms, idk: !!res.idk });
-  if (res.ok) { s.n++; s.ok++; solved(pr); return { act: 'ok', mix: true, pts: E.award(pr, E.PTS.ok), left: m.q.length - m.r.length }; }
-  s.n++; return { act: 'reveal', mix: true, err: res.err || null, k: res.idk ? 'unk' : (res.err && res.err.k) || 'unk', left: m.q.length - m.r.length };
+  if (res.ok) { s.n++; s.ok++; solved(pr); return { act: 'ok', mix: true, pts: E.award(pr, E.PTS.ok), left }; }
+  s.n++; return { act: 'reveal', mix: true, err: res.err || null, k: res.idk ? 'unk' : (res.err && res.err.k) || 'unk', left };
 }
-// Applies today's results once. Returns [{ id, n, ok, from, to }] (to: the new st, or 'learn' for Хүнд practice).
+/* Applies the run's results once. Only answered items count: a skill is judged when all of its items were answered, and a
+   skill with some unanswered items stays as it is (part: true). Returns [{ id, n, ok, from, to, part? }] for skills with at
+   least one answer (n: answered items; to: the new st, or 'learn' for Хүнд practice). */
 E.challengeFinish = function (pr) {
   const m = pr.mix; if (!isObj(m) || m.done) return null; m.done = true; const R = E.RULES, by = {}, out = [];
-  m.q.forEach(([id], i) => { if (!by[id]) by[id] = [0, 0]; by[id][0]++; if (m.r[i] === 1) by[id][1]++; });
-  Object.keys(by).forEach(id => { if (!liveId(id)) return; const s = S(pr, id), [n, k] = by[id], from = s.st;
-    if (k === n) { if (s.st !== 'mast') { s.st = 'mast'; s.mast = now(); E.award(pr, E.PTS.mastered); } s.rm = 0; s.box = Math.min((s.box || 0) + 1, R.gaps.length - 1); s.due = now() + R.gaps[s.box] * DAY; }
-    else if (k === 0) { if (s.st === 'mast') { s.st = 'ok'; s.okT = now(); s.box = Math.max(0, s.box - 1); s.due = now() + DAY; }
-      else if (s.st === 'ok') { s.st = 'learn'; s.lv = 3; s.w = []; s.run = 0; s.nl = 0; s.pk = BK.pReset; } }
+  m.q.forEach(([id], i) => { if (!by[id]) by[id] = [0, 0, 0]; by[id][2]++; if (i < m.r.length) { by[id][0]++; if (m.r[i] === 1) by[id][1]++; } });
+  Object.keys(by).forEach(id => { if (!liveId(id)) return; const [n, k, all] = by[id]; if (!n) return; const s = S(pr, id), from = s.st;
+    if (n < all) { out.push({ id, n, ok: k, from, to: s.st, part: true }); return; }
+    if (k === n) { if (s.st !== 'mast') { const first = !(s.mast > 0); s.st = 'mast'; s.mast = now(); if (first) E.award(pr, E.PTS.mastered); } s.rm = 0; s.box = Math.min((s.box || 0) + 1, R.gaps.length - 1); s.due = now() + R.gaps[s.box] * DAY; }
+    else if (k === 0) { if (s.st === 'mast') { s.st = 'ok'; s.okT = now(); s.box = boxDown(s.box); s.due = now() + DAY; }
+      else if (s.st === 'ok' || s.st === 'dp') { s.st = 'learn'; s.lv = 3; s.w = []; s.run = 0; s.nl = 0; s.pk = BK.pReset; } }
     out.push({ id, n, ok: k, from, to: s.st }); });
   return out;
 };

@@ -1,0 +1,177 @@
+// Step 10 design-token suite: parses the <style> blocks of index.html and arga-zui.html and checks the token contract
+// (every var() defined, legacy names kept, plain fallback before light-dark()), WCAG contrast of the listed pairs in both
+// themes, the focus ring, motion, fonts and the CSP-relevant "no inline script" rule. Run: node test/css.test.js
+'use strict';
+const fs = require('fs'), path = require('path'), cp = require('child_process');
+const ROOT = path.join(__dirname, '..');
+const FILES = ['index.html', 'arga-zui.html'];
+let bad = 0, total = 0;
+const ok = (c, m) => { total++; if (!c) { bad++; console.log('FAIL', m); } };
+
+const styleOf = html => [...html.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map(m => m[1]).join('\n');
+const strip = css => css.replace(/\/\*[\s\S]*?\*\//g, '');
+const src = {}, css = {};
+for (const f of FILES) { src[f] = fs.readFileSync(path.join(ROOT, f), 'utf8'); css[f] = strip(styleOf(src[f])); ok(css[f].length > 1000, f + ' has a <style> block'); }
+
+// ---- token parsing -------------------------------------------------------------------------------------------------
+// Balanced-brace walk so @supports / @media bodies are handled; returns [{at, sel, body}] for every rule, nested ones flattened.
+function rules(text, at = '') {
+  const out = []; let i = 0;
+  while (i < text.length) {
+    const o = text.indexOf('{', i); if (o < 0) break;
+    const sel = text.slice(i, o).trim(); let d = 1, j = o + 1;
+    while (j < text.length && d) { if (text[j] === '{') d++; else if (text[j] === '}') d--; j++; }
+    const body = text.slice(o + 1, j - 1);
+    if (sel.startsWith('@')) out.push(...rules(body, (at + ' ' + sel).trim())); else out.push({ at, sel, body });
+    i = j;
+  }
+  return out;
+}
+const decls = body => { const m = {}; for (const d of body.split(/;(?![^(]*\))/)) { const k = d.indexOf(':'); if (k > 0) m[d.slice(0, k).trim()] = d.slice(k + 1).trim(); } return m; };
+const splitLD = v => { const m = /^light-dark\(\s*([^,]+?)\s*,\s*([^)]+?)\s*\)$/.exec(v); return m && [m[1], m[2]]; };
+
+function tokens(f) {
+  const plain = {}, ld = {}; let plainFirst = true;
+  for (const r of rules(css[f])) {
+    if (r.sel !== ':root') continue;
+    const d = decls(r.body), inSupports = /@supports\s*\(color:\s*light-dark\(/.test(r.at);
+    for (const [k, v] of Object.entries(d)) {
+      if (!k.startsWith('--')) continue;
+      if (inSupports) { const p = splitLD(v); if (p) ld[k] = p; else plain[k + '@supports'] = v; }
+      else { if (/light-dark\(/.test(v)) plainFirst = false; plain[k] = v; }
+    }
+  }
+  return { plain, ld, plainFirst };
+}
+const T = {}; for (const f of FILES) T[f] = tokens(f);
+
+// ---- 1. every var(--x) is defined; dynamic ones are set from JS ------------------------------------------------------
+const jsSrc = fs.readdirSync(path.join(ROOT, 'js')).map(n => fs.readFileSync(path.join(ROOT, 'js', n), 'utf8')).join('\n');
+const DYNAMIC = { '--fs': /setProperty\('--fs'/, '--c': /style="--c:/ }; // set at runtime by app.js / games.js
+for (const f of FILES) {
+  const declared = new Set([...css[f].matchAll(/(--[\w-]+)\s*:/g)].map(m => m[1]));
+  const used = new Set([...css[f].matchAll(/var\(\s*(--[\w-]+)/g)].map(m => m[1]));
+  for (const u of used) ok(declared.has(u) || (DYNAMIC[u] && DYNAMIC[u].test(jsSrc)), `${f}: var(${u}) is used but never defined`);
+}
+
+// ---- 2. legacy names at HEAD still resolve ---------------------------------------------------------------------------
+let headOk = true;
+for (const f of FILES) {
+  let head = '';
+  try { head = cp.execFileSync('git', ['show', 'HEAD:' + f], { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 32 << 20 }); } catch (e) { headOk = false; }
+  if (!head) { console.log('SKIP legacy-name check for ' + f + ' (git HEAD unavailable)'); continue; }
+  const legacy = new Set([...strip(styleOf(head)).matchAll(/(--[\w-]+)\s*:/g)].map(m => m[1]));
+  const declared = new Set([...css[f].matchAll(/(--[\w-]+)\s*:/g)].map(m => m[1]));
+  ok(legacy.size >= 5, `${f}: found legacy tokens at HEAD`);
+  for (const n of legacy) ok(declared.has(n), `${f}: legacy token ${n} no longer defined`);
+}
+
+// ---- 3. plain fallback first, light-dark() only inside @supports -----------------------------------------------------
+for (const f of FILES) {
+  const t = T[f];
+  ok(t.plainFirst, `${f}: light-dark() used for a token outside the @supports block`);
+  ok(Object.keys(t.ld).length >= 15, `${f}: @supports block defines the themed tokens`);
+  for (const [k, [l]] of Object.entries(t.ld)) {
+    ok(t.plain[k] !== undefined, `${f}: ${k} has no plain fallback`);
+    ok(t.plain[k] === l, `${f}: ${k} fallback (${t.plain[k]}) differs from its light value (${l})`);
+  }
+  const first = css[f].indexOf(':root{color-scheme'), sup = css[f].search(/@supports\s*\(color:\s*light-dark/);
+  ok(first >= 0 && sup > first, `${f}: plain :root block must precede the @supports block`);
+  // no stray light-dark() outside :root (it would drop silently on browsers without support)
+  for (const r of rules(css[f])) if (r.sel !== ':root' && /light-dark\(/.test(r.body)) ok(false, `${f}: ${r.sel} uses light-dark() directly, use a token`);
+  ok(/:root\[data-theme=light\]\{color-scheme:light\}/.test(css[f]) && /:root\[data-theme=dark\]\{color-scheme:dark\}/.test(css[f]), `${f}: data-theme switch kept (single dark mechanism)`);
+  ok(!/@media\s*\(\s*prefers-color-scheme/.test(css[f]), `${f}: no second dark-mode mechanism`);
+}
+// the shared core must be identical in both files (one documented set)
+const CORE = ['bg', 'paper', 'paper2', 'ink', 'ink-fix', 'mut', 'line', 'edge', 'rule', 'yel', 'yelD', 'yelS', 'grn', 'grnS', 'red', 'redS', 'blu', 'bluS', 'vio', 'vioS', 'on-red', 'on-grn', 'focus'];
+for (const n of CORE) {
+  const a = T['index.html'], b = T['arga-zui.html'], k = '--' + n;
+  ok(JSON.stringify([a.plain[k], a.ld[k]]) === JSON.stringify([b.plain[k], b.ld[k]]) && a.plain[k], `token ${k} differs between index.html and arga-zui.html`);
+}
+
+// ---- 4. WCAG contrast ------------------------------------------------------------------------------------------------
+const hex = h => { h = h.replace('#', ''); if (h.length === 3) h = [...h].map(c => c + c).join(''); return [0, 2, 4].map(i => parseInt(h.substr(i, 2), 16) / 255); };
+const lum = h => { const c = hex(h).map(v => v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; };
+const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
+function colour(f, name, theme, depth = 0) {
+  const t = T[f], k = '--' + name; let v = t.ld[k] ? t.ld[k][theme === 'dark' ? 1 : 0] : t.plain[k];
+  const a = v && /^var\(--([\w-]+)\)$/.exec(v); if (a && depth < 5) return colour(f, a[1], theme, depth + 1);
+  return v;
+}
+// [foreground, background, minimum ratio, what it is]. TEXT = 4.5, UI/large = 3.
+const PAIRS = [
+  ['ink', 'bg', 4.5, 'body text on page'], ['ink', 'paper', 4.5, 'text on cards'], ['ink', 'paper2', 4.5, 'text on inset surface'],
+  ['ink', 'yelS', 4.5, 'text on yellow-soft (selected, tab)'], ['ink', 'grnS', 4.5, 'text on green-soft'], ['ink', 'redS', 4.5, 'text on red-soft'],
+  ['ink', 'bluS', 4.5, 'text on blue-soft (chips)'], ['ink', 'rule', 4.5, 'text on track fill'], ['ink', 'vioS', 4.5, 'text on violet-soft'],
+  ['mut', 'bg', 4.5, 'secondary text on page'], ['mut', 'paper', 4.5, 'secondary text on cards'], ['mut', 'paper2', 4.5, 'secondary text on inset'],
+  ['paper', 'ink', 4.5, 'default button label'], ['ink-fix', 'yel', 4.5, 'hero button / avatar / step number'],
+  ['grn', 'grnS', 4.5, 'tag.m, lv-step done'], ['grn', 'paper', 4.5, 'green text on cards'], ['red', 'redS', 4.5, 'tag.gap, error text'], ['red', 'paper', 4.5, 'red text on cards'],
+  ['blu', 'bluS', 4.5, 'info chip'], ['blu', 'paper', 4.5, 'blue text on cards'], ['yelD', 'yelS', 4.5, 'text on yellow-soft in accent'],
+  ['on-red', 'red', 4.5, 'danger button, map marker label'], ['on-grn', 'grn', 4.5, 'calendar level 3, step badge'],
+  ['edge', 'bg', 3, 'control border on page'], ['edge', 'paper', 3, 'control border on card'], ['edge', 'paper2', 3, 'control border on inset'],
+  ['grn', 'paper', 3, 'progress fill vs card'], ['red', 'paper', 3, 'error marks'], ['vio', 'paper', 3, 'level-4 accent'],
+  ['focus', 'bg', 3, 'focus ring on page'], ['focus', 'paper', 3, 'focus ring on card'], ['focus', 'paper2', 3, 'focus ring on inset'],
+  // app-only tokens (practice action bar, mastery icons): the 5th field limits a pair to one file
+  ['on-yel', 'yel', 4.5, 'primary action (CTA) label', 'index.html'], ['mst', 'paper', 3, 'mastery icon on card', 'index.html'], ['mst', 'bg', 3, 'mastery icon on page', 'index.html'], ['mst', 'paper2', 3, 'mastery icon on inset', 'index.html'],
+  ['focus', 'yelS', 3, 'focus ring on yellow-soft'], ['focus', 'grnS', 3, 'focus ring on green-soft'], ['focus', 'redS', 3, 'focus ring on red-soft'], ['focus', 'bluS', 3, 'focus ring on blue-soft'],
+];
+const report = [];
+for (const f of FILES) for (const theme of ['light', 'dark']) for (const [fg, bg, min, what, only] of PAIRS) {
+  if (only && only !== f) continue;
+  const a = colour(f, fg, theme), b = colour(f, bg, theme);
+  if (!a || !b || !/^#[0-9a-f]{3,6}$/i.test(a) || !/^#[0-9a-f]{3,6}$/i.test(b)) { ok(false, `${f} ${theme}: cannot resolve ${fg}/${bg} (${a}/${b})`); continue; }
+  const r = ratio(a, b); if (f === 'index.html') report.push(`${theme.padEnd(5)} ${fg}/${bg} ${r.toFixed(2)}`);
+  ok(r >= min, `${f} ${theme}: ${what} (${fg} ${a} on ${bg} ${b}) = ${r.toFixed(2)}:1, needs ${min}:1`);
+}
+if (process.env.CSS_REPORT) console.log(report.join('\n'));
+ok(Math.abs(ratio('#ffffff', '#000000') - 21) < 1e-9 && Math.abs(ratio('#777777', '#ffffff') - 4.48) < .01, 'contrast maths sanity (21:1 and #777 on white)');
+
+// ---- 5. focus ------------------------------------------------------------------------------------------------------
+for (const f of FILES) {
+  const rs = rules(css[f]);
+  for (const r of rs) {
+    const d = decls(r.body);
+    if (/^(none|0)(\s|!|$)/.test(d.outline || '') || /^(none|0)\b/.test(d['outline-style'] || '')) {
+      ok(/:focus:not\(:focus-visible\)/.test(r.sel) && rs.some(x => /:focus-visible/.test(x.sel) && /outline:/.test(x.body)), `${f}: "${r.sel}" removes the outline without a :focus-visible replacement`);
+    }
+  }
+  const g = css[f].search(/(^|[}\s]):focus-visible\{outline:3px solid var\(--focus\);outline-offset:3px\}/);
+  ok(g >= 0, `${f}: global :focus-visible ring using --focus is missing`);
+  const resets = [...css[f].matchAll(/all:unset/g)].map(m => m.index);
+  ok(resets.every(i => i < g), `${f}: an "all:unset" rule comes after the global focus ring and would erase it`);
+  ok(!/outline:[^;}]*var\(--yel\)/.test(css[f]), `${f}: a focus outline still uses the 1.6:1 yellow`);
+}
+
+// ---- 6. fonts, motion, touch targets ---------------------------------------------------------------------------------
+for (const f of FILES) {
+  for (const k of ['--font-body', '--font-head']) {
+    const v = T[f].plain[k] || '';
+    ok(/^(Nunito|Rubik)/.test(v) && /system-ui/.test(v) && /"Segoe UI"/.test(v) && /Roboto/.test(v) && /"Noto Sans"/.test(v) && /Arial/.test(v) && /,\s*sans-serif$/.test(v), `${f}: ${k} needs the web font then Cyrillic-capable system fallbacks ending in sans-serif`);
+  }
+  ok(/https:\/\/fonts\.googleapis\.com\/css2\?[^"]*display=swap/.test(src[f]), `${f}: Google Fonts link must keep display=swap`);
+  ok(!/@font-face/.test(css[f]) && !/url\(/.test(css[f].replace(/url\(\s*["']?(?:data:|#)/g, '')), `${f}: no new font files / external URLs in CSS`);
+  ok(!/font(?:-family)?:[^;}]*\b(?:Nunito|Rubik)\b/.test(css[f].replace(/--font-(?:body|head):[^;}]*/g, '')), `${f}: font stacks must come from --font-* tokens`);
+}
+{
+  const f = 'index.html', rm = rules(css[f]).filter(r => /prefers-reduced-motion:\s*reduce/.test(r.at));
+  ok(rm.length === 1 && /^\*,\*::before,\*::after$/.test(rm[0].sel) && /animation:none!important/.test(rm[0].body) && /transition:none!important/.test(rm[0].body), 'index.html: exactly one reduced-motion rule covering * and both pseudo-elements');
+  ok((css[f].match(/prefers-reduced-motion/g) || []).length === 1, 'index.html: reduced motion handled in a single place');
+  ok(T[f].plain['--tap'] === '44px' && T[f].plain['--tap-l'] === '48px', 'touch-target tokens --tap 44px / --tap-l 48px');
+  const uses = sel => rules(css[f]).filter(r => r.sel.split(',').map(s => s.trim()).includes(sel)).map(r => decls(r.body)['min-height']);
+  for (const sel of ['.btn', '.btn.sm', '.chip.sm', 'nav a']) ok(uses(sel).some(v => v && /^(var\(--tap(-l)?\)|(4[4-9]|[5-9]\d)px)$/.test(v)), `index.html: ${sel} min-height must reach 44px (found ${uses(sel).join('|')})`);
+  ok(/^var\(--tap\)$/.test((rules(css[f]).find(r => r.sel === '.snd-b') || { body: '' }).body.match(/min-height:([^;]+)/)?.[1] || ''), 'index.html: .snd-b sound toggle reaches the touch-target token');
+  ok(rules(css[f]).some(r => r.sel === '.btn' && /^(48px|var\(--tap-l\))$/.test(decls(r.body)['min-height'])), 'index.html: .btn keeps its 48px minimum');
+}
+
+// ---- 7. CSP: no inline <script>, no inline handlers ----------------------------------------------------------------
+for (const f of FILES) {
+  const inline = [...src[f].matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)].filter(m => !/\bsrc\s*=/.test(m[1]));
+  ok(inline.length === 0, `${f}: inline <script> found (CSP script-src 'self')`);
+  ok(!/\son[a-z]+\s*=\s*["']/i.test(src[f].replace(/<style[\s\S]*?<\/style>/g, '')), `${f}: inline event-handler attribute found`);
+  ok(!/<link[^>]+rel=["']stylesheet["'][^>]+href=["']https?:\/\/(?!fonts\.googleapis\.com)/i.test(src[f]), `${f}: stylesheet from a host outside the CSP`);
+}
+const vj = fs.readFileSync(path.join(ROOT, 'vercel.json'), 'utf8');
+ok(/style-src 'self' 'unsafe-inline' https:\/\/fonts\.googleapis\.com/.test(vj) && /font-src 'self' https:\/\/fonts\.gstatic\.com/.test(vj), 'vercel.json CSP still allows inline <style> and Google Fonts');
+
+console.log(`\ncss.test: ${total - bad}/${total} checks passed`);
+process.exit(bad ? 1 : 0);

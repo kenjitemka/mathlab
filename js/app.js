@@ -389,7 +389,7 @@ function studentHome() {
   const main = p.dg ? `<div class="card hi"><h2>Оношилгоо дуусаагүй байна</h2><p>Зогссон газраасаа үргэлжлүүлнэ.</p><button class="btn" data-a="go" data-h="diag">Үргэлжлүүлэх</button></div>`
     : !r ? `<div class="card hi"><h2>Эхлээд богино оношилгоо</h2><p>${num(p.gr)}-р ангийн хөтөлбөрөөр 9-р сараас өнөөдрийг хүртэл үзсэн сэдэв бүрээс 1–2 бодлого. Энэ бол шалгалт биш: хариу зөв, буруу эсэхийг харуулахгүй, «Мэдэхгүй» гэж хэлж болно.</p><button class="btn" data-a="go" data-h="diag">Оношилгоо эхлэх</button></div>`
     : first ? `<div class="card hi next"><p class="sm mut">Дараагийн жижиг алхам · ${first.gr}-р анги · ${SN[MP.dOf(first.s)]}</p><h2>${first.t}</h2>${p.stack.length ? `<p class="crumb">Суурийг бэхжүүлж байна. Дараа нь «${T(p.stack[p.stack.length - 1])}» руу буцна.</p>` : ''}${why(first)}
-      <div class="row"><button class="btn big-b" data-a="learn" data-id="${first.id}">Эхлэх</button>${due.length ? `<button class="btn o" data-a="go" data-h="review">Давтлага (${due.length})</button>` : ''}<button class="btn lt" data-a="go" data-h="challenge">Сорилт</button></div>
+      <div class="row"><button class="btn cta big-b" data-a="learn" data-id="${first.id}">Эхлэх</button>${due.length ? `<button class="btn o" data-a="go" data-h="review">Давтлага (${due.length})</button>` : ''}<button class="btn lt" data-a="go" data-h="challenge">Сорилт</button></div>
       ${steps.length > 1 ? `<p class="sm" style="margin:16px 0 6px">Эсвэл өөрөө сонго:</p><div class="row">${steps.slice(1).map(k => `<button class="chip" data-a="learn" data-id="${k.id}">${SHORT[MP.dOf(k.s)]}: ${k.t}</button>`).join('')}</div>` : ''}</div>`
     : `<div class="card g"><h2>Ангийнхаа бүх сэдвийг эзэмшлээ!</h2><p>Давтлага, сорилтын бодлого хийх эсвэл дараагийн ангийн сэдвийг «Хөтөлбөр»-аас сонгоорой.</p><div class="row"><button class="btn" data-a="go" data-h="challenge">Сорилт</button>${due.length ? `<button class="btn o" data-a="go" data-h="review">Давтлага (${due.length})</button>` : ''}</div></div>`;
   const Yp = MP.Year.plan(p.gr), mc = mCount(p, Yp);
@@ -399,7 +399,7 @@ function studentHome() {
     + (!young(p) ? `<a class="card buddy sky" href="#stars"><div class="fig stars-box" id="sbox"></div><div class="row sp"><b>${Stars.title(Object.values(p.sk).filter(s => s.st === 'mast').length)}</b><span class="sm">${Object.values(p.sk).filter(s => s.st === 'mast').length} од асчээ</span></div></a>` : '');
   if (r && !p.dg && E.mixSettle(p)) save(); // a run left open on an earlier day is judged first (see E.mixSettle)
   const mx = r && !p.dg ? E.challengeAvail(p) : null;
-  const mixC = mx && mx.ok ? `<div class="card mix-c"><h3>Холимог давтлага</h3><p>${num(mx.size / 2)} сэдвээс тус бүр 2 бодлого, холилдож гарна. Цаг хэмжихгүй, зөвлөгөөгүй, эхний хариу тооцогдоно. Бүгдийг зөв бодсон сэдэв Эзэмшсэн болно.</p><button class="btn" data-a="go" data-h="mix">${esc(mx.resume ? 'Үргэлжлүүлэх' : 'Эхлэх')}</button></div>` : '';
+  const mixC = mx && mx.ok ? `<div class="card mix-c"><h3>Холимог давтлага</h3><p>${num(mx.size / 2)} сэдвээс тус бүр 2 бодлого, холилдож гарна. Цаг хэмжихгүй, зөвлөгөөгүй, эхний хариу тооцогдоно. Бүгдийг зөв бодсон сэдэв Эзэмшсэн болно.</p><button class="btn o" data-a="go" data-h="mix">${esc(mx.resume ? 'Үргэлжлүүлэх' : 'Эхлэх')}</button></div>` : '';
   app.innerHTML = `<div class="dash"><div class="dash-l"><h1>Сайн уу, ${esc(p.name)}!</h1>
     ${sig.includes('away') ? '<p class="card y">Буцаад ирсэнд баяртай байна! Эхлээд богино давтлагаар сэргээе.</p>' : ''}${main}${mixC}
     <a class="card month-c" href="#month">${monthRing(m)}<div><h3>Сарын аялал</h3><p>${paceTxt(m)}</p><p class="sm mut">Дараагийн буудал: ${STOPS[Math.min(8, Math.floor(m.n / stepOf()) + 1)]} (${fmtN(Math.min(m.T, (Math.floor(m.n / stepOf()) + 1) * stepOf()))})</p></div></a></div>
@@ -555,7 +555,8 @@ function practice(mode) {
   const hw = app.querySelector('#hw'); if (hw) hw.hidden = !(q.mode === 'learn' && !it.help && !it.tries);
   act.say = () => Tu.speak(Tu.plain(q.q)); act.ai = () => { if (!noHelp) Tu.toggle(true); };
   act.pet = () => openPet();
-  const fb = (cls, html) => { $('#fb').innerHTML = `<div class="fb ${cls} pop">${html}</div>`; };
+  const fb = (cls, html) => { const f = $('#fb'); f.innerHTML = `<div class="fb ${cls} pop">${html}</div>`; // scroll-padding keeps it above the action bar
+    if (f.scrollIntoView) f.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); };
   if (autoH) fb('ex', autoH);
   const finish = (html, failed, label) => { it.done = true; mem.sess.n++; if (mode === 'review') mem.sess.rev = (mem.sess.rev || 0) + 1; $('#btns').innerHTML = `<button class="btn cta" data-a="next" id="nx">${label || 'Дараагийн бодлого'}</button>`; fb(html[0], html[1] + (failed ? signals() : '')); $('#nx').focus({ preventScroll: true }); app.querySelectorAll('input.in').forEach(x => x.disabled = true); app.querySelectorAll('.kp').forEach(x => x.remove()); Tu.changed(); };
   const signals = () => { if (mem.sess.n - (mem.sigAt || -9) < 5) return ''; const sg = E.signals(p); if (sg.length) mem.sigAt = mem.sess.n; let h = '';

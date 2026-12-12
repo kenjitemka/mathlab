@@ -93,12 +93,17 @@ html[data-young="1"] .q{font-size:clamp(1.3rem,3vw,1.5rem);line-height:1.8}html[
 .act-row{margin-top:22px}
 .act-bar{position:sticky;bottom:0;z-index:5;display:flex;gap:var(--act-gap);align-items:center;margin:16px calc(-1 * clamp(14px,3vw,32px)) 0;padding:10px clamp(14px,3vw,32px) calc(10px + env(safe-area-inset-bottom));background:color-mix(in srgb,var(--paper) 96%,transparent);border-top:1px solid var(--line)}
 .act-bar .cta{flex:1}.act-bar .btn.o{flex:none}
+/* Keep focused fields, the hint pre-warning and feedback clear of the sticky action bar when they are scrolled into view
+   (bar height = --act-h + its 20 px padding + --act-gap breathing room + safe area). */
+html:has(.act-bar){scroll-padding-bottom:calc(var(--act-h) + 20px + var(--act-gap) + env(safe-area-inset-bottom))}
+.prac:has(> .act-bar){padding-bottom:calc(var(--act-gap) + env(safe-area-inset-bottom))}
 .idk-row{justify-content:flex-end}.idk{color:var(--mut);font-weight:700;min-height:48px;display:inline-flex;align-items:center;padding:0 6px}
 .q-tools{justify-content:flex-end;margin:0 0 8px}.q-tools .btn{min-height:48px}.q-tools .say{float:none;margin:0}
 @media(max-width:760px){
  body[data-role=student] .act-bar{bottom:calc(var(--tab-h) + env(safe-area-inset-bottom));padding-bottom:10px}
  body[data-role=student]:has(.act-bar) .tu{bottom:calc(var(--tab-h) + var(--act-h) + 32px + env(safe-area-inset-bottom))}
  body[data-role=student]:has(.act-bar) main{padding-bottom:calc(var(--tab-h) + 24px)}
+ html:has(body[data-role=student] .act-bar){scroll-padding-bottom:calc(var(--tab-h) + var(--act-h) + 20px + var(--act-gap) + env(safe-area-inset-bottom))}
 }
 @media(min-width:761px){.act-bar{position:static;margin-inline:0;padding-inline:0;background:none;border:0}}
 .fb{margin-top:18px;padding:16px 18px;border-radius:14px;border-left:6px solid var(--ink);background:var(--rule)}

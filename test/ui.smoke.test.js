@@ -195,6 +195,13 @@ for (const coarse of [true, false]) {
   if (coarse) ok(/class="kp" role="group" aria-label="[^"]+"/.test(r.html) && keys === 15 && ['−', ',', '/', ' ', 'bs'].every(k => r.html.includes(`data-kp="${k}"`)) && ims.every(x => x === 'inputmode="none"'), `keypad on a touch screen: 15 labelled keys, phone keyboard off (${keys}, ${ims})`);
   else ok(!/class="kp"/.test(r.html) && ims.every(x => x !== 'inputmode="none"'), 'keypad: not shown with a fine pointer; native inputmode kept');
 }
+// 8. Screenshot polish: one yellow hero on home (the next step), and nothing hides behind the sticky action bar.
+{ const mp = JSON.parse(fixtures.find(f => f[0] === 'mid-practice')[1]), p = mp.profs.p1x, D = 864e5;
+  ['g7_eq', 'g6_ratio', 'g7_int'].forEach(id => { p.sk[id] = Object.assign({ st: 'ok', lv: 3, run: 0, err: 0, n: 9, ok: 9, fails: 0, box: 0, due: H.NOW + D, k: {}, mast: 0, pk: 0.9, nl: 0 }, { okT: H.NOW - 2 * D }); });
+  const c = boot(JSON.stringify(mp), { role: 'student', id: 'p1x', t: H.NOW }, '#home'); const r = render(c, 'home');
+  ok(!r.err && (r.html.match(/class="btn cta[ "]/g) || []).length === 1 && /class="btn cta big-b" data-a="learn"/.test(r.html) && /class="btn o" data-a="go" data-h="mix"/.test(r.html), 'home: «Эхлэх» of the next step is the only .cta; the mix button is outline');
+  const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'index.html'), 'utf8');
+  ok(/html:has\(\.act-bar\)\{scroll-padding-bottom:calc\(var\(--act-h\) \+ 20px \+ var\(--act-gap\) \+ env\(safe-area-inset-bottom\)\)\}/.test(css) && /html:has\(body\[data-role=student\] \.act-bar\)\{scroll-padding-bottom:calc\(var\(--tab-h\) \+ var\(--act-h\)/.test(css), 'practice: scroll padding clears the action bar (and the tab bar on phones)'); }
 console.log(`ui smoke: ${fixtures.length} fixtures, ${ROLES.length} roles, ${VIEWS.length} routable views; ${renders} renders (student/parent iterate every profile), ${total} assertions, ${bad} failed`);
 console.log('distinct views each role really renders (not redirected):', ROLES.map(r => `${r}=${direct[r].size}`).join(' '), '| redirected renders (disallowed pairs, only checked for no-throw):', ROLES.map(r => `${r}=${redirected[r]}`).join(' '));
 console.log('views:', VIEWS.join(' '));

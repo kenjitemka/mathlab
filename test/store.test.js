@@ -256,5 +256,17 @@ for (const [fx, json] of fixtures) {
   store[KEY] = 'LATER'; clock.t += 5; for (let i = 0; i < 2501; i++) E.logPush(p, { t: H.NOW + i, id: 'g6_x', ok: true, m: 'l', ms: 1000 });
   b = baks(store); ok(p.log.length === 1500 && b.length === 1, 'later compactions of the same profile make no new backup'); }
 
+// Promo codes (origin/main d46a764): st.promos and p.promo are optional and never backfilled; valid ones survive a
+// load -> save byte for byte, hostile ones are repaired.
+{ const json = fixtures.find(f => f[0] === 'class-of-5')[1], b = JSON.parse(json);
+  ok(!('promos' in b), 'fixture has no promos: older blobs keep no promos key after load (checked by the round-trip tests)');
+  b.promos = [{ code: 'SHINEJIL', pts: 100, month: '2026-12', max: 0, n: 1, on: true, t: 1 }]; const pid = Object.keys(b.profs)[0]; b.profs[pid].promo = { SHINEJIL: { t: 2, pts: 100 } };
+  const raw = JSON.stringify(b), { E, store } = engine(raw), st = E.load(); E.save(st);
+  const B = JSON.parse(store[KEY]); delete B.sv; ok(JSON.stringify(B) === JSON.stringify(step4(JSON.parse(raw))) && !E.recovery && baks(store).length === 0, 'promos + p.promo: load -> save keeps them as they were');
+  const h = JSON.parse(raw); h.promos = [{ code: '<img>', pts: 5 }, { code: 'OK1', pts: 'x', month: '2026-13', n: -4 }, 7]; h.profs[pid].promo = JSON.parse('{"__proto__":{"pts":1},"lower":{"t":1},"GOOD":{"t":"9","pts":5000}}');
+  const r = engine(JSON.stringify(h)), s2 = r.E.load(), q = s2.promos, pp = s2.profs[pid].promo;
+  ok(q.length === 1 && q[0].code === 'OK1' && q[0].pts === 1 && q[0].n === 0 && q[0].month === null && q[0].on === false, 'hostile promos: bad codes dropped, numbers clamped, a bad month turns the code off: ' + JSON.stringify(q));
+  ok(Object.keys(pp).join() === 'GOOD' && pp.GOOD.t === 9 && pp.GOOD.pts === 1000 && r.E.promoRedeem(s2, s2.profs[pid], 'OK1').err === 'invalid', 'hostile p.promo: bad keys dropped, values coerced; an off code cannot be redeemed'); }
+
 console.log(`store: ${total} assertions, ${bad} failed`);
 process.exit(bad ? 1 : 0);

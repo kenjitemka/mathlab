@@ -61,4 +61,16 @@ const item = (p, w, opt) => { const x = it(E.item(p)); if (opt && opt.help) x.he
   const r = E.diagFinish(p); const first = r.q[0]; ok(r.map[first.id] === 'gap', 'эхний сэдэв нөхөх'); ok(r.q.some(x => x.why === 'pre' && x.par === first.id), 'нөхөх сэдвийн суурийг шалгасан');
   ok(E.S(p, first.id).st === 'gap' && E.pathList(p)[0].gr <= 4, 'замын эхэнд нөхөх сэдэв');
   const ts = E.timeStats(p); ok(ts.length && ts[0].ms > 0 && E.totalMs(p) > 0, 'сэдэв бүрийн зарцуулсан хугацаа'); }
+{ // промо код
+  const S0 = E.fresh(), a = E.newProf('А', 4, []), b = E.newProf('Б', 5, []); const now = Date.now();
+  const r1 = E.promoNew(S0, { code: 'shine jil', pts: 100 }); ok(r1.promo && r1.promo.code === 'SHINEJIL' && r1.promo.month === E.monthKey(now), 'промо үүсгэх, тухайн сар');
+  ok(E.promoNew(S0, { code: 'SHINEJIL', pts: 5 }).err === 'dup', 'давхар код'); ok(E.promoNew(S0, { pts: 0 }).err === 'pts', 'оноо 0 болохгүй');
+  const g = E.promoNew(S0, { pts: 30, max: 1 }).promo; ok(/^ML-[2-9A-HJ-NP-Z]{6}$/.test(g.code), 'автомат код');
+  const p0 = a.pts || 0; ok(E.promoRedeem(S0, a, ' shinejil ', now).pts === 100 && a.pts === p0 + 100 && a.ptsAll >= 100, 'код ашиглаж оноо авах');
+  ok(E.promoRedeem(S0, a, 'SHINEJIL', now).err === 'used', 'нэг хэрэглэгч нэг удаа'); ok(E.promoRedeem(S0, b, 'SHINEJIL', now).ok, 'өөр хэрэглэгч ашиглаж болно');
+  ok(E.promoRedeem(S0, a, g.code, now).ok && E.promoRedeem(S0, b, g.code, now).err === 'full', 'хүний тооны хязгаар');
+  ok(E.promoRedeem(S0, a, 'BAIHGUI', now).err === 'invalid', 'буруу код');
+  E.promoNew(S0, { code: 'NEXT', pts: 10, month: E.monthKey(now + 40 * 864e5) }); ok(E.promoRedeem(S0, a, 'NEXT', now).err === 'early', 'ирэх сарын код эрт');
+  ok(E.promoRedeem(S0, a, 'NEXT', now + 40 * 864e5).ok, 'тэр сард нь ажиллана'); ok(E.promoRedeem(S0, b, 'SHINEJIL', now + 40 * 864e5).err !== undefined, 'хугацаа дууссан/ашигласан');
+  const c2 = E.newProf('В', 3, []); ok(E.promoRedeem(S0, c2, 'SHINEJIL', now + 40 * 864e5).err === 'expired', 'өнгөрсөн сарын код'); }
 console.log(bad ? `АЛДАА ${bad}` : 'БҮГД ЗӨВ'); process.exit(bad ? 1 : 0);

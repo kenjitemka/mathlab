@@ -88,6 +88,7 @@ function numMap(m, fx) { Object.keys(m).forEach(k => { const v = m[k]; if (fin(v
 /* Profile normaliser: known fields get their type back (coerced, or reset to the E.newProf default), missing E.newProf
    fields are backfilled, unknown fields are kept untouched. Healthy data is left byte-for-byte identical. Never throws
    on field contents; fx.n counts repairs (backfills are not repairs). Used on load and on import. */
+const PCODE = /^[A-Z0-9][A-Z0-9-]{2,19}$/, PMON = /^\d{4}-(0[1-9]|1[0-2])$/; // promo code and month key shapes (E.promoNew)
 const SKN = { lv: [1, 1, 3], run: [0, 0], err: [0, 0], n: [0, 0], ok: [0, 0], fails: [0, 0], box: [0, 0, 4], due: [0, 0], mast: [0, 0] };
 const SKST = ['new', 'learn', 'gap', 'dp', 'ok', 'mast'];
 const WM = ['c', 'a', 'x']; // window marks: clean, assisted, missed
@@ -128,6 +129,8 @@ E.normProf = function (p, key, fx) {
   ['theme', 'g', 'gmail'].forEach(k => { if (k in p && typeof p[k] !== 'string') { delete p[k]; fx.n++; } });
   // Mixed review run of the day (E.challengeItems): { d: day key, q: [[id, lv, ix]], r: [0|1 first-attempt results], done }.
   if ('mix' in p && !mixOk(p.mix)) { delete p.mix; fx.n++; }
+  // Redeemed promo codes (E.promoRedeem): { CODE: { t, pts } }; added lazily, never backfilled.
+  if ('promo' in p) { objF(p, 'promo', {}, fx); Object.keys(p.promo).forEach(c => { const r = p.promo[c]; if (!PCODE.test(c) || !isObj(r)) { delete p.promo[c]; fx.n++; return; } scrub(r, fx); numF(r, 't', 0, 0, null, fx); numF(r, 'pts', 0, 0, 1000, fx); }); }
   ['snd', 'demo'].forEach(k => { if (k in p && typeof p[k] !== 'boolean') { p[k] = !!p[k]; fx.n++; } });
   if ('fade' in p && p.fade !== null && !isObj(p.fade)) { p.fade = null; fx.n++; }
   if ('logAgg' in p) { if (!isObj(p.logAgg)) { delete p.logAgg; fx.n++; } else { scrub(p.logAgg, fx); Object.keys(p.logAgg).forEach(k => { const r = p.logAgg[k];
@@ -242,6 +245,12 @@ E.normState = function (s, fx) {
   numF(s.set, 'month', 2400, 300, 6000, fx); objF(s.set, 'yr', {}, fx);
   // Aliased "current topic" overrides follow the rename; unknown ones are kept (MP.Year.plan ignores them).
   Object.keys(s.set.yr).forEach(g => { const v = s.set.yr[g]; if (typeof v === 'string' && !liveId(v) && MP.skId(v)) { s.set.yr[g] = MP.skId(v); fx.n++; } });
+  // Promo codes (admin, this device only): { code, pts 1-1000, month 'YYYY-MM', max (0 = no limit), n used, on, t }.
+  // Created lazily by E.promoNew (never backfilled, so older blobs stay byte-identical); entries a view or E.promoRedeem
+  // could trip on are dropped.
+  if ('promos' in s) arrF(s, 'promos', x => isObj(x) && typeof x.code === 'string' && PCODE.test(x.code), fx);
+  if (Array.isArray(s.promos)) s.promos.forEach(x => { scrub(x, fx); numF(x, 'pts', 1, 1, 1000, fx); numF(x, 'max', 0, 0, null, fx); numF(x, 'n', 0, 0, null, fx); numOpt(x, 't', 0, 0, null, fx);
+    if (x.on === undefined) x.on = true; else boolOpt(x, 'on', fx); if (x.month !== undefined && x.month !== null && !(typeof x.month === 'string' && PMON.test(x.month))) { x.month = null; x.on = false; fx.n++; } }); // a bad month turns the code off, never into an any-month code
   s.sess = null; // Step 4: sessions live in sessionStorage only (see E.sessRead); a stored one is ignored and cleared
   return s;
 };
@@ -502,6 +511,19 @@ E.insight = function (pr, id) {
   return { n, k: top ? top[0] : null, kN: top ? top[1] : 0, avg, med, slow: n >= 3 && avg > Math.max(60000, med * 1.8), idk, les };
 };
 E.award = (pr, n) => { pr.pts = (pr.pts || 0) + n; pr.ptsAll = (pr.ptsAll || 0) + n; return n; };
+/* ---- Промо код: админ тухайн сард хүчинтэй код үүсгэнэ; хэрэглэгч бүр код бүрийг нэг л удаа ашиглана ---- */
+const CA = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+E.promoNorm = s => String(s || '').toUpperCase().replace(/\s+/g, '').replace(/[^A-Z0-9-]/g, '');
+E.monthKey = t => { const d = new Date(t == null ? Date.now() : t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); };
+E.promoGen = () => { let x = ''; for (let i = 0; i < 6; i++) x += CA[Math.floor(Math.random() * 32)]; return 'ML-' + x; };
+E.promoNew = (st, o) => { st.promos = st.promos || []; const code = E.promoNorm(o.code) || E.promoGen(), pts = Math.round(+o.pts), max = Math.max(0, Math.round(+o.max || 0));
+  if (!PCODE.test(code)) return { err: 'code' }; if (!(pts >= 1 && pts <= 1000)) return { err: 'pts' }; if (o.month && !PMON.test(o.month)) return { err: 'month' };
+  if (st.promos.some(x => x.code === code)) return { err: 'dup' };
+  const x = { code, pts, month: o.month || E.monthKey(), max, n: 0, on: true, t: now() }; st.promos.unshift(x); return { promo: x }; };
+E.promoRedeem = (st, p, code, t) => { const c = E.promoNorm(code), x = (st.promos || []).find(y => y.code === c); if (!c) return { err: 'empty' };
+  if (!x || !x.on) return { err: 'invalid' }; const m = E.monthKey(t); if (x.month && x.month !== m) return { err: x.month < m ? 'expired' : 'early', month: x.month };
+  p.promo = p.promo || {}; if (p.promo[c]) return { err: 'used' }; if (x.max && x.n >= x.max) return { err: 'full' };
+  p.promo[c] = { t: t || now(), pts: x.pts }; x.n++; E.award(p, x.pts); return { ok: true, pts: x.pts, code: c }; };
 // proficient: finishing Хүнд. mastered: the first Эзэмшсэн of a skill through the mixed review, paid once per skill.
 E.PTS = { clean: 10, ok: 5, review: 8, challenge: 15, levelup: 15, proficient: 40, mastered: 20, diag: 50 };
 

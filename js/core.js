@@ -401,4 +401,28 @@ MP.def = function (gr, list) {
     MP.byId[s.id] = s; MP.skills.push(s);
   }
 };
+
+/* ---------- skill-id stability (CTO H4) ----------
+   Skill ids are persistent keys: a learner's progress in localStorage (profs -> sk, cur, stack, log, flags, diags, dg,
+   fade, logAgg, set.yr) is stored under them. Rules for anyone editing the generators:
+   1. An id is never reused, not even for a similar topic or another grade.
+   2. A rename keeps the new id and adds MP.ALIAS[old] = new.
+   3. A split maps the old id to its closest successor (the part most of the old items went to).
+   4. A removed topic maps to null ("retired"): stored data for it is parked in the profile's `orphans`, never deleted.
+   test/ids.test.js enforces this against test/skill-ids.snapshot.json. Alias keys must not be live ids. */
+MP.ALIAS = Object.create(null);
+const ownKey = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+// Canonical live id for a stored id, following aliases; null for unknown, retired, non-string or looping ids.
+// Own-property lookups only, so '__proto__', 'constructor', 'toString' and the like never resolve.
+MP.skId = function (id) {
+  for (let i = 0; i < 32; i++) { // more hops than any real chain: treat as a loop
+    if (typeof id !== 'string' || !id) return null;
+    if (ownKey(MP.byId, id)) return id;
+    if (!ownKey(MP.ALIAS, id)) return null;
+    id = MP.ALIAS[id];
+  }
+  return null;
+};
+// The skill object for a stored id (aliases followed), or null.
+MP.sk = id => { const k = MP.skId(id); return k ? MP.byId[k] : null; };
 })();

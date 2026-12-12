@@ -148,6 +148,41 @@ const adminSess = raw => sealed(raw, { role: 'admin', id: undefined, t: H.NOW, v
     await a.pin(d, TPIN); ok(lastDlg(a) !== d, 'device with teachers: the teacher PIN then opens admin PIN creation'); }
   { const b = JSON.parse(CLS); b.auth.admin = null; b.auth.teachers = []; const a = boot(JSON.stringify(b), '#home'); await tick(); const html = a.render('in-admin');
     ok(/боломжгүй/.test(html) && !/дахин нээ|PIN тавиад/.test(html), 'home device without any PIN: no path, and no coaching to set a parent PIN'); }
+  // Step 5 follow-up: Google is on for sign-in but api/config reports adm:false (PIN rules for admin). A teacher who signed
+  // in with Google has no PIN to re-enter: that session counts like a teacher PIN, after a fresh Google check of the same
+  // account. A PIN teacher always re-enters the PIN (an open teacher tab is not enough).
+  { const gOnly = () => { const b = JSON.parse(CLS); b.auth.admin = null; b.auth.teachers = [{ id: 'tg1', name: 'Багш Гэрэл', g: 'GSUB1' }]; return JSON.stringify(b); };
+    const stubG = () => { const cbs = []; globalThis.MP.GA.mount = async (el, cb) => { cbs.push(cb); return true; }; return cbs; };
+    const GT = { sub: 'GSUB1', email: 'g@example.com', name: 'Гэрэл', admin: false };
+    let a = boot(gOnly(), '#home'); await tick(); let html = a.render('in-admin');
+    ok(globalThis.MP.GA.on === false && /боломжгүй/.test(html) && !/data-a="go"/.test(html), 'Google teacher only, adm:false, nobody signed in: no admin path');
+    a = boot(gOnly(), '#home'); await tick(); let cbs = stubG(); a.render('in-teacher'); await tick(); cbs[cbs.length - 1](null, GT);
+    ok(a.role() === 'teacher' && a.sess().via === 'g', 'setup: the Google teacher is signed in (adm:false)');
+    ok(/href="#in-admin"/.test(a.render('teacher')), 'teacher dashboard links to the first-admin claim while the device has no admin');
+    html = a.render('in-admin'); await tick(); ok(/id="gbtn"/.test(html) && /Google-ээр дахин/.test(html) && !/data-a="go"/.test(html), 'signed-in Google teacher: claim offered behind a fresh Google check');
+    const n0 = a.dialogs().length; a.click('go'); ok(a.dialogs().length === n0, 'signed-in Google teacher: no PIN-only shortcut');
+    cbs[cbs.length - 1](null, { sub: 'OTHER', email: 'o@example.com', name: 'O', admin: false });
+    ok(a.dialogs().length === n0 && a.dbg().st.auth.admin === null && a.toasts().some(t => /нэвтэрсэн багшийнх биш/.test(t)), 'Google check with another account: refused');
+    cbs[cbs.length - 1](null, GT); let d = lastDlg(a); ok(a.dialogs().length === n0 + 1 && /Админы PIN үүсгэх/.test(d.innerHTML), 'Google check with the same account: admin PIN creation opens');
+    await a.pin(d, '1357'); await a.pin(lastDlg(a), '1357'); await tick();
+    ok(a.dbg().st.auth.admin === hash(SALT, '1357') && a.role() === 'admin', 'signed-in Google teacher: becomes the first admin');
+    // A signed-in PIN teacher re-enters the teacher PIN.
+    const b = JSON.parse(CLS); b.auth.admin = null; const raw = JSON.stringify(b);
+    a = boot(raw, '#home', { sess: sealed(raw, { role: 'teacher', tid: 'tfix1', t: H.NOW, via: 'pin', name: 'Багш Оюун' }) }); await tick();
+    ok(a.role() === 'teacher', 'setup: a PIN teacher is signed in');
+    ok(!/href="#in-admin"/.test(boot(CLS, '#home', { sess: sealed(CLS, { role: 'teacher', tid: 'tfix1', t: H.NOW, via: 'pin', name: 'Багш Оюун' }) }).render('teacher')), 'no claim link once an admin exists');
+    a = boot(raw, '#home', { sess: sealed(raw, { role: 'teacher', tid: 'tfix1', t: H.NOW, via: 'pin', name: 'Багш Оюун' }) }); await tick(); a.render('in-admin'); a.click('go'); d = lastDlg(a);
+    ok(d && !/Админы PIN үүсгэх/.test(d.innerHTML) && /Багшийн PIN/.test(d.innerHTML), 'signed-in PIN teacher: asked for the teacher PIN again');
+    await a.pin(d, '0000'); ok(a.dbg().st.auth.admin === null && lastDlg(a) === d, 'signed-in PIN teacher: a wrong PIN is refused');
+    await a.pin(d, TPIN); ok(lastDlg(a) !== d && /Админы PIN үүсгэх/.test(lastDlg(a).innerHTML), 'signed-in PIN teacher: the right PIN opens admin PIN creation');
+    // Google mode (adm:true): a teacher session never claims admin.
+    a = boot(gOnly(), '#home', { google: true }); await tick(); a.render('in-teacher'); await tick(); a.mounts[a.mounts.length - 1](null, GT);
+    ok(a.role() === 'teacher', 'setup: Google teacher signed in with adm:true'); html = a.render('in-admin'); const n2 = a.dialogs().length; a.click('go');
+    ok(!/багшаар нэвтэрсэн|Google-ээр дахин/.test(html) && a.dialogs().length === n2 && a.dbg().st.auth.admin === null && !/href="#in-admin"/.test(a.render('teacher')), 'adm:true: a teacher session gets no claim');
+    // A signed-in student on the Google-teacher device gets nothing.
+    const rs = gOnly(); a = boot(rs, '#home', { sess: sealed(rs, { role: 'student', id: 'p1x', t: H.NOW }) }); await tick();
+    ok(a.role() === 'student', 'setup: a student is signed in'); html = a.render('in-admin'); const n1 = a.dialogs().length; a.click('go');
+    ok(!/Админы PIN үүсгэх|багшаар нэвтэрсэн/.test(html) && a.dialogs().length === n1 && a.dbg().st.auth.admin === null, 'signed-in student: no admin path (in-admin is not routed for a student; a stray "go" opens nothing)'); }
   { const a = boot(CLS, '#home'); await tick(); a.render('in-admin'); a.click('go'); const d = lastDlg(a); for (const c of APIN) a.press(d, 'k', c); a.press(d, 'x');
     for (let i = 0; i < 4; i++) { await tick(); await require('timers/promises').setTimeout(10); } a.flush();
     ok(a.role() === 'guest' && !a.sess(), 'PIN pad: «Болих» while the PIN is being checked cancels the sign-in'); }

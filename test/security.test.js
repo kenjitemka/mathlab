@@ -151,10 +151,11 @@ for (const later of [false, true]) {
 // 9. Marker fuzz (CTO fuzz3/fuzz3b): put a unique live-tag marker into every string, then every number/boolean, then every
 // map key (best/cnt/dc/opt/goal/seen) of each golden fixture, plus hostile profile ids and sess fields; render every view x
 // role (teacher/admin also open each student) and require that no marker becomes a live element or attribute. Escaped
-// markers are counted to prove the payload really reached the page. Skipped paths are skill-id slots (Step 5, H4).
+// markers are counted to prove the payload really reached the page. Skill-id slots (cur, stack, set.yr, dg.q) are fuzzed
+// too since Step 5 (H4): an unknown id there is parked or skipped, never rendered raw.
 let fuzzRenders = 0, fuzzEscaped = 0;
 { const mk = n => `"'><i x-pwn=${n}></i> x-pwn=${n} ;--x-pwn:${n}`;
-  const SKIP = /\.profs\.[^.]+\.(cur|stack)\b|\.set\.yr|^\.cur$|\.dg\.q\[\d+\]\.(id|par)$|\.dg\.k\.|\.probe\.(id|sk)/;
+  const SKIP = /^\.cur$|\.dg\.k\.|\.probe\.(id|sk)/; // top-level cur is the signed-in profile id, not a skill id
   const one = (v, mode, paths, p) => { if (SKIP.test(p)) return v; if (v && typeof v === 'object') return mutate(v, mode, paths, p);
     if ((mode === 'str' && typeof v === 'string') || (mode === 'num' && (typeof v === 'number' || typeof v === 'boolean'))) { paths.push(p); return mk(paths.length - 1); } return v; };
   function mutate(o, mode, paths, p) {

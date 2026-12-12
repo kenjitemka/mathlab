@@ -15,6 +15,7 @@ E.BK = BK;
 /* ---------- бодлогын сан (тест/test.js-тэй ижил үүсгэлт) ---------- */
 const cache = new Map();
 E.bank = function (id, lv) {
+  if (MP.skId(id) !== id) return []; // unknown, aliased or hostile id: no items (callers get null, never a throw)
   const key = id + '|' + lv; if (cache.has(key)) return cache.get(key);
   const sk = MP.byId[id], out = [], keys = new Set();
   for (let i = 0; i < MP.PER * 6 && out.length < MP.PER; i++) {
@@ -26,12 +27,12 @@ E.bank = function (id, lv) {
 };
 E.total = () => MP.skills.length * 3 * MP.PER; // дээд хязгаар; бодит тоо: test/test.js
 function pickItem(pr, id, lv, filt) {
-  const b = E.bank(id, lv); const sk = `${id}|${lv}`; pr.seen[sk] = pr.seen[sk] || [];
+  const b = E.bank(id, lv); if (!b.length) return null; const sk = `${id}|${lv}`; pr.seen[sk] = pr.seen[sk] || [];
   const seen = new Set(pr.seen[sk]); let pool = b.filter((p, i) => !seen.has(i) && (!filt || filt(i)));
   if (!pool.length) { pr.seen[sk] = []; pool = b.filter((p, i) => !filt || filt(i)); }
   const p = pool[Math.floor(Math.random() * pool.length)]; pr.seen[sk].push(p.ix); if (pr.seen[sk].length > 120) pr.seen[sk].shift(); return p;
 }
-E.example = function (pr, id, lv, notIx) { const b = E.bank(id, lv); let p; for (let k = 0; k < 8; k++) { p = b[Math.floor(Math.random() * b.length)]; if (p.ix !== notIx) break; } return p; };
+E.example = function (pr, id, lv, notIx) { const b = E.bank(id, lv); if (!b.length) return null; let p; for (let k = 0; k < 8; k++) { p = b[Math.floor(Math.random() * b.length)]; if (p.ix !== notIx) break; } return p; };
 
 /* ---------- хадгалах ---------- */
 /* Saved-data contract (see test/fixtures): one key, top-level `v: 1` (never bumped, older builds check it) and `sv`, the
@@ -93,14 +94,11 @@ E.normProf = function (p, key, fx) {
   const L0 = Array.isArray(p.log) ? p.log.filter(isObj) : [];
   numF(p, 'created', L0.length && fin(L0[0].t) ? L0[0].t : t, 0, null, fx);
   objF(p, 'sk', {}, fx);
-  Object.keys(p.sk).forEach(id => { const s = p.sk[id]; if (!isObj(s)) { delete p.sk[id]; fx.n++; return; } scrub(s, fx);
-    if (!SKST.includes(s.st)) { s.st = 'new'; fx.n++; }
-    Object.keys(SKN).forEach(k => numF(s, k, SKN[k][0], SKN[k][1], SKN[k][2], fx)); numOpt(s, 'pk', BK.p0, 0, 1, fx); numOpt(s, 'nl', 0, 0, null, fx);
-    if (!isObj(s.k)) { if (s.k !== undefined) fx.n++; s.k = {}; } });
+  Object.keys(p.sk).forEach(id => { if (!normSk(p.sk[id], fx)) { delete p.sk[id]; fx.n++; } });
   objF(p, 'seen', {}, fx); Object.keys(p.seen).forEach(k => { if (!Array.isArray(p.seen[k])) { delete p.seen[k]; fx.n++; } });
   arrF(p, 'stack', x => typeof x === 'string', fx);
   if (!('probe' in p)) p.probe = null;
-  if (p.cur === undefined) p.cur = null; else if (p.cur !== null && typeof p.cur !== 'string') { p.cur = null; fx.n++; }
+  if (p.cur === undefined) p.cur = null; // any other non-live value is parked by skIds below
   arrF(p, 'diags', isObj, fx); p.diags.forEach(d => { scrub(d, fx); ['t', 'v', 'round', 'items', 'read', 'idk', 'gr', 'upto'].forEach(k => { if (d[k] !== null) numOpt(d, k, 0, null, null, fx); }); if ('k' in d && !isObj(d.k)) { d.k = {}; fx.n++; } });
   if (p.dg === undefined) p.dg = null; else if (p.dg !== null && !isObj(p.dg)) { p.dg = null; fx.n++; }
   arrF(p, 'log', isObj, fx); p.log.forEach(l => { numF(l, 't', 0, 0, null, fx); numOpt(l, 'ms', 0, 0, null, fx); });
@@ -126,8 +124,84 @@ E.normProf = function (p, key, fx) {
   if ('fade' in p && p.fade !== null && !isObj(p.fade)) { p.fade = null; fx.n++; }
   if ('logAgg' in p) { if (!isObj(p.logAgg)) { delete p.logAgg; fx.n++; } else { scrub(p.logAgg, fx); Object.keys(p.logAgg).forEach(k => { const r = p.logAgg[k];
     if (!Array.isArray(r) || r.length !== 10 || !r.slice(0, 9).every(fin) || !isObj(r[9])) { delete p.logAgg[k]; fx.n++; } }); } }
+  skIds(p, fx);
   return p;
 };
+// One stored skill state: type repairs in place; false when it is not an object at all (the caller drops it).
+function normSk(s, fx) {
+  if (!isObj(s)) return false; scrub(s, fx);
+  if (!SKST.includes(s.st)) { s.st = 'new'; fx.n++; }
+  Object.keys(SKN).forEach(k => numF(s, k, SKN[k][0], SKN[k][1], SKN[k][2], fx)); numOpt(s, 'pk', BK.p0, 0, 1, fx); numOpt(s, 'nl', 0, 0, null, fx);
+  if (!isObj(s.k)) { if (s.k !== undefined) fx.n++; s.k = {}; }
+  return true;
+}
+
+/* Skill-id migration (Step 5, CTO H4; rules for ids in core.js next to MP.ALIAS). Runs on every load and import, after
+   the repairs above. A profile whose ids are all live is left byte for byte (no `orphans` field is added).
+   - Aliased ids are rewritten to the live id wherever a profile stores one: sk keys, cur, stack, fade, log, flags, refl,
+     diags (q id/par, map and ms keys, st gaps), dg.q, logAgg keys; set.yr in E.normState. `seen` keys are left alone
+     (bank indices of the old id mean nothing for the new one, and nothing reads them).
+   - Merge rule when the old and the live id both hold a state: the stronger state is kept whole (status rank
+     new < gap < learn < dp < ok < mast, then level, then pk; a tie keeps the live id's state), and the lifetime
+     counters n, ok, fails and the error-kind counts k are summed. Colliding diag map/ms keys keep the live id's value;
+     colliding logAgg rows are added together.
+   - Unknown ids (not live, no alias, retired with ALIAS = null, non-strings) in sk, cur and stack are parked in
+     p.orphans = { sk: { id: state }, cur, stack: [ids] } instead of being deleted. The bucket is an ordinary profile
+     field, so it survives save, export and import; a parked state moves back into sk as soon as its id resolves again
+     (e.g. an alias is added later). cur then falls back to the skill on top of the stack, else to the first skill
+     E.nextSteps suggests for the grade (null before the first diagnostic). History (log, flags, refl, diags, dg) keeps
+     unknown ids where they are: readers skip them or show «Энэ сэдэв шинэчлэгдсэн». */
+const STRANK = { new: 0, gap: 1, learn: 2, dp: 3, ok: 4, mast: 5 };
+const strength = s => [STRANK[s.st] || 0, fin(s.lv) ? s.lv : 0, fin(s.pk) ? s.pk : 0];
+// a: the state already under the target id, b: the incoming one. Returns the merged state (a new object).
+function mergeSk(a, b) {
+  const x = strength(a), y = strength(b); let win = a;
+  for (let i = 0; i < 3; i++) if (x[i] !== y[i]) { if (y[i] > x[i]) win = b; break; }
+  const out = safeAssign({}, win), add = (u, v) => (fin(u) ? u : 0) + (fin(v) ? v : 0);
+  ['n', 'ok', 'fails'].forEach(k => { out[k] = add(a[k], b[k]); });
+  const k = safeAssign({}, isObj(a.k) ? a.k : {}); if (isObj(b.k)) Object.keys(b.k).forEach(e => { if (!BADK.includes(e)) k[e] = add(k[e], b.k[e]); }); out.k = k;
+  return out;
+}
+const liveId = id => typeof id === 'string' && own(MP.byId, id);
+const ORPH_MAX = 100; // parked stack entries kept at most (a real stack holds E.RULES.stackMax)
+function skIds(p, fx) {
+  // After a migration the stack may hold an id twice, or cur itself: keep the first occurrence, never cur.
+  const dedupe = () => { const seen = new Set(); const v = p.stack.filter(id => id !== p.cur && !seen.has(id) && seen.add(id)); if (v.length !== p.stack.length) { p.stack = v; fx.n++; } };
+  const AL = Object.keys(MP.ALIAS).length > 0, re = id => (AL && typeof id === 'string' && !liveId(id) && MP.skId(id)) || id;
+  let curBack = false, stackMoved = false;
+  const bucket = () => (isObj(p.orphans) ? p.orphans : (p.orphans = {})), into = (m, id, s) => { m[id] = own(m, id) ? mergeSk(m[id], s) : s; };
+  // A bucket from storage or a file: keep a safe shape, give back what resolves again.
+  if ('orphans' in p) {
+    if (!isObj(p.orphans)) { delete p.orphans; fx.n++; } else { const o = scrub(p.orphans, fx);
+      if ('sk' in o) { if (!isObj(o.sk)) { o.sk = {}; fx.n++; } scrub(o.sk, fx);
+        Object.keys(o.sk).forEach(id => { if (!normSk(o.sk[id], fx)) { delete o.sk[id]; fx.n++; return; } const to = MP.skId(id); if (to) { into(p.sk, to, o.sk[id]); delete o.sk[id]; fx.n++; } }); }
+      if ('stack' in o) { const v = Array.isArray(o.stack) ? o.stack.filter(x => typeof x === 'string').slice(0, ORPH_MAX) : [];
+        if (!Array.isArray(o.stack) || v.length !== o.stack.length) { o.stack = v; fx.n++; } }
+      if ('cur' in o && o.cur !== null && typeof o.cur !== 'string') { delete o.cur; fx.n++; }
+      // A parked cur whose id resolves again wins over the automatic fallback chosen when it was parked.
+      if (typeof o.cur === 'string' && MP.skId(o.cur)) { p.cur = MP.skId(o.cur); delete o.cur; fx.n++; curBack = true; }
+      if (isObj(o.sk) && !Object.keys(o.sk).length) delete o.sk; if (Array.isArray(o.stack) && !o.stack.length) delete o.stack;
+      if (!Object.keys(o).length) delete p.orphans; } }
+  Object.keys(p.sk).forEach(id => { if (liveId(id)) return; const s = p.sk[id], to = MP.skId(id); delete p.sk[id]; fx.n++;
+    if (to) into(p.sk, to, s); else { const o = bucket(); if (!isObj(o.sk)) o.sk = {}; into(o.sk, id, s); } });
+  if (p.stack.some(id => !liveId(id))) { fx.n++; stackMoved = true; p.stack = p.stack.filter(id => { const to = MP.skId(id); if (to) return true; const o = bucket(); if (!Array.isArray(o.stack)) o.stack = []; if (o.stack.length < ORPH_MAX) o.stack.push(id); return false; }).map(re); }
+  if (p.cur !== null && !liveId(p.cur)) { fx.n++; stackMoved = true; const to = MP.skId(p.cur);
+    if (to) p.cur = to;
+    else { if (typeof p.cur === 'string') bucket().cur = p.cur; // a non-string cur is junk: dropped, not parked
+      dedupe(); p.cur = p.stack.length ? p.stack.pop() : null;
+      if (!p.cur && p.diags.length) { const ns = E.nextSteps(p, 1)[0]; p.cur = ns ? ns.id : null; } } }
+  if (stackMoved || curBack) dedupe();
+  if (!AL) return;
+  const fix = (o, k) => { if (isObj(o) && typeof o[k] === 'string') { const y = re(o[k]); if (y !== o[k]) { o[k] = y; fx.n++; } } };
+  const rekey = m => { if (isObj(m)) Object.keys(m).forEach(k => { const y = re(k); if (y !== k) { if (!own(m, y)) m[y] = m[k]; delete m[k]; fx.n++; } }); };
+  fix(p.fade, 'id'); p.log.forEach(l => fix(l, 'id')); p.flags.forEach(f => fix(f, 'id')); p.refl.forEach(r => fix(r, 'id'));
+  p.diags.forEach(d => { if (Array.isArray(d.q)) d.q.forEach(T => { fix(T, 'id'); fix(T, 'par'); }); rekey(d.map); rekey(d.ms);
+    if (isObj(d.st)) Object.values(d.st).forEach(x => { if (isObj(x) && Array.isArray(x.gaps)) x.gaps.forEach((g, i) => { const y = re(g); if (y !== g) { x.gaps[i] = y; fx.n++; } }); }); });
+  if (isObj(p.dg) && Array.isArray(p.dg.q)) p.dg.q.forEach(T => { fix(T, 'id'); fix(T, 'par'); });
+  if (isObj(p.logAgg)) Object.keys(p.logAgg).forEach(key => { const a = key.split('|'), m = a.pop(), d = a.shift(), id = a.join('|'), y = re(id); if (y === id) return;
+    const nk = d + '|' + y + '|' + m, r = p.logAgg[key]; delete p.logAgg[key]; fx.n++; if (!own(p.logAgg, nk)) { p.logAgg[nk] = r; return; }
+    const t = p.logAgg[nk]; for (let i = 0; i < 9; i++) t[i] += r[i]; Object.keys(r[9]).forEach(e => { if (!BADK.includes(e)) t[9][e] = (fin(t[9][e]) ? t[9][e] : 0) + r[9][e]; }); });
+}
 
 /* Migrations: ordered, small, pure-ish (mutate and return the state), additive and idempotent. Index i upgrades sv i -> i+1. */
 E.MIGR = [
@@ -152,6 +226,8 @@ E.normState = function (s, fx) {
   arrF(s.auth, 'teachers', x => isObj(x) && typeof x.id === 'string', fx); s.auth.teachers.forEach(x => { scrub(x, fx); strF(x, 'name', 'Багш', 30, fx); strOpt(x, 'gmail', '', 254, fx); strOpt(x, 'g', '', 255, fx); strOpt(x, 'pin', '', 0, fx); });
   if (s.set !== undefined && !isObj(s.set)) fx.n++; s.set = safeAssign(f.set, s.set);
   numF(s.set, 'month', 2400, 300, 6000, fx); objF(s.set, 'yr', {}, fx);
+  // Aliased "current topic" overrides follow the rename; unknown ones are kept (MP.Year.plan ignores them).
+  Object.keys(s.set.yr).forEach(g => { const v = s.set.yr[g]; if (typeof v === 'string' && !liveId(v) && MP.skId(v)) { s.set.yr[g] = MP.skId(v); fx.n++; } });
   s.sess = null; // Step 4: sessions live in sessionStorage only (see E.sessRead); a stored one is ignored and cleared
   return s;
 };
@@ -281,7 +357,9 @@ E.newProf = function (name, gr, interests) {
   return { id: 'p' + now().toString(36) + Math.random().toString(36).slice(2, 5), name: String(name).slice(0, 30), gr, interests: interests || [], created: now(),
     sk: {}, seen: {}, stack: [], probe: null, cur: null, diags: [], dg: null, log: [], flags: [], refl: [], att: [], last: now(), cnt: {}, tot: 0, pet: null, pin: null, ppin: null, goal: { daily: 0, days: [] }, opt: {}, pts: 0, ptsAll: 0 };
 };
-const S = (pr, id) => (pr.sk[id] = pr.sk[id] || { st: 'new', lv: 1, run: 0, err: 0, n: 0, ok: 0, fails: 0, box: 0, due: 0, k: {}, mast: 0, pk: BK.p0, nl: 0 });
+// Own keys only: an inherited name ('toString', 'constructor') must not return a prototype member, and a prototype key is never written.
+const S = (pr, id) => { if (own(pr.sk, id)) return pr.sk[id]; const s = { st: 'new', lv: 1, run: 0, err: 0, n: 0, ok: 0, fails: 0, box: 0, due: 0, k: {}, mast: 0, pk: BK.p0, nl: 0 };
+  if (typeof id === 'string' && !BADK.includes(id)) pr.sk[id] = s; return s; };
 E.S = S;
 
 /* ---------- хичээлийн жилийн хуваарь ----------
@@ -321,7 +399,7 @@ E.diagStart = function (pr, opt) {
 E.diagCur = pr => pr.dg && pr.dg.q[pr.dg.i];
 E.diagNext = function (pr) {
   const d = pr.dg; if (!d || !d.q) return null;
-  while (d.i < d.q.length && d.q[d.i].res) d.i++;
+  while (d.i < d.q.length && (!isObj(d.q[d.i]) || d.q[d.i].res || !liveId(d.q[d.i].id))) d.i++; // unknown skills are skipped, not graded
   if (d.i >= d.q.length) return null;
   const T = d.q[d.i], par = d.round % 2; // давтан оношилгоо өөр бодлого (тэгш/сондгой индекс)
   return pickItem(pr, T.id, T.n === 0 ? 2 : 1, i => i % 2 === par);
@@ -332,15 +410,15 @@ E.diagAnswer = function (pr, p, res, ms) {
   E.logPush(pr, { t: now(), id: p.id, lv: p.lv, ok: !!res.ok, k: res.ok ? null : (res.idk ? 'unk' : res.err && res.err.k), m: 'd', ms, idk: !!res.idk });
   if (T.n === 1 && !res.ok) return { more: true };
   T.res = T.n === 1 ? 'ok' : res.ok ? 'weak' : 'gap';
-  if (T.res === 'gap' && T.depth < 2) { const sk = MP.byId[T.id]; const pre = sk.p.map(x => MP.byId[x]).find(x => x && x.gr <= sk.gr && !x.el && !d.q.some(y => y.id === x.id));
+  if (T.res === 'gap' && T.depth < 2 && liveId(T.id)) { const sk = MP.byId[T.id]; const pre = sk.p.map(x => MP.byId[x]).find(x => x && x.gr <= sk.gr && !x.el && !d.q.some(y => y.id === x.id));
     if (pre) d.q.splice(d.i + 1, 0, { id: pre.id, why: 'pre', depth: T.depth + 1, par: T.id, res: null, n: 0, ok: 0, ms: 0 }); }
   return { more: true, res: T.res, id: T.id };
 };
-E.diagProgress = pr => { const d = pr.dg; if (!d || !d.q) return 1; return d.q.filter(T => T.res).length / Math.max(1, d.q.length); };
+E.diagProgress = pr => { const d = pr.dg; if (!d || !d.q) return 1; return d.q.filter(T => !isObj(T) || T.res || !liveId(T.id)).length / Math.max(1, d.q.length); };
 E.diagFinish = function (pr) {
-  const d = pr.dg, map = {}, ms = {}; d.q.forEach(T => { if (T.res) { map[T.id] = T.res; ms[T.id] = T.ms; } });
-  const res = { t: now(), v: 2, round: d.round, items: d.items, k: d.k, read: d.read, idk: d.idk, gr: pr.gr, upto: d.upto, all: d.all, map, ms, q: d.q.map(T => ({ id: T.id, why: T.why, par: T.par, res: T.res })), st: {} };
-  MP.DKEYS.forEach(s => { const inS = d.q.filter(T => T.res && MP.dOf(MP.byId[T.id].s) === s); let sec = pr.gr;
+  const d = pr.dg, map = {}, ms = {}, Q = d.q.filter(T => isObj(T) && liveId(T.id)); Q.forEach(T => { if (T.res) { map[T.id] = T.res; ms[T.id] = T.ms; } });
+  const res = { t: now(), v: 2, round: d.round, items: d.items, k: d.k, read: d.read, idk: d.idk, gr: pr.gr, upto: d.upto, all: d.all, map, ms, q: Q.map(T => ({ id: T.id, why: T.why, par: T.par, res: T.res })), st: {} };
+  MP.DKEYS.forEach(s => { const inS = Q.filter(T => T.res && MP.dOf(MP.byId[T.id].s) === s); let sec = pr.gr;
     if (inS.some(T => T.res !== 'ok' && MP.byId[T.id].gr === pr.gr)) sec = pr.gr - 1;
     inS.forEach(T => { const g = MP.byId[T.id].gr; if (T.res === 'gap' && g < pr.gr) sec = Math.min(sec, g - 1); });
     res.st[s] = { secure: Math.max(2, sec), top: pr.gr, gaps: inS.filter(T => T.res !== 'ok').map(T => T.id), n: inS.length }; });
@@ -368,21 +446,21 @@ E.ready = (pr, k) => k.p.every(q => !MP.byId[q] || MP.byId[q].gr > pr.gr || okSt
 E.okSt = okSt;
 /* Санал болгох дараагийн алхам + бусад салбарын сонголт (сурагч өөрөө сонгоно) */
 E.nextSteps = function (pr, n) {
-  n = n || 3; if (pr.stack.length && pr.cur) return [MP.byId[pr.cur]].concat(E.pathList(pr).filter(k => k.id !== pr.cur && !okSt((pr.sk[k.id] || {}).st) && E.ready(pr, k) && MP.dOf(k.s) !== MP.dOf(MP.byId[pr.cur].s)).slice(0, n - 1));
+  n = n || 3; if (pr.stack.length && liveId(pr.cur)) return [MP.byId[pr.cur]].concat(E.pathList(pr).filter(k => k.id !== pr.cur && !okSt((pr.sk[k.id] || {}).st) && E.ready(pr, k) && MP.dOf(k.s) !== MP.dOf(MP.byId[pr.cur].s)).slice(0, n - 1));
   const todo = E.pathList(pr).filter(k => !okSt((pr.sk[k.id] || {}).st)); const ready = todo.filter(k => E.ready(pr, k));
-  const out = []; const first = (pr.cur && MP.byId[pr.cur] && !okSt(S(pr, pr.cur).st)) ? MP.byId[pr.cur] : (ready[0] || todo[0]); if (!first) return out; out.push(first);
+  const out = []; const first = (liveId(pr.cur) && !okSt(S(pr, pr.cur).st)) ? MP.byId[pr.cur] : (ready[0] || todo[0]); if (!first) return out; out.push(first);
   for (const k of ready) { if (out.length >= n) break; if (!out.some(o => MP.dOf(o.s) === MP.dOf(k.s))) out.push(k); }
   return out;
 };
-E.due = pr => Object.keys(pr.sk).filter(id => pr.sk[id].st === 'mast' && pr.sk[id].due <= now());
+E.due = pr => Object.keys(pr.sk).filter(id => liveId(id) && pr.sk[id].st === 'mast' && pr.sk[id].due <= now());
 /* Khan Academy-ийн 5 шат: 0 Эхлээгүй · 1 Туршсан · 2 Танил · 3 Чадварлаг · 4 Эзэмшсэн */
 E.LVN = ['Эхлээгүй', 'Туршсан', 'Танил', 'Чадварлаг', 'Эзэмшсэн'];
 E.mlevel = (pr, id) => { const s = pr.sk[id]; if (!s) return 0; if (s.st === 'mast') return 4; if (s.st === 'dp' || s.st === 'ok') return 3; if (s.st === 'gap' && !s.n) return s.dg === 'weak' ? 1 : 0; if (!s.n && s.st !== 'learn') return 0; return s.lv >= 3 ? 3 : s.lv === 2 ? 2 : 1; };
 E.mpct = (pr, id) => { const s = pr.sk[id]; if (!s) return 0; if (s.st === 'mast' || s.st === 'dp' || s.st === 'ok') return 100; return Math.round(((s.lv - 1) + Math.min(1, (s.pk || BK.p0) / E.RULES.pkUp)) / 3 * 100); };
 /* Цаг ба гацаа: сэдэв бүрт зарцуулсан хугацаа (нэг бодлого дээд тал нь 5 мин гэж тоолно), алдаа, тусламж */
 const CAP = 300000;
-E.timeStats = function (pr, since) {
-  const o = {}; pr.log.forEach(l => { if (!l.id || (since && l.t < since)) return; const x = o[l.id] = o[l.id] || { id: l.id, ms: 0, n: 0, ok: 0, bad: 0, help: 0, les: 0, d: 0, idk: 0, k: {} };
+E.timeStats = function (pr, since) { // o is keyed by stored log ids, so it has no prototype ('__proto__' stays an ordinary key)
+  const o = Object.create(null); pr.log.forEach(l => { if (!l.id || (since && l.t < since)) return; const x = o[l.id] = o[l.id] || { id: l.id, ms: 0, n: 0, ok: 0, bad: 0, help: 0, les: 0, d: 0, idk: 0, k: {} };
     x.ms += Math.min(l.ms || 0, CAP); if (l.m === 't') { x.les++; return; } if (l.m === 'd') x.d++; x.n++;
     if (l.ok) { x.ok++; x.bad += l.try || 0; } else { x.bad++; if (l.idk || l.k === 'unk') x.idk++; } if (l.k) x.k[l.k] = (x.k[l.k] || 0) + 1; if (l.help) x.help++; });
   // Compacted rows are keyed by their day start: `since` is exact on day/week/month boundaries; a mid-day `since` leaves out that whole day's compacted rows.
@@ -420,17 +498,17 @@ E.month = function (pr, target) {
   const d = new Date(now()), n = (pr.cnt || {})[mKey(d)] || 0, T = target || E.RULES.month, dim = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate(), day = d.getDate(), left = dim - day + 1;
   return { n, T, dim, day, left, pace: Math.max(0, Math.ceil((T - n) / left)), plan: Math.round(T * day / dim), pct: Math.min(1, n / T) };
 };
-E.start = function (pr, id) { if (pr.cur !== id) pr.stack = []; pr.cur = id; const s = S(pr, id); if (s.st === 'new' || s.st === 'gap' || s.st === 'dp') { s.st = 'learn'; s.lv = 1; } s.err = s.err || 0; pr.probe = null; return E.item(pr); };
+E.start = function (pr, id) { if (!liveId(id)) return null; if (pr.cur !== id) pr.stack = []; pr.cur = id; const s = S(pr, id); if (s.st === 'new' || s.st === 'gap' || s.st === 'dp') { s.st = 'learn'; s.lv = 1; } s.err = s.err || 0; pr.probe = null; return E.item(pr); };
 E.challengeItem = function (pr) {
   const g = Math.min(12, pr.gr + 1); let c = MP.skills.filter(k => !k.el && k.gr === g && k.gr > pr.gr && E.ready(pr, k));
   if (!c.length) c = MP.skills.filter(k => !k.el && k.gr <= pr.gr && okSt((pr.sk[k.id] || {}).st));
   if (!c.length) c = MP.skills.filter(k => !k.el && k.gr === pr.gr);
-  const k = c[Math.floor(Math.random() * c.length)]; const p = pickItem(pr, k.id, 3); p.mode = 'challenge'; return p;
+  const k = c[Math.floor(Math.random() * c.length)]; const p = k && pickItem(pr, k.id, 3); if (!p) return null; p.mode = 'challenge'; return p;
 };
 E.item = function (pr, mode) {
-  if (mode === 'review') { const due = E.due(pr); if (!due.length) return null; const id = due[Math.floor(Math.random() * due.length)]; const p = pickItem(pr, id, Math.random() < 0.5 ? 2 : 3); p.mode = 'review'; return p; }
+  if (mode === 'review') { const due = E.due(pr); if (!due.length) return null; const id = due[Math.floor(Math.random() * due.length)]; const p = pickItem(pr, id, Math.random() < 0.5 ? 2 : 3); if (!p) return null; p.mode = 'review'; return p; }
   if (mode === 'challenge') return E.challengeItem(pr);
-  if (!pr.cur) return null; const s = S(pr, pr.cur); const p = pickItem(pr, pr.cur, s.lv); p.mode = 'learn';
+  if (!liveId(pr.cur)) return null; const s = S(pr, pr.cur); const p = pickItem(pr, pr.cur, s.lv); if (!p) return null; p.mode = 'learn';
   p.fade = 0; if (pr.fade && pr.fade.id === pr.cur && pr.fade.n > 0) { p.fade = pr.fade.n; pr.fade.n--; } // онолын хичээлийн дараах «хагас бодсон» жишээ (2 → 1 → 0 алхам)
   return p;
 };
@@ -477,14 +555,14 @@ E.answer = function (pr, it, res) {
   logFail(pr, p, k, it, ms); s.n++; s.run = 0; return { act: 'reveal', err, k };
 };
 function pickPre(pr, id, err) {
-  const sk = MP.byId[id]; const cand = [];
+  const sk = MP.sk(id); const cand = []; if (!sk) return null;
   if (err && err.pre && MP.byId[err.pre] && MP.byId[err.pre].gr <= sk.gr) cand.push(err.pre);
   sk.p.forEach(q => { if (MP.byId[q] && MP.byId[q].gr <= pr.gr) cand.push(q); });
   return cand.find(q => { const st = (pr.sk[q] || {}).st; return st !== 'mast' && st !== 'ok' && !pr.stack.includes(q) && q !== pr.cur; }) || null;
 }
 function logFail(pr, p, k, it, ms) { E.logPush(pr, { t: now(), id: p.id, lv: p.lv, ok: false, k, try: it.tries, help: it.help, m: p.mode[0], ms, idk: !!it.idk }); }
 function unflag(pr, id) { pr.flags.forEach(f => { if (f.id === id && !f.done) { f.done = true; f.auto = now(); } }); } // сэдвээ эзэмшвэл дохио өөрөө хаагдана
-E.openFlags = pr => pr.flags.filter(f => !f.done && !okSt((pr.sk[f.id] || {}).st));
+E.openFlags = pr => pr.flags.filter(f => !f.done && liveId(f.id) && !okSt((own(pr.sk, f.id) ? pr.sk[f.id] : {}).st)); // a flag on a removed skill stays stored, not shown
 function flag(pr, id, why) { const f = pr.flags.find(x => x.id === id && !x.done); if (f) { f.t = now(); f.why = why; return; } pr.flags.push({ id, why, t: now(), done: false }); }
 
 /* ---------- сэдлийн дохио, долоо хоногийн харьцуулалт ---------- */
@@ -511,4 +589,4 @@ E.errProfile = function (pr) { const c = {}; pr.log.filter(l => !l.ok && l.k).sl
 E.retention = function (pr) { const L = pr.log.filter(l => l.m === 'r'); let n = L.length, ok = L.filter(l => l.ok && !l.try).length; E.aggRows(pr).forEach(r => { if (r.m === 'r') { n += r.c; ok += r.nt; } }); return { n, ok }; };
 })();
 /* санг хадгалахгүйгээр тоолох (Сан хуудас) */
-MP.E.count = function (id, lv) { const sk = MP.byId[id], keys = new Set(); for (let i = 0; i < MP.PER * 6 && keys.size < MP.PER; i++) { let p; try { p = sk.g(new MP.R(MP.hash(id + '|' + lv + '|' + i)), lv); } catch (e) { continue; } if (p) keys.add(p.q + '|' + (p.fig || '') + (p.opts ? '|' + p.opts.map(o => o.h).sort().join('~') : '')); } return keys.size; };
+MP.E.count = function (id, lv) { if (MP.skId(id) !== id) return 0; const sk = MP.byId[id], keys = new Set(); for (let i = 0; i < MP.PER * 6 && keys.size < MP.PER; i++) { let p; try { p = sk.g(new MP.R(MP.hash(id + '|' + lv + '|' + i)), lv); } catch (e) { continue; } if (p) keys.add(p.q + '|' + (p.fig || '') + (p.opts ? '|' + p.opts.map(o => o.h).sort().join('~') : '')); } return keys.size; };

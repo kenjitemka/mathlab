@@ -24,7 +24,9 @@ const str = s => { try { return s == null ? '' : String(s); } catch (e) { return
 const esc = s => str(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const num = (x, d = 0) => (typeof x === 'number' && isFinite(x) ? x : d); // a finite number or the default, never markup
 const SN = MP.DSTR, SHORT = { N: 'Тоо', A: 'Алгебр', G: 'Геометр', S: 'Статистик' };
-const T = id => (MP.byId[id] ? MP.byId[id].t : esc(id));
+// Skill title for a stored id (aliases followed); an id that no longer exists gets a fixed label, never the raw id (Step 5, H4).
+const GONE = 'Энэ сэдэв шинэчлэгдсэн';
+const T = id => { const k = MP.sk(id); return k ? k.t : GONE; };
 const pickB = (id, lv, i) => { const b = E.bank(id, lv); return b[i % b.length]; };
 const MON = ['1-р сар', '2-р сар', '3-р сар', '4-р сар', '5-р сар', '6-р сар', '7-р сар', '8-р сар', '9-р сар', '10-р сар', '11-р сар', '12-р сар'];
 const day = t => { const d = new Date(t); return `${d.getMonth() + 1}-р сарын ${d.getDate()}`; };
@@ -104,7 +106,7 @@ const NAVS = { guest: [['home', 'Нүүр', 'home'], ['map', 'Хөтөлбөр',
   admin: [['admin', 'Удирдлага', 'admin'], ['teacher', 'Самбар', 'teacher'], ['map', 'Хөтөлбөр', 'map'], ['bank', 'Сан', 'bank']] };
 const HOMEOF = { guest: 'home', student: 'home', parent: 'parent', teacher: 'teacher', admin: 'admin' };
 const ALLOW = { home: ['guest', 'student'], learn: ['student'], review: ['student'], challenge: ['student'], diag: ['student'], result: ['student', 'parent', 'teacher', 'admin'], path: ['student'], buddy: ['student'], stars: ['student'], month: ['student', 'parent'],
-  map: '*', bank: ['teacher', 'admin'], teacher: ['teacher', 'admin'], parent: ['parent', 'teacher', 'admin'], admin: ['admin'], 'in-student': ['guest'], 'in-parent': ['guest'], 'in-teacher': ['guest'], 'in-admin': ['guest'] };
+  map: '*', bank: ['teacher', 'admin'], teacher: ['teacher', 'admin'], parent: ['parent', 'teacher', 'admin'], admin: ['admin'], 'in-student': ['guest'], 'in-parent': ['guest'], 'in-teacher': ['guest'], 'in-admin': ['guest', 'teacher'] }; // teacher: first-admin claim (canClaimAdmin)
 function navList() { const r = role(), L = NAVS[r].slice(); if (r === 'student') L[3] = ['buddy', 'Тамагочи', 'buddy']; return L; }
 const V = {};
 function route() {
@@ -342,21 +344,29 @@ const canNewAdmin = () => !gOn() && !st.auth.admin && !Object.keys(st.profs).len
 // On a device with any teacher only teacher PINs count (a child can set a parent PIN); parent PINs that existed at app
 // start count only on a device without teachers (a home device).
 const claimPins = () => (st.auth.teachers.length ? st.auth.teachers.map(t => t.pin) : Object.values(st.profs).map(p => p.ppin).filter(h => ppin0.has(h))).filter(h => typeof h === 'string' && h);
-const canClaimAdmin = () => !gOn() && !st.auth.admin && !canNewAdmin() && claimPins().length > 0;
+// With adm:false a teacher registered through Google has no PIN, so they would have no path to the first admin. Their
+// sealed Google session (an existing PIN-less teacher record) counts like a teacher PIN, after a fresh Google sign-in of
+// the same account in V['in-admin']. A PIN teacher always re-enters the PIN: an open teacher tab is not enough.
+const gTeacher = () => { if (role() !== 'teacher' || !st.sess || st.sess.via !== 'g') return null;
+  const t = st.auth.teachers.find(x => x.id === st.sess.tid); return t && !t.pin && typeof t.g === 'string' && t.g ? t : null; };
+const canClaimAdmin = () => !gOn() && !st.auth.admin && !canNewAdmin() && (!!gTeacher() || claimPins().length > 0);
 V['in-admin'] = function () {
-  const pending = MP.GA && MP.GA.on === null, G = gOn();
+  const pending = MP.GA && MP.GA.on === null, G = gOn(), gt = !G && !pending && !st.auth.admin && canClaimAdmin() ? gTeacher() : null;
   const msg = pending ? 'Тохиргоог шалгаж байна…' : G ? 'Энэ сайтад админ эрхийг Google-ээр шалгана: админаар тохируулсан Gmail-ээр нэвтэрнэ үү. Энд админы PIN ашиглахгүй.'
     : st.auth.admin ? 'Админы PIN-ээ оруулна уу.' : canNewAdmin() ? 'Энэ төхөөрөмж шинэ байна. Админы PIN-ийг үүсгэнэ үү. Админ сурагч, багшийн бүртгэл, PIN, тохиргоо, өгөгдлийг удирдана.'
-    : canClaimAdmin() ? (st.auth.teachers.length ? 'Энэ төхөөрөмж дээр админ алга. Бүртгэлтэй багшийн PIN-ээ оруулбал админы PIN үүсгэж болно.' : 'Энэ төхөөрөмж дээр админ алга. Өмнө нь тавьсан эцэг эхийн PIN-ээ оруулбал админы PIN үүсгэж болно.')
+    : canClaimAdmin() ? (gt ? 'Энэ төхөөрөмж дээр админ алга. Та Google-ээр нэвтэрсэн багш: Google-ээр дахин баталгаажуулбал админы PIN үүсгэж болно.' : st.auth.teachers.length ? 'Энэ төхөөрөмж дээр админ алга. Бүртгэлтэй багшийн PIN-ээ оруулбал админы PIN үүсгэж болно.' : 'Энэ төхөөрөмж дээр админ алга. Өмнө нь тавьсан эцэг эхийн PIN-ээ оруулбал админы PIN үүсгэж болно.')
     : 'Энэ төхөөрөмж дээр админ үүсгэх боломжгүй.';
-  const btn = pending || G ? '' : st.auth.admin ? 'PIN оруулах' : canNewAdmin() ? 'Админы PIN үүсгэх' : canClaimAdmin() ? (st.auth.teachers.length ? 'Багшийн PIN оруулах' : 'Эцэг эхийн PIN оруулах') : '';
-  app.innerHTML = `${back}<h1>Админ</h1><div class="card" style="max-width:620px"><p>${msg}</p><p class="sm mut">${LOCKNOTE}</p>${G ? '<div class="gbtn" id="gbtn"></div>' : ''}${btn ? `<button class="btn" data-a="go">${btn}</button>` : ''}</div>`;
+  const btn = pending || G ? '' : st.auth.admin ? 'PIN оруулах' : canNewAdmin() ? 'Админы PIN үүсгэх' : canClaimAdmin() ? (gt ? '' : st.auth.teachers.length ? 'Багшийн PIN оруулах' : 'Эцэг эхийн PIN оруулах') : '';
+  app.innerHTML = `${back}<h1>Админ</h1><div class="card" style="max-width:620px"><p>${msg}</p><p class="sm mut">${LOCKNOTE}</p>${G || gt ? '<div class="gbtn" id="gbtn"></div>' : ''}${btn ? `<button class="btn" data-a="go">${btn}</button>` : ''}</div>`;
   const mkAdmin = () => newPin('Админы PIN үүсгэх', h => { if (gOn() || st.auth.admin) return; st.auth.admin = h; save(); login('admin', null, { via: 'pin' }); });
   act.go = () => { if (gOn()) return; if (st.auth.admin) return pinPad('Админы PIN', '', async (v, h) => h === st.auth.admin ? (login('admin', null, { via: 'pin' }), true) : false);
     if (canNewAdmin()) return mkAdmin();
-    if (canClaimAdmin()) pinPad(st.auth.teachers.length ? 'Багшийн PIN' : 'Эцэг эхийн PIN', 'Энэ төхөөрөмж дээр өмнө нь тавьсан PIN', async (v, h) => { if (!canClaimAdmin() || !claimPins().includes(h)) return false; mkAdmin(); return true; }); };
+    if (canClaimAdmin() && claimPins().length) pinPad(st.auth.teachers.length ? 'Багшийн PIN' : 'Эцэг эхийн PIN', 'Энэ төхөөрөмж дээр өмнө нь тавьсан PIN', async (v, h) => { if (!canClaimAdmin() || !claimPins().includes(h)) return false; mkAdmin(); return true; }); };
   if (G) MP.GA.mount($('#gbtn'), (e, g) => { if (e) return toast('Gmail-ээр нэвтэрч чадсангүй. Дахин оролдоно уу.');
     if (!g.admin) return toast('Энэ Gmail-д админ эрх олгогдоогүй байна.'); mem.gv = { sub: g.sub, admin: true }; login('admin', null, { via: 'g', sub: g.sub }); })
+    .then(ok => { if (!ok) toast('Google нэвтрэлт ачаалагдсангүй. Интернэт холболтоо шалгана уу.'); });
+  else if (gt) MP.GA.mount($('#gbtn'), (e, g) => { if (e) return toast('Gmail-ээр нэвтэрч чадсангүй. Дахин оролдоно уу.');
+    const t = gTeacher(); if (!t || !canClaimAdmin() || !g || g.sub !== t.g) return toast('Энэ Gmail нь нэвтэрсэн багшийнх биш байна.'); mkAdmin(); })
     .then(ok => { if (!ok) toast('Google нэвтрэлт ачаалагдсангүй. Интернэт холболтоо шалгана уу.'); });
   else if (!pending && st.auth.admin) act.go();
 };
@@ -433,7 +443,7 @@ V.diag = function () {
   }
   if (!mem.dItem) mem.dItem = E.diagNext(p);
   if (!mem.dItem) { E.diagFinish(p); E.award(p, E.PTS.diag); save(); MP.Snd.mast(); go('result'); return; }
-  const it = mem.dItem, d = p.dg, Tt = E.diagCur(p), sk = MP.byId[Tt.id], main = d.q.filter(x => x.why !== 'pre'); mem.sel = null; const t0 = Date.now();
+  const it = mem.dItem, d = p.dg, Tt = E.diagCur(p), sk = MP.sk(Tt && Tt.id) || MP.byId[it.id], main = d.q.filter(x => x.why !== 'pre'); mem.sel = null; const t0 = Date.now();
   const lab = Tt.why === 'pre' ? `Суурь шалгалт · ${sk.gr}-р анги` : `Сэдэв ${main.indexOf(Tt) + 1}/${main.length}${Tt.why === 'prev' ? ' · ' + sk.gr + '-р анги' : ''}`;
   app.innerHTML = `<div class="prac"><div class="row sp"><span class="tag">${lab}</span><span class="sm mut">${d.items + 1}-р бодлого</span></div><p class="sm" style="margin:8px 0 0"><b>${sk.t}</b>${Tt.n ? ' · <span class="mut">Хялбар бодлого</span>' : ''}</p>
   <div class="prog" style="margin:12px 0 20px"><i style="width:${Math.round(E.diagProgress(p) * 100)}%"></i></div>
@@ -798,7 +808,7 @@ V.teacher = function () {
   const gl = Object.entries(groups).sort((a, b) => b[1].length - a[1].length || MP.byId[a[0]].gr - MP.byId[b[0]].gr);
   const help = ps.filter(x => x.why.length);
   const lg = `<p class="sm mut" style="margin:10px 0 0">${MP.DKEYS.map(k => `<b>${MP.DSTR[k][0]}</b> ${MP.DSTR[k]}`).join(' · ')}. Тоо нь тухайн салбарт баттай эзэмшсэн анги; «&lt;3» нь 3-р ангиас доош.</p>`;
-  app.innerHTML = `<h1>Багшийн самбар</h1><p class="lead">Энэ төхөөрөмж дээрх ${ps.length} сурагч. Олон нийтэд харуулах жагсаалт, харьцуулалт хийхгүй. Зорилго нь хэнд, юугаар туслахаа олох.</p>
+  app.innerHTML = `<h1>Багшийн самбар</h1>${/* sink-ok: constant markup, no stored data */ role() === 'teacher' && canClaimAdmin() ? '<p class="sm"><a href="#in-admin">Энэ төхөөрөмж дээр админ алга: админы PIN үүсгэх</a></p>' : ''}<p class="lead">Энэ төхөөрөмж дээрх ${ps.length} сурагч. Олон нийтэд харуулах жагсаалт, харьцуулалт хийхгүй. Зорилго нь хэнд, юугаар туслахаа олох.</p>
   ${ps.length ? `<div class="card ${help.length ? 'y' : 'g'}"><h2>Өнөөдөр хэнд туслах вэ</h2>${help.length ? `<ul class="nice">${help.map(x => `<li><button class="lnk" data-a="open" data-p="${esc(x.p.id)}"><b>${esc(x.p.name)}</b></button>: ${x.why.join('; ')}</li>`).join('')}</ul><p class="sm mut">Дохио нь таамаглал: шалтгааныг сурагчаас өөрөөс нь асууж тодруулна. Сэдвээ эзэмшмэгц дохио өөрөө хаагдана.</p>` : '<p>Одоогоор тусгай дохио алга.</p>'}</div>
   <h2 class="sec">Сурагч бүрийн явц</h2><div class="card scroll"><table class="stack"><thead><tr><th>Сурагч</th><th>Анги</th><th>Баттай түвшин (Т/А/Г/С)</th><th>Эзэмшсэн</th><th>Энэ сар</th><th>Одоо</th><th>Давтагддаг алдаа</th><th>Анхаарах</th><th>Сүүлд</th><th>7 хоногт</th><th>Хамгийн их цаг</th></tr></thead><tbody>
   ${ps.map(({ p, fl }) => { const ep = E.errProfile(p).filter(e => e[0] !== 'unk')[0], away = p.last ? Math.floor((now - p.last) / DAY) : 0, mm = E.month(p, st.set.month);
@@ -921,7 +931,7 @@ V.admin = function () {
 
 /* ================= ЭЦЭГ ЭХ ================= */
 V.parent = function () {
-  freeRO(); const p = pr(); if (!p) return go(HOMEOF[role()]); const r = p.diags[p.diags.length - 1], w0 = E.week(p, 0), w1 = E.week(p, 1), cur = p.cur ? MP.byId[p.cur] : (r ? E.nextSteps(p, 1)[0] : null), m = E.month(p, st.set.month);
+  freeRO(); const p = pr(); if (!p) return go(HOMEOF[role()]); const r = p.diags[p.diags.length - 1], w0 = E.week(p, 0), w1 = E.week(p, 1), cur = p.cur ? MP.sk(p.cur) : (r ? E.nextSteps(p, 1)[0] : null), m = E.month(p, st.set.month);
   const mast = Object.values(p.sk).filter(s => s.st === 'mast').length; const strong = r ? MP.DKEYS.filter(k => r.st[k] && r.st[k].secure >= r.st[k].top) : [];
   app.innerHTML = `${role() !== 'parent' ? '<p><a href="#teacher">← Самбар руу</a></p>' : ''}<h1>Явцын тойм: ${esc(p.name)}</h1><p class="lead">${num(p.gr)}-р анги. Бусад хүүхэдтэй харьцуулах шаардлагагүй: өөрийнх нь өсөлт л чухал.</p>
   <div class="dash"><div class="dash-l"><a class="card month-c" href="#month">${monthRing(m)}<div><h3>Сарын аялал</h3><p>${paceTxt(m)}</p></div></a>

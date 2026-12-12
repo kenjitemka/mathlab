@@ -85,6 +85,8 @@ html[data-young="1"] .q{font-size:clamp(1.3rem,3vw,1.5rem);line-height:1.8}html[
 .kp-k:active{background:var(--yelS)}.kp-k:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 .kp-sp{grid-column:span 2;font-size:1rem}.kp-bs{background:var(--rule)}
 @media(max-width:600px){.kp{max-width:none}}
+/* keep the right column clear of the floating tutor button */
+body:has(.tu:not([hidden])) .kp{margin-right:72px}
 .fl{display:flex;align-items:center;gap:6px}.fl input{width:120px}.hint-in{margin:6px 0 0}
 .opts{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr))}
 .opt{display:flex;gap:12px;align-items:center;font:600 1.08rem Nunito,sans-serif;text-align:left;min-height:56px;padding:10px 14px;border-radius:14px;border:2px solid var(--line);background:var(--paper);color:var(--ink);cursor:pointer}

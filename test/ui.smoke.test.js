@@ -139,6 +139,29 @@ for (const [gr, re] of [[7, /(Дунд шат|Хүнд шат|Чадварлаг
   const c = boot(JSON.stringify(mp), { role: 'student', id: 'p1x', t: H.NOW }, '#home'); const r = render(c, 'learn');
   ok(!r.err && re.test(r.html) && !/% эзэмшил|class="errs"/.test(r.html) && /id="hw"/.test(r.html), `learn header for grade ${gr}: counter ${re}, no %, hint pre-warning ${r.err ? r.err.message : ''}`); }
 
+// 6. Khan UI pass: one mastery number, new practice header and action bar, figure labels, teacher cards and grid.
+{ const mp = JSON.parse(fixtures.find(f => f[0] === 'mid-practice')[1]);
+  const c = boot(JSON.stringify(mp), { role: 'student', id: 'p1x', t: H.NOW }, '#home');
+  const num = h => (/<p class="mcount"><b>([^<]+)<\/b>/.exec(h) || [])[1]; const a = render(c, 'home'), b = render(c, 'path');
+  ok(!a.err && !b.err && num(a.html) && num(a.html) === num(b.html), `home and path show the same mastery number (${num(a.html)} / ${num(b.html)})`);
+  ok(!/class="sq l\d[^>]*><\/i>/.test(b.html.replace(/aria-hidden="true"/g, '')) || /role="img" aria-label="[^"]+: [^"]+"/.test(b.html), 'path: mastery icons carry a topic and a state label');
+  ok(!/yl-now|tag l">Одоо ангид/.test(b.html) && />Одоо</.test(b.html), 'path: «Одоо» is a word, not a red marker');
+  const L = render(c, 'learn'); ok(!L.err && (L.html.match(/class="btn cta"/g) || []).length === 1 && /class="btn cta" data-a="submit"/.test(L.html) && /data-a="hint"/.test(L.html) && /data-a="exv"/.test(L.html) && /id="btns"/.test(L.html), 'practice: one .cta (Шалгах), Зөвлөгөө, Жишээ үзэх and #btns present');
+  ok(L.html.indexOf('id="fb"') < L.html.indexOf('id="btns"') && !/snd-b|class="mbar"|class="errs"|mst-w/.test(L.html), 'practice: sticky action bar after the question card; sound, month bar and dots left the header');
+  ok(/class="lnk idk" data-a="idk">Мэдэхгүй байна/.test(L.html), 'practice: «Мэдэхгүй байна» is a text button');
+  const click = (c2, a2) => (c2.dom.app()._L.click || []).forEach(f => f({ target: { closest: s => (s === '[data-a]' ? { dataset: { a: a2 } } : null) }, preventDefault() { } }));
+  click(c, 'exv'); ok(/Төстэй жишээг хамт харъя/.test((c.dom.els['#fb'] || {}).innerHTML || ''), 'practice: «Жишээ үзэх» opens a worked example in the feedback area');
+  // Every figure of a sampled problem is a labelled image.
+  const E = globalThis.MP.E, ids = globalThis.MP.skills.filter(k => [1, 2, 3].some(lv => E.bank(k.id, lv).some(p => p.fig))).map(k => k.id); let seen = 0, bad2 = [];
+  for (const id of ids.filter((_, i) => i % 3 === 0)) { const mp2 = JSON.parse(JSON.stringify(mp)); const pp = mp2.profs.p1x; pp.cur = id; pp.sk[id] = pp.sk[id] || { st: 'learn', lv: 1, run: 0, err: 0, n: 0, ok: 0, fails: 0, box: 0, due: 0, k: {}, mast: 0, pk: 0.3, nl: 0 };
+    const c3 = boot(JSON.stringify(mp2), { role: 'student', id: 'p1x', t: H.NOW }, '#home');
+    for (let t = 0; t < 6; t++) { const r = render(c3, 'learn'); if (r.err) { bad2.push(id + ': ' + r.err.message); break; } const m = /<div class="fig"[^>]*>/.exec(r.html); if (m) { seen++; if (!/role="img" aria-label="[^"]+"/.test(m[0])) bad2.push(id); break; } } }
+  ok(seen > 5 && bad2.length === 0, `figures: ${seen} sampled problems have role=img and a non-empty aria-label (${bad2.slice(0, 3)})`); }
+{ const c = boot(fixtures.find(f => f[0] === 'class-of-5')[1], { role: 'teacher', name: 'Багш', t: H.NOW }, '#home'); const r = render(c, 'teacher'); const n = Object.keys(JSON.parse(fixtures.find(f => f[0] === 'class-of-5')[1]).profs).length;
+  ok(!r.err && (r.html.match(/<article class="st-card/g) || []).length === n && /class="card scroll t-wide"/.test(r.html), `teacher: ${n} phone cards beside the wide table`);
+  ok(/class="mgrid"/.test(r.html) && !/class="mgrid stack"|class="stack mgrid"/.test(r.html) && /<button class="mg-c" data-a="cell"[^>]*><i class="sq l\d" role="img" aria-label="[^"]+: [^"]+/.test(r.html), 'teacher: student x topic grid with labelled, tappable cells');
+  ok(!/tag gap[^>]*var\(--red|--red/.test(r.html), 'teacher: no red in the markup'); }
+
 console.log(`ui smoke: ${fixtures.length} fixtures, ${ROLES.length} roles, ${VIEWS.length} routable views; ${renders} renders (student/parent iterate every profile), ${total} assertions, ${bad} failed`);
 console.log('distinct views each role really renders (not redirected):', ROLES.map(r => `${r}=${direct[r].size}`).join(' '), '| redirected renders (disallowed pairs, only checked for no-throw):', ROLES.map(r => `${r}=${redirected[r]}`).join(' '));
 console.log('views:', VIEWS.join(' '));

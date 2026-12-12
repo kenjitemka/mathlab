@@ -28,7 +28,10 @@ function installDeterminism(seed, start) {
 }
 
 function installStorage() {
-  const store = {};
+  const store = {}, sess = {};
+  // sessionStorage (Step 4): holds the signed-in session; fresh per boot, like a new browser session.
+  globalThis.sessionStorage = { getItem: k => (k in sess ? sess[k] : null), setItem: (k, v) => { sess[k] = String(v); }, removeItem: k => { delete sess[k]; }, _s: sess,
+    get length() { return Object.keys(sess).length; }, key: i => Object.keys(sess)[i] ?? null };
   globalThis.localStorage = { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; }, _s: store,
     get length() { return Object.keys(store).length; }, key: i => Object.keys(store)[i] ?? null };
   return store;
@@ -88,4 +91,26 @@ function liveMarkup(html) {
   return bad;
 }
 
-module.exports = { liveMarkup, NOW, JS, installDeterminism, installStorage, installDOM, loadFiles, ENGINE, ALL };
+/* Sign a test in (Step 4). Tests describe "logged in as X" by putting `sess` into the saved blob, which the app no longer
+   reads. This turns that into a real session: makes sure the record the role is bound to exists (admin PIN hash, a PIN
+   teacher, the child's parent PIN; placeholder hashes, never matched by a PIN pad), seals it with the real E.sessSeal
+   and writes it to sessionStorage. A sess whose role is not a real role is copied unsealed, so it stays forged.
+   Call after loadFiles (needs MP.E) and installStorage. Returns the raw blob to store (unchanged unless a record was added). */
+function signIn(raw) {
+  const E = globalThis.MP.E; let b; try { b = JSON.parse(raw); } catch (e) { return raw; }
+  const s = b && typeof b === 'object' ? b.sess : null; if (s == null) return raw;
+  if (typeof s !== 'object' || !['student', 'parent', 'teacher', 'admin'].includes(s.role)) { globalThis.sessionStorage.setItem(E.SKEY, JSON.stringify(s)); return raw; }
+  let changed = false; const auth = b.auth && typeof b.auth === 'object' ? b.auth : (changed = true, b.auth = {});
+  if (typeof auth.salt !== 'string') { auth.salt = 'testsalt'; changed = true; } // a missing salt would be random at load
+  if (s.role === 'admin') { s.via = 'pin'; if (typeof auth.admin !== 'string' || !auth.admin) { auth.admin = 'test-admin-hash'; changed = true; } }
+  if (s.role === 'teacher') { if (!Array.isArray(auth.teachers)) { auth.teachers = []; changed = true; }
+    let t = auth.teachers.find(x => x && x.id === s.tid); if (!t) { t = { id: s.tid || 'ttest', name: s.name || 'Багш' }; auth.teachers.push(t); changed = true; }
+    if (typeof t.pin !== 'string' || !t.pin) { t.pin = 'test-teacher-hash'; changed = true; } s.tid = t.id; s.via = 'pin'; }
+  if (s.role === 'parent') { const p = b.profs && b.profs[s.id]; if (p && (typeof p.ppin !== 'string' || !p.ppin)) { p.ppin = 'test-parent-hash'; changed = true; } }
+  // Seal against the state exactly as E.load will see it; E.fresh() inside normState must not consume the seeded RNG.
+  const rnd = Math.random; Math.random = () => 0.5; let st; try { st = E.normState(E.migrate(JSON.parse(JSON.stringify(b)))); } catch (e) { return raw; } finally { Math.random = rnd; } // unusable blob: recovery, no session
+  s.k = E.sessSeal(st, s, {}); globalThis.sessionStorage.setItem(E.SKEY, JSON.stringify(s));
+  return changed ? JSON.stringify(b) : raw;
+}
+
+module.exports = { signIn, liveMarkup, NOW, JS, installDeterminism, installStorage, installDOM, loadFiles, ENGINE, ALL };

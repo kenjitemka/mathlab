@@ -9,8 +9,10 @@ let failed = 0; const t0 = Date.now();
 for (const f of suites) {
   const t = Date.now(), r = spawnSync(process.execPath, [path.join(dir, f)], { cwd: path.join(dir, '..'), encoding: 'utf8', maxBuffer: 64 << 20 });
   const out = (r.stdout || '') + (r.stderr || ''), ok = r.status === 0 && !r.error;
-  if (!ok) { failed++; console.log(out.split('\n').slice(-40).join('\n')); }
-  console.log(`${ok ? 'PASS' : 'FAIL'}  ${f}  (${((Date.now() - t) / 1000).toFixed(1)}s${ok ? '' : ', exit ' + (r.status == null ? r.error : r.status)})`);
+  // A crash (e.g. SIGSEGV) has status null and a signal: name it, and always show the tail of the output.
+  const why = r.error ? String(r.error) : r.signal ? 'signal ' + r.signal : 'exit ' + r.status;
+  if (!ok) { failed++; console.log(`--- last output of ${f} (${why}) ---\n` + (out.trim() ? out.split('\n').slice(-40).join('\n') : '(no output)')); }
+  console.log(`${ok ? 'PASS' : 'FAIL'}  ${f}  (${((Date.now() - t) / 1000).toFixed(1)}s${ok ? '' : ', ' + why})`);
 }
 console.log(`\n${suites.length - failed}/${suites.length} suites passed in ${((Date.now() - t0) / 1000).toFixed(1)}s`);
 process.exit(failed || !suites.length ? 1 : 0);

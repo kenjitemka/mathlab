@@ -11,6 +11,10 @@ const appSrc = fs.readFileSync(path.join(H.JS, 'app.js'), 'utf8');
 
 let bad = 0, total = 0;
 const ok = (c, m) => { total++; if (!c) { bad++; console.log('FAIL', m); } };
+// Step 4 (in E.normState, sv stays 1) intentionally removes two things from saved data: the session (`sess` becomes null; it now lives in
+// sessionStorage) and students' Gmail addresses (`profs.*.gmail`; only the opaque Google id `g` stays). Round-trip
+// expectations apply exactly this to the original fixture and nothing else; teachers' records are unchanged.
+const step4 = b => { if (b && 'sess' in b) b.sess = null; Object.values((b && b.profs) || {}).forEach(p => { if (p && typeof p === 'object') delete p.gmail; }); return b; };
 const canon = x => JSON.stringify(x, (k, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.keys(v).sort().reduce((o, key) => { o[key] = v[key]; return o; }, {}) : v));
 
 // Engine + pet only, with the given raw blob in storage.
@@ -21,6 +25,7 @@ function engine(raw) {
 // Full app boot (the real app.js) with the given raw blob in storage.
 function app(raw, hash, host) {
   const clock = H.installDeterminism(7, H.NOW), store = H.installStorage(), dom = H.installDOM(); delete globalThis.MP; H.loadFiles(H.ALL);
+  if (raw !== undefined) raw = H.signIn(raw);
   if (raw !== undefined) store[KEY] = raw; globalThis.location.hash = hash || '#home'; let reloads = 0; globalThis.location.reload = () => { reloads++; };
   if (host) globalThis.location.hostname = host; // localhost exposes MP.dbg() = { mem, st }
   globalThis.document.querySelector('#savebar').hidden = true; // index.html ships it hidden
@@ -68,7 +73,7 @@ const answer = (d, k) => d._L.click.forEach(f => f({ target: { closest: sel => (
   ok(a.store[KEY] === 'NEWER-FROM-OTHER-TAB', 'nothing is overwritten before the confirmation');
   answer(dl[0], 'y'); const vals = baks(a.store).map(k => a.store[k]);
   ok(vals.includes(raw) && vals.includes('NEWER-FROM-OTHER-TAB'), 'start fresh backs up the CURRENT stored value as well as the original');
-  ok(JSON.parse(a.store[KEY]).sv === 1 && !a.E.recovery, 'after confirmation a fresh blob is saved and recovery ends'); }
+  ok(JSON.parse(a.store[KEY]).sv === a.E.SV && !a.E.recovery, 'after confirmation a fresh blob is saved and recovery ends'); }
 { const raw = JSON.stringify(Object.assign(JSON.parse(mid), { v: 2 })), a = app(raw, '#home'); const dl = withDialogs(() => clickG(a, 'fresh'));
   ok(dl.length === 0 && a.store[KEY] === raw && a.E.recovery, 'newer-version data: start fresh is not offered and does nothing'); }
 { const raw = '{broken', a = app(raw, '#home'); globalThis.localStorage.setItem = () => { const e = new Error('full'); e.name = 'QuotaExceededError'; throw e; };
@@ -110,6 +115,21 @@ const IMP = JSON.stringify({ v: 1, profs: { pimp: { id: 'pimp', name: 'Импо�
 { const a = app(ADMIN(cls5), '#admin', 'localhost'); const other = JSON.stringify(Object.assign(JSON.parse(cls5), { sv: 1 })); a.store[KEY] = other;
   (a.dom.listeners.storage || []).forEach(f => f({ key: KEY, newValue: other })); const t = importRun(a, IMP);
   ok(a.E.io.stale === true && a.E.io.fail === 'stale' && a.store[KEY] === other && !/орлоо/.test(t[0] || ''), 'import while another tab wrote: io.stale not cleared, other tab\'s data not overwritten, no success toast'); }
+// Step 4 (CTO q4): import "replace" under quota pressure. The backup written for the replace must not be evicted by the
+// save that follows (E.io.keep); when live + backup cannot both fit, that save fails and the toast says so instead of
+// pointing at a backup that is gone.
+{ const a = app(ADMIN(cls5), '#admin', 'localhost'); const st0 = globalThis.MP.dbg().st, p = JSON.parse(JSON.stringify(st0.profs.p1x));
+  for (let i = 0; i < 3; i++) p.log = p.log.concat(p.log); p.log = p.log.slice(0, 2000);
+  const file = JSON.stringify({ v: 1, profs: { p1x: p } }), before = a.store[KEY], LIM = before.length * 2 + 50, set0 = globalThis.localStorage.setItem;
+  globalThis.localStorage.setItem = (k, v) => { const tot = Object.keys(a.store).filter(x => x !== k).reduce((n, x) => n + a.store[x].length, 0) + String(v).length; if (tot > LIM) { const e = new Error('full'); e.name = 'QuotaExceededError'; throw e; } set0(k, v); };
+  globalThis.document.querySelector('#io').value = file; const made = [], orig = globalThis.document.createElement;
+  globalThis.document.createElement = t => { const e = orig(t); made.push(e); return e; };
+  try { (a.dom.app()._L.click || []).forEach(f => f({ target: { closest: sel => (sel === '[data-a]' ? { dataset: { a: 'imp' } } : null) }, preventDefault() { } }));
+    const d = made.filter(e => e.className === 'dlg').pop(); ok(d && /аль хэдийн/.test(d.innerHTML), 'quota import: the id collision asks first'); answer(d, 'replace'); } finally { globalThis.document.createElement = orig; }
+  const toasts = made.filter(e => e.className === 'toast').map(e => e.textContent), bk = baks(a.store);
+  ok(bk.length === 1 && JSON.parse(a.store[bk[0]]).profs.p1x.log.length === JSON.parse(before).profs.p1x.log.length, `quota import: the replace backup survives the save (backups: ${bk.length}, evicted: ${a.E.io.evicted})`);
+  ok(a.store[KEY] === before && toasts.some(t => /хадгалж чадсангүй/.test(t)) && !toasts.some(t => /Нөөц хуулбар/.test(t)), `quota import: the save that cannot fit reports failure and claims no backup (${toasts})`);
+  ok(!a.E.io.keep, 'quota import: io.keep is released after the change'); }
 // Repeated loads of the same bad blob do not multiply backups; at most 3 backups, oldest dropped.
 { const { E, store, clock } = engine('{bad'); E.load(); clock.t += 1000; E.load(); ok(baks(store).length === 1, 'same unreadable blob loaded twice -> one backup');
   for (let i = 0; i < 5; i++) { clock.t += 1000; store[KEY] = '{bad' + i; E.load(); }
@@ -120,8 +140,9 @@ const IMP = JSON.stringify({ v: 1, profs: { pimp: { id: 'pimp', name: 'Импо�
 
 // 2. Migrations: sv 0 -> 1, idempotent and additive.
 { const { E } = engine(); const a = JSON.parse(mid), before = JSON.stringify(a); const m1 = E.migrate(a);
-  ok(m1.sv === E.SV && E.SV === 1, 'migrate stamps sv = 1');
+  ok(m1.sv === E.SV && E.SV === 1, 'migrate stamps sv = 1 (Step 4 keeps sv 1 so a rolled-back build still reads the data)');
   const c = JSON.parse(JSON.stringify(m1)); delete c.sv; ok(JSON.stringify(c) === before, 'migration 0 -> 1 is additive (only sv added)');
+  const m0 = E.MIGR[0](JSON.parse(before)); ok(JSON.stringify(m0) === before, 'migration 0 -> 1 alone changes nothing (sv is stamped by E.migrate)');
   ok(JSON.stringify(E.migrate(JSON.parse(JSON.stringify(m1)))) === JSON.stringify(m1), 'migrate is idempotent');
   ok(E.MIGR.length === E.SV, 'one migration per schema revision'); }
 
@@ -153,7 +174,7 @@ const IMP = JSON.stringify({ v: 1, profs: { pimp: { id: 'pimp', name: 'Импо�
   ok(st.auth.admin === '5' && st.auth.teachers.length === 1 && typeof st.auth.teachers[0].name === 'string' && st.set.month === 2400 && st.sess === null, 'auth/set/sess typed');
   ok(baks(store).length === 1 && store[baks(store)[0]] === raw, 'repairs were needed -> the pre-repair blob is kept in a backup');
   const fx = { n: 0 }, again = JSON.stringify(p); E.normProf(p, 'p1x', fx); ok(fx.n === 0 && JSON.stringify(p) === again, 'normProf is idempotent (second pass repairs nothing)');
-  ok(E.save(st) && JSON.parse(store[KEY]).sv === 1, 'repaired state saves');
+  ok(E.save(st) && JSON.parse(store[KEY]).sv === E.SV, 'repaired state saves');
   // The hostile blob boots the real app and every student view renders without throwing.
   const a = app(raw.replace('"sess":"student"', '"sess":{"role":"student","id":"p1x","t":1}'), '#home');
   for (const v of ['home', 'buddy', 'path', 'month', 'stars', 'result', 'learn']) { const e = a.render(v); ok(!e, `hostile blob: student #${v} renders (${e && e.message})`); }
@@ -175,7 +196,7 @@ const IMP = JSON.stringify({ v: 1, profs: { pimp: { id: 'pimp', name: 'Импо�
   ok(!e && b.hidden === false && /data-g="dlall"/.test(b.innerHTML) && /санах ой/.test(b.innerHTML), `app: failed save shows the persistent banner with an export button (${e && e.message})`);
   a.render('home'); ok(a.bar().hidden === false, 'app: banner stays up across navigation while saving fails');
   fail = false; const dbg = globalThis.MP.dbg && globalThis.MP.dbg(); if (dbg) { const q = dbg.st.profs[dbg.st.cur]; q.cur = null; q.stack = []; } e = a.render('learn'); // a fresh skill start is a change -> save()
-  ok(!e && a.bar().hidden === true && JSON.parse(a.store[KEY]).sv === 1, 'app: next change retries, succeeds and hides the banner'); }
+  ok(!e && a.bar().hidden === true && JSON.parse(a.store[KEY]).sv === a.E.SV, 'app: next change retries, succeeds and hides the banner'); }
 
 // 5. Two tabs: a visible tab stops saving and warns; a hidden one reloads.
 { const a = app(mid, '#home'); const fire = v => (a.dom.listeners.storage || []).forEach(f => f({ key: KEY, newValue: v }));
@@ -192,9 +213,9 @@ for (const [fx, json] of fixtures) {
   const { E, store } = engine(json); const st = E.load(); ok(!E.recovery, `${fx}: loads without recovery`); ok(E.save(st), `${fx}: saves`);
   const A = JSON.parse(json), B = JSON.parse(store[KEY]), changed = [];
   const walk = (x, y, p) => { if (x && typeof x === 'object' && y && typeof y === 'object') { for (const k of Object.keys(x)) { if (!(k in y)) changed.push(p + '/' + k + ' (removed)'); else walk(x[k], y[k], p + '/' + k); } } else if (JSON.stringify(x) !== JSON.stringify(y)) changed.push(p); };
-  walk(A, B, ''); ok(changed.length === 0, `${fx}: every original leaf survives (changed: ${changed.slice(0, 5)})`);
-  ok(B.sv === 1, `${fx}: sv = 1 saved`); ok(baks(store).length === 0, `${fx}: healthy data needs no backup`);
-  if (fx !== 'legacy') { delete B.sv; ok(JSON.stringify(B) === JSON.stringify(A), `${fx}: whole blob identical apart from sv`); }
+  step4(A); walk(A, B, ''); ok(changed.length === 0, `${fx}: every original leaf survives, apart from the Step 4 removals (changed: ${changed.slice(0, 5)})`);
+  ok(B.sv === E.SV, `${fx}: sv = ${E.SV} saved`); ok(baks(store).length === 0, `${fx}: healthy data needs no backup`);
+  if (fx !== 'legacy') { delete B.sv; ok(JSON.stringify(B) === JSON.stringify(A), `${fx}: whole blob identical apart from sv and the Step 4 removals`); }
   ok(Object.values(A.profs).every(p => p.log.length <= E.LOGMAX), `${fx}: below the log cap, so compaction does not touch it`);
   const s2 = E.load(); E.save(s2); ok(store[KEY] === JSON.stringify(s2) && JSON.stringify(s2) === JSON.stringify(st), `${fx}: second load/save is a fixed point`);
 }

@@ -1,11 +1,21 @@
 /* Mathlab — дэлгэцүүд, нэвтрэх (сурагч / эцэг эх / багш / админ), сэдэл */
 {
 const MP = globalThis.MP, E = MP.E, Pet = MP.Pet, Stars = MP.Stars, Tu = MP.Tutor, $ = s => document.querySelector(s), app = $('#app');
-let st = E.load(); const mem = { sess: { n: 0 } };
+let st = E.load(); const mem = { sess: { n: 0 }, gv: null }; // gv: last Google result api/auth.js verified, memory only ({ sub, admin })
+st.sess = E.sessRead(); // the signed-in role lives in sessionStorage (E.SKEY), never in the saved blob
+// Parent PINs that existed when the app started: one of them (or a teacher PIN) may bootstrap the first admin on a device
+// that has students but no admin. A parent PIN created during this visit does not count.
+const ppin0 = new Set(Object.values(st.profs).map(p => p.ppin).filter(x => typeof x === 'string' && x));
 const pr = () => st.profs[st.cur] || null;
-// Only the five known roles; anything else in sess.role (forged, "__proto__", a number) is a guest.
-const ROLES = ['guest', 'student', 'parent', 'teacher', 'admin'];
-const role = () => { const r = st.sess && st.sess.role; return typeof r === 'string' && ROLES.includes(r) ? r : 'guest'; };
+// Google mode: /api/config returned a client id, so admin is only an ADMIN_EMAILS account that api/auth.js verified.
+const gOn = () => !!(MP.GA && MP.GA.on === true);
+// The role a session really grants (E.sessRole): a known role, sealed for a stored record that still exists (admin PIN,
+// teacher, parent PIN, profile); a Google admin/teacher also needs this page's in-memory verification. Anything else
+// (a hand-edited role, "__proto__", a deleted teacher, a changed PIN) is a guest. Convenience lock only: see engine.js.
+const role = () => E.sessRole(st, st.sess, { g: gOn(), gv: mem.gv });
+function setSess(s) { if (s) s.k = E.sessSeal(st, s, { g: gOn(), gv: mem.gv }); st.sess = s || null; E.sessWrite(st.sess); }
+// st.cur is shared by every tab through localStorage; a valid (sealed) student/parent session in this tab keeps its own child.
+{ const r = role(); if ((r === 'student' || r === 'parent') && Object.hasOwn(st.profs, st.sess.id)) st.cur = st.sess.id; }
 // Every change calls save(); a failed save keeps the state in memory, shows a persistent banner and is retried on the next change.
 const save = () => { if (E.recovery) return false; const ok = E.save(st); saveBar(); return ok; };
 /* HTML sinks: every stored or imported value printed into innerHTML goes through esc() (text) or num() (numbers).
@@ -105,7 +115,8 @@ function route() {
   if (E.io.stale) { if (!E.io.unsaved) return location.reload(); if (mem.view) history.replaceState(null, '', '#' + mem.view); return saveBar(); }
   // Own keys only: "#constructor" / "#__proto__" must not resolve to Object.prototype members (CTO L1).
   let h = (location.hash || '#home').slice(1); if (!Object.hasOwn(V, h)) h = 'home'; const r = role();
-  if (r === 'student' && !pr()) { st.sess = null; save(); return route(); }
+  if (r === 'guest' && st.sess) setSess(null); // forged, expired or no longer backed by a record
+  if (r === 'student' && !pr()) { setSess(null); return route(); }
   if (h === 'home' && r !== 'guest' && r !== 'student') h = HOMEOF[r];
   const a = Object.hasOwn(ALLOW, h) ? ALLOW[h] : null; if (a !== '*' && !(a || []).includes(r)) { h = HOMEOF[r]; history.replaceState(null, '', '#' + h); }
   E.set = st.set; const pp = pr(); MP.Snd.on = !(r === 'student' && pp && pp.snd === false);
@@ -126,7 +137,7 @@ function chrome(h) {
     ${r === 'student' ? `<p class="sm mut">Дуу</p><div class="row"><button class="chip" data-g="snd" aria-pressed="${p.snd !== false}">${p.snd !== false ? '🔊 Асаалттай' : '🔇 Унтраалттай'}</button></div>` : ''}
     <button class="btn lt" data-g="logout">${ico('out')} Гарах</button></div></details>`;
 }
-const GACT = { logout: () => { MP.GA && MP.GA.out(); st.sess = null; mem.it = null; mem.dItem = null; save(); document.querySelector('.menu') && document.querySelector('.menu').removeAttribute('open'); go('home'); toast('Гарлаа'); },
+const GACT = { logout: () => { MP.GA && MP.GA.out(); setSess(null); mem.gv = null; mem.it = null; mem.dItem = null; save(); document.querySelector('.menu') && document.querySelector('.menu').removeAttribute('open'); go('home'); toast('Гарлаа'); },
   fs: b => { const p = pr(); if (!p) return; p.fs = +b.dataset.v; save(); route(); },
   snd: () => { const p = pr(); if (!p) return; p.snd = p.snd === false; MP.Snd.on = p.snd !== false; save(); MP.Snd.on && MP.Snd.ok(); chrome(mem.view); } };
 /* ---------- storage safety: download, save-failure banner, recovery screen, other tabs ---------- */
@@ -157,7 +168,11 @@ function recoveryView() {
     ${R.bak ? `<p class="sm mut">Нөөцийн нэр: ${esc(R.bak)}</p>` : ''}</section>`;
 }
 Object.assign(GACT, {
-  dlall: () => dl(`mathlab-${stamp()}.json`, JSON.stringify(st)),
+  // Rescue copy from the save banner: no PIN hash or e-mail. Teacher/admin get every profile, a signed-in student or parent
+  // only their own child, a guest nothing (st.cur alone does not prove who is at the device).
+  dlall: () => { const r = role(), ids = r === 'admin' || r === 'teacher' ? null : (r === 'student' || r === 'parent') && Object.hasOwn(st.profs, st.sess.id) ? [st.sess.id] : null;
+    if (!ids && r !== 'admin' && r !== 'teacher') return toast('Хуулбар татахын тулд эхлээд нэвтэрнэ үү.');
+    dl(`mathlab-${stamp()}.json`, JSON.stringify(E.exportData(st, ids))); },
   reload: () => location.reload(),
   evok: () => { mem.evSeen = E.io.evicted; saveBar(); },
   retry: () => location.reload(),
@@ -182,20 +197,22 @@ addEventListener('storage', e => {
 function bedtime() { const p = pr(); if (!p || role() !== 'student') return; const pet = p.pet ? Pet.fix(p.pet) : null; MP.Snd.night();
   dialog(`<div class="gift night-g">${pet ? Pet.svg(pet, { mood: 'sleep' }) : '<span style="font-size:4rem">🌙</span>'}</div><h2>${pet ? esc(pet.name) + ': ' : ''}Оройтлоо…</h2><p>${Pet.say('шөнө')}</p><p class="sm mut">Өнөөдөр ${E.today(p)} бодлого бодсон байна. Сайн унтсан хүүхдийн тархи маргааш илүү сайн ажилладаг.</p>
     <div class="row" style="justify-content:center"><button class="btn" data-d="bye">Сайхан амраарай (гарах)</button><button class="btn lt" data-d="x">Жаахан л үлдлээ</button></div>`, { bye: () => GACT.logout(), x: () => { } }, 'celebrate night-d'); }
-function login(r, id, extra) { st.sess = Object.assign({ role: r, id, t: Date.now() }, extra || {}); if (id && st.profs[id]) st.cur = id; save(); mem.it = null; const p = pr();
+function login(r, id, extra) { if (id && st.profs[id]) st.cur = id; setSess(Object.assign({ role: r, id, t: Date.now() }, extra || {})); save(); mem.it = null; const p = pr();
   go(r === 'student' ? (p && !p.diags.length ? 'diag' : 'home') : HOMEOF[r]); }
 
 /* ---------- PIN (зөвхөн энэ төхөөрөмж дээр) ---------- */
 async function hpin(pin) { const s = st.auth.salt + ':' + pin; try { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join(''); } catch (e) { let h = 2166136261; for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return 'f' + (h >>> 0).toString(16); } }
+/* PIN pad: check(v, h) gets the digits and their salted hash. The hash is computed here, and if the pad was closed
+   meanwhile (Болих, Escape, backdrop) check never runs, so a cancelled sign-in cannot complete afterwards. */
 function pinPad(title, sub, check) {
-  let v = ''; const upd = dd => dd.querySelectorAll('.pin-dots i').forEach((i, k) => i.classList.toggle('f', k < v.length));
+  let v = '', gone = false; const upd = dd => dd.querySelectorAll('.pin-dots i').forEach((i, k) => i.classList.toggle('f', k < v.length));
   const d = dialog(`<h2>${title}</h2>${sub ? `<p class="mut">${sub}</p>` : ''}<div class="pin-dots" aria-label="Оруулсан орон">${'<i></i>'.repeat(4)}</div><p class="pin-err" role="alert"></p>
     <div class="pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button class="key" data-d="k" data-n="${n}">${n}</button>`).join('')}<button class="key lt" data-d="x">Болих</button><button class="key" data-d="k" data-n="0">0</button><button class="key lt" data-d="b" aria-label="Устгах">←</button></div>`, {
-    k: (b, dd) => { if (v.length >= 4) return false; v += b.dataset.n; upd(dd); if (v.length === 4) Promise.resolve(check(v)).then(r => { if (r === true) { dd.remove(); return; } dd.querySelector('.pin-err').textContent = typeof r === 'string' ? r : 'PIN таарсангүй. Дахин оролдоорой.'; v = ''; upd(dd); const q = dd.querySelector('.pin-dots'); q.classList.add('shake'); setTimeout(() => q.classList.remove('shake'), 450); }); return false; },
-    b: (b, dd) => { v = v.slice(0, -1); upd(dd); return false; }, x: () => { } }, 'pin');
+    k: (b, dd) => { if (v.length >= 4) return false; v += b.dataset.n; upd(dd); if (v.length === 4) { const pv = v; hpin(pv).then(h => gone || !dd.isConnected ? null : check(pv, h)).then(r => { if (gone || !dd.isConnected) return; if (r === true) { dd.remove(); return; } dd.querySelector('.pin-err').textContent = typeof r === 'string' ? r : 'PIN таарсангүй. Дахин оролдоорой.'; v = ''; upd(dd); const q = dd.querySelector('.pin-dots'); q.classList.add('shake'); setTimeout(() => q.classList.remove('shake'), 450); }); } return false; },
+    b: (b, dd) => { v = v.slice(0, -1); upd(dd); return false; }, x: () => { gone = true; } }, 'pin');
   d.addEventListener('keydown', e => { if (/^\d$/.test(e.key)) d.querySelector(`[data-n="${e.key}"]`).click(); else if (e.key === 'Backspace') d.querySelector('[data-d=b]').click(); });
 }
-function newPin(title, done) { pinPad(title, '4 оронтой тоо сонго. Мартвал админ шинэчилнэ.', p1 => { setTimeout(() => pinPad('PIN-ээ дахин оруул', 'Баталгаажуулах', async p2 => { if (p2 !== p1) return 'Эхний PIN-тэй таарсангүй. Дахин оруул.'; done(await hpin(p2)); return true; }), 30); return true; }); }
+function newPin(title, done) { pinPad(title, '4 оронтой тоо сонго. Мартвал админ шинэчилнэ.', p1 => { setTimeout(() => pinPad('PIN-ээ дахин оруул', 'Баталгаажуулах', async (p2, h) => { if (p2 !== p1) return 'Эхний PIN-тэй таарсангүй. Дахин оруул.'; done(h); return true; }), 30); return true; }); }
 
 /* ---------- мэдлэгийн шат ---------- */
 function ladder(box, p) {
@@ -229,7 +246,7 @@ function profForm(btn) {
   <label class="f">Нэр эсвэл хоч <input id="pn" maxlength="30" autocomplete="off" required placeholder="жишээ нь Тэмүүжин"></label>
   <label class="f">Анги <select id="pg">${MP.GRADES.map(g => `<option value="${g}"${g === 5 ? ' selected' : ''}>${g}-р анги</option>`).join('')}</select></label>
   <div><b>Юу сонирхдог вэ?</b> <span class="sm mut">(заавал биш: бодлого хаана хэрэгтэйг тайлбарлахад ашиглана)</span><div class="row" style="margin-top:8px">${Object.entries(INT).map(([k, v]) => `<button type="button" class="chip" aria-pressed="false" data-a="int" data-k="${k}">${v[0]}</button>`).join('')}</div></div>
-  <p class="sm mut">Зөвхөн нэр/хоч, анги хадгална. Өгөгдөл энэ төхөөрөмж дээр л үлдэнэ.</p>
+  <p class="sm mut">Нэр/хоч, анги, сонирхол, дасгалын явц хадгалагдана. Бүгд энэ төхөөрөмж дээр л үлдэнэ.</p>
   <div class="row"><button class="btn" type="submit">${btn || 'Эхлэх'}</button></div></form>`;
 }
 function bindProf(done) {
@@ -255,13 +272,14 @@ V.home = function () {
   <section class="band two-col"><div><h2>Баруун доод буланд AI багш</h2><p>Хүүхэд гацвал «Хаанаас эхлэх вэ?», «Дараагийн алхам», «Яагаад?» гэж асууна. Багш хариуг шууд хэлэхгүй: асуулт тавьж, нэг алхмаар хөтөлнө. Бодолт бүр <b>Ойлгох → Төлөвлөх → Бодох → Шалгах</b> 4 үе шаттай, алхам алхмаар нээгдэнэ.</p></div>
     <div class="mock"><div class="tu-m me"><div class="tx">2/3 + 1/4 хэд вэ? Хаанаас эхлэх вэ?</div></div><div class="tu-m ai"><div class="tx">Сайн асуулт! Хоёр бутархайн хуваарь өөр байна. Хэдэд хоёулаа хуваагдах вэ? 3 ба 4-ийн хамгийн бага ерөнхий хуваагдагчийг олоод үз.</div></div></div></section>
   <section class="band"><h2>Олон улсын шилдэг арга барил, монгол хүүхдэд</h2><div class="methods">${[['Бодит зүйл → зураг → тэмдэг', 'Сингапурын математикийн CPA дараалал: шинэ ойлголтыг эхлээд бодит зүйл, зургаар, дараа нь тоогоор.'], ['Пойяагийн 4 алхам', 'Ойлгох, төлөвлөх, бодох, шалгах: бодолт бүр энэ бүтэцтэй.'], ['Ажилласан жишээ', 'Гацсан үед ижил төрлийн бүтэн бодолттой жишээ, дараа нь өөрөө.'], ['Зайтай давтлага, холих', 'Эзэмшсэн сэдэв тодорхой хугацааны дараа, бусад сэдэвтэй холилдож гарна.'], ['Өсөлтийн сэтгэлгээ', 'Чадвар биш хичээл зүтгэл, стратегийг магтана. Алдаа бол сурч буйн тэмдэг.'], ['Өөрийгөө өөртэйгөө', 'Ангийн жагсаалт, харьцуулалт байхгүй. Өчигдрөөс юугаараа ахисан нь чухал.']].map(([t, d]) => `<div><h3>${t}</h3><p>${d}</p></div>`).join('')}</div><p><a href="arga-zui.html">Арга зүйг дэлгэрэнгүй унших</a></p></section>
-  <footer class="foot"><b>Mathlab</b><span>3–12-р анги · Монгол улсын ЕБС-ийн математикийн хөтөлбөр, Cambridge-тэй ойролцоо харгалзаатай</span><span>Өгөгдөл зөвхөн энэ төхөөрөмж дээр хадгалагдана.</span><a href="arga-zui.html">Арга зүй</a></footer>`;
+  <footer class="foot"><b>Mathlab</b><span>3–12-р анги · Монгол улсын ЕБС-ийн математикийн хөтөлбөр, Cambridge-тэй ойролцоо харгалзаатай</span><span>Өгөгдөл зөвхөн энэ төхөөрөмж дээр хадгалагдана.</span><a href="arga-zui.html">Арга зүй</a></footer><p class="sm mut" style="max-width:760px;margin:12px auto">${PRIV}</p>`;
   ladder($('#lad'), null);
 };
 
 /* ================= НЭВТРЭХ ================= */
 const back = '<p><a href="#home">← Нүүр хуудас</a></p>';
-/* Gmail (Google)-ээр нэвтрэх: сервер дээр token шалгагдана. Сервер, Client ID байхгүй үед хэсэг нуугдаж PIN нэвтрэлт ажиллана. */
+/* Google sign-in: api/auth.js checks the Google ID token (audience, issuer, expiry, verified e-mail) and whether the e-mail
+   is in ADMIN_EMAILS. Nothing else happens on a server: roles and data stay on this device. Without a client id the box stays hidden. */
 const gBox = (t, d) => `<div class="card gbox" id="gbox" hidden><div><b>Gmail-ээр ${t}</b><p class="sm mut">${d || 'Google бүртгэлээрээ нэг товшоод нэвтэрнэ. PIN санах шаардлагагүй.'}</p></div><div class="gbtn" id="gbtn"></div></div>`;
 function gMount(cb, text) { const el = $('#gbtn'); if (!el || !MP.GA) return Promise.resolve(false);
   return MP.GA.mount(el, (e, g) => { if (e) return toast('Gmail-ээр нэвтэрч чадсангүй. Дахин оролдоно уу.'); cb(g); }, text).then(ok => { const b = $('#gbox'); if (ok && b) b.hidden = false; return ok; }); }
@@ -271,10 +289,11 @@ V['in-student'] = function () {
   <div class="who-grid">${ps.map(p => `<button class="who-c" data-a="pick" data-id="${esc(p.id)}"><span class="who-i">${petMini(p)}</span><b>${esc(p.name)}</b><span class="sm mut">${num(p.gr)}-р анги ${p.pin ? ico('lock', 'sm-ic') : ''}</span></button>`).join('')}
   <button class="who-c new" data-a="new"><span class="who-i">${ico('plus')}</span><b>Шинэ сурагч</b><span class="sm mut">бүртгүүлэх</span></button></div><div id="reg"></div>`;
   $('.lead').insertAdjacentHTML('afterend', gBox('нэвтрэх, бүртгүүлэх'));
-  gMount(g => { const p = Object.values(st.profs).find(x => x.g === g.sub); if (p) { if (p.gmail !== g.email) { p.gmail = g.email; save(); } return login('student', p.id); }
-    $('#reg').innerHTML = `<div class="card" style="margin-top:20px;max-width:620px"><h2>Шинэ сурагч</h2><p class="sm">Gmail: <b>${esc(g.email)}</b> энэ бүртгэлтэй холбогдоно. Дараа нь энэ товчоор шууд нэвтэрнэ.</p>${profForm('Бүртгүүлээд эхлэх')}</div>`;
-    bindProf(p => { p.g = g.sub; p.gmail = g.email; save(); login('student', p.id); }); if (g.name) $('#pn').value = g.name.slice(0, 30); $('#pn').focus(); $('#reg').scrollIntoView({ behavior: 'smooth' }); });
-  act.pick = b => { const p = st.profs[b.dataset.id]; if (!p) return; if (!p.pin) return login('student', p.id); pinPad(`${esc(p.name)}, PIN-ээ оруул`, '', async v => (await hpin(v)) === p.pin ? (login('student', p.id), true) : false); };
+  // Students: only Google's opaque account id (sub) is kept; the e-mail and Google name are neither stored nor shown.
+  gMount(g => { const p = Object.values(st.profs).find(x => x.g === g.sub); if (p) return login('student', p.id);
+    $('#reg').innerHTML = `<div class="card" style="margin-top:20px;max-width:620px"><h2>Шинэ сурагч</h2><p class="sm">Таны Google бүртгэл энэ сурагчтай холбогдоно. Имэйл хаяг хадгалахгүй, зөвхөн Google дугаарыг (имэйл биш) санана. Дараа нь энэ товчоор шууд нэвтэрнэ.</p>${profForm('Бүртгүүлээд эхлэх')}</div>`;
+    bindProf(p => { p.g = g.sub; save(); login('student', p.id); }); $('#pn').focus(); $('#reg').scrollIntoView({ behavior: 'smooth' }); });
+  act.pick = b => { const p = st.profs[b.dataset.id]; if (!p) return; if (!p.pin) return login('student', p.id); pinPad(`${esc(p.name)}, PIN-ээ оруул`, '', async (v, h) => h === p.pin ? (login('student', p.id), true) : false); };
   act.new = () => { $('#reg').innerHTML = `<div class="card" style="margin-top:20px;max-width:620px"><h2>Шинэ сурагч</h2>${profForm('Бүртгүүлээд эхлэх')}</div>`; bindProf(p => login('student', p.id)); $('#pn').focus(); };
   if (!ps.length) act.new();
 };
@@ -283,31 +302,63 @@ V['in-parent'] = function () {
   app.innerHTML = `${back}<h1>Эцэг эх нэвтрэх</h1><p class="lead">Хүүхдээ сонго. Анх удаа бол хүүхдийнхээ эцэг эхийн PIN-ийг үүсгэнэ.</p>
   ${ps.length ? `<div class="who-grid">${ps.map(p => `<button class="who-c" data-a="pick" data-id="${esc(p.id)}"><span class="who-i">${petMini(p)}</span><b>${esc(p.name)}</b><span class="sm mut">${num(p.gr)}-р анги · ${p.ppin ? 'PIN бий' : 'PIN үүсгэнэ'}</span></button>`).join('')}</div>` : '<div class="card"><p>Одоогоор бүртгэлтэй сурагч алга. Хүүхэд тань эхлээд «Сурагч» хэсгээр бүртгүүлнэ.</p><a class="btn" href="#in-student">Сурагч бүртгэх</a></div>'}`;
   act.pick = b => { const p = st.profs[b.dataset.id]; if (!p) return; if (!p.ppin) return newPin(`${esc(p.name)}-ийн эцэг эхийн PIN үүсгэх`, h => { p.ppin = h; save(); login('parent', p.id); });
-    pinPad('Эцэг эхийн PIN', esc(p.name), async v => (await hpin(v)) === p.ppin ? (login('parent', p.id), true) : false); };
+    pinPad('Эцэг эхийн PIN', esc(p.name), async (v, h) => h === p.ppin ? (login('parent', p.id), true) : false); };
 };
+/* Admin approval for an action (teacher creation, wipe, full export, delete). Google mode: an ADMIN_EMAILS account signs
+   in again (sub must match the admin session when one is given); PIN mode: the admin PIN. A device-local convenience lock. */
+const LOCKNOTE = 'Энэ нь зөвхөн энэ төхөөрөмж дээрх түгжээ: ах дүү, ангийнхан бие биеийн хэсэгт санамсаргүй орохоос сэргийлнэ. Сервер өгөгдлийг хамгаалдаггүй тул төхөөрөмжийг гартаа барьсан, техникийн мэдлэгтэй хүнээс хамгаалахгүй.';
+function adminCheck(why, cb, sub) {
+  if (gOn()) { const d = dialog(`<h2>Админы баталгаажуулалт</h2><p>${why}</p><p class="sm mut">Админ эрхтэй Gmail-ээр дахин нэвтэрнэ үү.</p><div class="gbtn" id="ragb"></div><div class="row"><button class="btn lt" data-d="x">Болих</button></div>`, { x: () => { } });
+    MP.GA.mount(d.querySelector('#ragb'), (e, g) => { if (e) return toast('Gmail-ээр нэвтэрч чадсангүй. Дахин оролдоно уу.');
+      if (!g.admin || (sub && g.sub !== sub)) return toast('Энэ Gmail-д админ эрх олгогдоогүй байна.');
+      mem.gv = { sub: g.sub, admin: true }; d.remove(); cb(g); }).then(ok => { if (!ok) toast('Google нэвтрэлт ачаалагдсангүй. Интернэт холболтоо шалгана уу.'); });
+    return; }
+  if (!st.auth.admin) return toast('Энэ төхөөрөмж дээр админ алга. Үүнийг зөвхөн админ хийнэ.');
+  pinPad('Админы PIN', why, async (v, h) => h === st.auth.admin ? (cb(), true) : false);
+}
+// Re-authenticate the signed-in admin right before a destructive or data-leaving action.
+const reauth = (why, cb) => adminCheck(why, cb, st.sess && st.sess.via === 'g' ? st.sess.sub : null);
 V['in-teacher'] = function () {
   const ts = st.auth.teachers;
-  app.innerHTML = `${back}<h1>Багш нэвтрэх</h1><p class="lead">${ts.length ? 'Нэрээ сонгоод PIN-ээ оруул.' : 'Энэ төхөөрөмж дээр багшийн бүртгэл алга. Эхний багшийн бүртгэлийг үүсгэнэ үү.'}</p>
-  ${ts.length ? `<div class="who-grid">${ts.map(t => `<button class="who-c" data-a="pick" data-id="${esc(t.id)}"><span class="who-i">${ico('teacher')}</span><b>${esc(t.name)}</b><span class="sm mut">багш</span></button>`).join('')}<button class="who-c new" data-a="new"><span class="who-i">${ico('plus')}</span><b>Шинэ багш</b><span class="sm mut">${st.auth.admin ? 'админы PIN шаардана' : 'бүртгүүлэх'}</span></button></div>` : ''}
+  app.innerHTML = `${back}<h1>Багш нэвтрэх</h1><p class="lead">${ts.length ? 'Нэрээ сонгоод PIN-ээ оруул.' : 'Энэ төхөөрөмж дээр багшийн бүртгэл алга.'} Шинэ багшийн бүртгэлийг зөвхөн админ зөвшөөрнө.</p>
+  <div class="who-grid">${ts.map(t => `<button class="who-c" data-a="pick" data-id="${esc(t.id)}"><span class="who-i">${ico('teacher')}</span><b>${esc(t.name)}</b><span class="sm mut">багш</span></button>`).join('')}<button class="who-c new" data-a="new"><span class="who-i">${ico('plus')}</span><b>Шинэ багш</b><span class="sm mut">админы зөвшөөрлөөр</span></button></div>
   <div id="reg"></div>`;
-  $('.lead').insertAdjacentHTML('afterend', gBox('нэвтрэх', 'Google бүртгэлээрээ нэвтэрнэ. Анх удаа бол багшийн бүртгэл автоматаар үүснэ.'));
-  const mk = g => { const t = { id: 't' + Date.now().toString(36), name: (g.name || g.email.split('@')[0]).slice(0, 30), g: g.sub, gmail: g.email }; st.auth.teachers.push(t); save(); login('teacher', null, { tid: t.id, name: t.name }); };
-  gMount(g => { const t = ts.find(x => x.g === g.sub); if (t) return login('teacher', null, { tid: t.id, name: t.name });
-    if (!st.auth.admin || g.admin) return mk(g);
-    pinPad('Админы PIN', `${esc(g.email)}-ийг багшаар бүртгэхэд админы зөвшөөрөл хэрэгтэй.`, async v => (await hpin(v)) === st.auth.admin ? (mk(g), true) : false); });
+  $('.lead').insertAdjacentHTML('afterend', gBox('нэвтрэх', 'Google бүртгэлээрээ нэвтэрнэ. Анх удаа бол админ зөвшөөрснөөр багшийн бүртгэл үүснэ.'));
+  const mk = g => { const t = { id: 't' + Date.now().toString(36), name: (g.name || g.email.split('@')[0]).slice(0, 30), g: g.sub, gmail: g.email }; st.auth.teachers.push(t); save(); mem.gv = { sub: g.sub, admin: !!g.admin }; login('teacher', null, { tid: t.id, name: t.name, via: 'g' }); };
+  gMount(g => { const t = ts.find(x => x.g === g.sub); if (t) { mem.gv = { sub: g.sub, admin: !!g.admin }; return login('teacher', null, { tid: t.id, name: t.name, via: 'g' }); }
+    if (g.admin) return mk(g);
+    adminCheck('Энэ Gmail-ийг багшаар бүртгэхэд админы зөвшөөрөл хэрэгтэй.', () => mk(g)); });
   const form = () => { $('#reg').innerHTML = `<form id="tf" class="card form" style="margin-top:20px;max-width:520px"><h2>Багшийн бүртгэл</h2><label class="f">Нэр <input id="tn" maxlength="30" required autocomplete="off" placeholder="жишээ нь Сараа багш"></label><button class="btn" type="submit">PIN үүсгэх</button></form>`;
-    $('#tf').addEventListener('submit', e => { e.preventDefault(); const n = $('#tn').value.trim(); if (!n) return; newPin('Багшийн PIN үүсгэх', h => { const t = { id: 't' + Date.now().toString(36), name: n.slice(0, 30), pin: h }; st.auth.teachers.push(t); save(); login('teacher', null, { tid: t.id, name: t.name }); }); }); $('#tn').focus(); };
-  act.pick = b => { const t = ts.find(x => x.id === b.dataset.id); if (!t) return; pinPad(`${esc(t.name)}, PIN-ээ оруул`, '', async v => (await hpin(v)) === t.pin ? (login('teacher', null, { tid: t.id, name: t.name }), true) : false); };
-  act.new = () => { if (!st.auth.admin) return form(); pinPad('Админы PIN', 'Шинэ багш бүртгэхэд админы зөвшөөрөл хэрэгтэй.', async v => (await hpin(v)) === st.auth.admin ? (form(), true) : false); };
-  if (!ts.length) { if (st.auth.admin) act.new(); else form(); }
+    $('#tf').addEventListener('submit', e => { e.preventDefault(); const n = $('#tn').value.trim(); if (!n) return; newPin('Багшийн PIN үүсгэх', h => { const t = { id: 't' + Date.now().toString(36), name: n.slice(0, 30), pin: h }; st.auth.teachers.push(t); save(); login('teacher', null, { tid: t.id, name: t.name, via: 'pin' }); }); }); $('#tn').focus(); };
+  act.pick = b => { const t = ts.find(x => x.id === b.dataset.id); if (!t) return; if (!t.pin) return toast('Энэ багш Gmail-ээр нэвтэрнэ.'); pinPad(`${esc(t.name)}, PIN-ээ оруул`, '', async (v, h) => h === t.pin ? (login('teacher', null, { tid: t.id, name: t.name, via: 'pin' }), true) : false); };
+  act.new = () => adminCheck('Шинэ багш бүртгэхэд админы зөвшөөрөл хэрэгтэй.', () => form());
 };
+// Without Google: an admin PIN may be created only on a fresh device (no student, no teacher yet). Elsewhere the first
+// child to tap the button would become admin (CTO H2).
+const canNewAdmin = () => !gOn() && !st.auth.admin && !Object.keys(st.profs).length && !st.auth.teachers.length;
+// A device with students but no admin (installs from before Step 4): the first admin may be created by someone who
+// re-enters an existing teacher PIN, or a parent PIN that already existed when the app started (ppin0). Still a
+// device-local lock: a parent PIN set in one visit counts after the app is reopened.
+// On a device with any teacher only teacher PINs count (a child can set a parent PIN); parent PINs that existed at app
+// start count only on a device without teachers (a home device).
+const claimPins = () => (st.auth.teachers.length ? st.auth.teachers.map(t => t.pin) : Object.values(st.profs).map(p => p.ppin).filter(h => ppin0.has(h))).filter(h => typeof h === 'string' && h);
+const canClaimAdmin = () => !gOn() && !st.auth.admin && !canNewAdmin() && claimPins().length > 0;
 V['in-admin'] = function () {
-  app.innerHTML = `${back}<h1>Админ</h1><div class="card" style="max-width:620px"><p>${st.auth.admin ? 'Админы PIN-ээ оруулна уу.' : 'Энэ төхөөрөмжийн админы PIN-ийг анх удаа үүсгэнэ. Админ сурагч, багшийн бүртгэл, PIN, тохиргоо, өгөгдлийг удирдана.'}</p>
-  <p class="sm mut">Нэвтрэх нь зөвхөн энэ төхөөрөмж дээр ажиллана. Сервергүй тул банкны түвшний хамгаалалт биш: ах дүү, ангийнхан бие биеийн хэсэгт санамсаргүй орохоос сэргийлнэ.</p>
-  <button class="btn" data-a="go">${st.auth.admin ? 'PIN оруулах' : 'Админы PIN үүсгэх'}</button></div>`;
-  $('h1').insertAdjacentHTML('afterend', gBox('нэвтрэх', 'Админ эрх олгогдсон Gmail-ээр нэвтэрвэл PIN шаардахгүй. Эрхийг сервер дээр шалгана.'));
-  act.go = () => st.auth.admin ? pinPad('Админы PIN', '', async v => (await hpin(v)) === st.auth.admin ? (login('admin'), true) : false) : newPin('Админы PIN үүсгэх', h => { st.auth.admin = h; save(); login('admin'); });
-  gMount(g => { if (g.admin) return login('admin', null, { gmail: g.email }); toast(`${/* sink-ok: toast uses textContent */ g.email}: энэ Gmail-д админ эрх олгогдоогүй байна.`); }).then(ok => { if (!ok && location.hash === '#in-admin') act.go(); });
+  const pending = MP.GA && MP.GA.on === null, G = gOn();
+  const msg = pending ? 'Тохиргоог шалгаж байна…' : G ? 'Энэ сайтад админ эрхийг Google-ээр шалгана: админаар тохируулсан Gmail-ээр нэвтэрнэ үү. Энд админы PIN ашиглахгүй.'
+    : st.auth.admin ? 'Админы PIN-ээ оруулна уу.' : canNewAdmin() ? 'Энэ төхөөрөмж шинэ байна. Админы PIN-ийг үүсгэнэ үү. Админ сурагч, багшийн бүртгэл, PIN, тохиргоо, өгөгдлийг удирдана.'
+    : canClaimAdmin() ? (st.auth.teachers.length ? 'Энэ төхөөрөмж дээр админ алга. Бүртгэлтэй багшийн PIN-ээ оруулбал админы PIN үүсгэж болно.' : 'Энэ төхөөрөмж дээр админ алга. Өмнө нь тавьсан эцэг эхийн PIN-ээ оруулбал админы PIN үүсгэж болно.')
+    : 'Энэ төхөөрөмж дээр админ үүсгэх боломжгүй.';
+  const btn = pending || G ? '' : st.auth.admin ? 'PIN оруулах' : canNewAdmin() ? 'Админы PIN үүсгэх' : canClaimAdmin() ? (st.auth.teachers.length ? 'Багшийн PIN оруулах' : 'Эцэг эхийн PIN оруулах') : '';
+  app.innerHTML = `${back}<h1>Админ</h1><div class="card" style="max-width:620px"><p>${msg}</p><p class="sm mut">${LOCKNOTE}</p>${G ? '<div class="gbtn" id="gbtn"></div>' : ''}${btn ? `<button class="btn" data-a="go">${btn}</button>` : ''}</div>`;
+  const mkAdmin = () => newPin('Админы PIN үүсгэх', h => { if (gOn() || st.auth.admin) return; st.auth.admin = h; save(); login('admin', null, { via: 'pin' }); });
+  act.go = () => { if (gOn()) return; if (st.auth.admin) return pinPad('Админы PIN', '', async (v, h) => h === st.auth.admin ? (login('admin', null, { via: 'pin' }), true) : false);
+    if (canNewAdmin()) return mkAdmin();
+    if (canClaimAdmin()) pinPad(st.auth.teachers.length ? 'Багшийн PIN' : 'Эцэг эхийн PIN', 'Энэ төхөөрөмж дээр өмнө нь тавьсан PIN', async (v, h) => { if (!canClaimAdmin() || !claimPins().includes(h)) return false; mkAdmin(); return true; }); };
+  if (G) MP.GA.mount($('#gbtn'), (e, g) => { if (e) return toast('Gmail-ээр нэвтэрч чадсангүй. Дахин оролдоно уу.');
+    if (!g.admin) return toast('Энэ Gmail-д админ эрх олгогдоогүй байна.'); mem.gv = { sub: g.sub, admin: true }; login('admin', null, { via: 'g', sub: g.sub }); })
+    .then(ok => { if (!ok) toast('Google нэвтрэлт ачаалагдсангүй. Интернэт холболтоо шалгана уу.'); });
+  else if (!pending && st.auth.admin) act.go();
 };
 
 /* ================= СУРАГЧИЙН НҮҮР ================= */
@@ -763,7 +814,7 @@ V.teacher = function () {
   <h2 class="sec">Сурагч нэмэх</h2><div class="card">${addStudentForm()}<p class="sm mut" style="margin-top:10px">PIN, анги солих, устгах нь Админ хэсэгт. ${Object.values(st.profs).some(p => p.demo) ? '<button class="lnk" data-a="undemo">Жишээ сурагчдыг устгах</button>' : '<button class="lnk" data-a="demo">Жишээ анги нэмэх (5 сурагч)</button>'}</p></div>`;
   bindAdd(V.teacher); bindSv(); bindSched(V.teacher);
   act.demo = () => { demoClass(); save(); toast('5 жишээ сурагч нэмэгдлээ'); V.teacher(); };
-  act.undemo = () => { Object.keys(st.profs).forEach(id => { if (st.profs[id].demo) delete st.profs[id]; }); if (!st.profs[st.cur]) st.cur = Object.keys(st.profs)[0] || null; save(); toast('Жишээ сурагчид устлаа'); V.teacher(); };
+  act.undemo = () => withBackup(() => { Object.keys(st.profs).forEach(id => { if (st.profs[id].demo) delete st.profs[id]; }); if (!st.profs[st.cur]) st.cur = Object.keys(st.profs)[0] || null; save(); toast('Жишээ сурагчид устлаа'); V.teacher(); });
   act.open = b => { st.cur = b.dataset.p; save(); go('parent'); };
   act.done = b => { const p = st.profs[b.dataset.p]; p.flags.filter(f => f.id === b.dataset.id).forEach(f => f.done = true); save(); V.teacher(); };
   act.lesson = b => { const id = b.dataset.id, k = MP.byId[id], pre = k.p.find(q => MP.byId[q]); const o = b.dataset.more ? (mem.lsOff = (mem.lsOff || 0) + 6) : (mem.lsOff = 0); const w = pre ? pickB(pre, 1, o) : null, ex = pickB(id, 1, o + 1), g1 = pickB(id, 1, o + 2), g2 = pickB(id, 2, o + 3), ex2 = pickB(id, 2, o + 5); const Q = x => itemHTML(x, { noAns: true }); const mis = misOf(id)[0];
@@ -776,43 +827,96 @@ V.teacher = function () {
 };
 
 /* ================= АДМИН ================= */
+/* ---------- privacy note, backups, import ---------- */
+const PRIV = 'Нууцлал: сурагчийн нэр/хоч, анги, сонирхол, дасгалын явц, амьтан, PIN (кодлосон хэлбэрээр) зөвхөн энэ төхөөрөмжийн хөтөч дээр хадгалагдана. Mathlab эдгээрийг сервер рүү илгээдэггүй. Ганц үл хамаарах зүйл бол Gmail-ээр нэвтрэх үед Google-ийн нэвтрэлтийг манай сервер шалгах явдал. Сурагч Gmail-ээр бүртгүүлбэл зөвхөн Google дугаар (имэйл биш) хадгалагдана. «Хамт бодъё» (AI багш) AI үйлчилгээнд холбогдсон үед бодлогын текстийг тэр үйлчилгээ рүү илгээнэ. Хуудасны үсгийн хэв Google Fonts-оос ачаалагддаг.';
+/* Back up the current state to a local key before a destructive change, then run cont(true). When storage is full the
+   backup cannot be written: offer a download of the current data first (like an export: no PIN hash, no e-mail) and run
+   cont(false) once the download was started, so a full device is never stuck. Nothing changes if the user cancels. */
+function withBackup(cont) { const k = E.backup(E.dump(st));
+  // The save inside cont must not evict the backup just written (E.io.keep); if both cannot fit, that save fails and the
+  // usual "could not save" path runs, with the backup still there.
+  if (k) { E.io.keep = k; try { return cont(true); } finally { E.io.keep = null; } }
+  dialog('<h2>Нөөц хуулбар хадгалах зай алга</h2><p>Төхөөрөмжийн санах ой дүүрсэн тул энэ хөтөч дээр нөөц хуулбар хадгалж чадсангүй. Үргэлжлүүлэхээс өмнө одоогийн өгөгдлийг файлаар татаж авна уу (PIN, имэйл орохгүй).</p><div class="row"><button class="btn" data-d="dl">Татаж аваад үргэлжлүүлэх</button><button class="btn lt" data-d="n">Болих</button></div>',
+    { dl: () => { if (dl('mathlab-' + stamp() + '.json', JSON.stringify(E.exportData(st)))) cont(false); }, n: () => { } }); }
+const two = n => String(n).padStart(2, '0'), when = t => { const d = new Date(t); return [d.getFullYear(), two(d.getMonth() + 1), two(d.getDate())].join('.') + ' ' + two(d.getHours()) + ':' + two(d.getMinutes()); };
+function backupCard() { const L = E.backupInfo().reverse();
+  return `<h2 class="sec">Нөөц хуулбар</h2><div class="card"><p class="sm">Устгах, солих зэрэг өөрчлөлтийн өмнө апп өгөгдлийн хуулбарыг энэ хөтөч дээр автоматаар хадгалдаг (хамгийн ихдээ 3, хуучин нь устна). Татаж авсан файлд PIN, имэйл орохгүй.</p>
+  ${L.length ? `<ul class="nice">${L.map(b => `<li><b>${esc(when(b.t))}</b> <span class="sm mut">${num(Math.max(1, Math.round(b.size / 1024)))} КБ</span> <button class="chip sm" data-a="bdl" data-k="${esc(b.k)}">Татах</button> <button class="chip sm" data-a="bdel" data-k="${esc(b.k)}">Устгах</button></li>`).join('')}</ul>` : '<p class="sm mut">Одоогоор нөөц хуулбар алга.</p>'}</div>`; }
+/* Import (M1): PINs, Google ids and e-mails in the file are dropped (another device's PIN hashes can never match here),
+   every profile goes through E.normProf, and an id that already exists is never overwritten silently: the admin picks
+   replace (the current data is backed up first), keep both (new id) or skip. Nothing changes until every question is
+   answered; closing a question abandons the whole import. */
+function importData(text) {
+  let o; try { o = JSON.parse(text); } catch (e) { return toast('JSON буруу байна'); }
+  if (!o || o.v !== 1 || !o.profs || typeof o.profs !== 'object') return toast('JSON буруу байна');
+  const inc = [];
+  Object.values(o.profs).forEach(p => { if (p && typeof p.id === 'string' && p.name && p.sk && Array.isArray(p.log) && MP.GRADES.includes(+p.gr)) { p.gr = +p.gr; p.id = p.id.replace(/[^\w]/g, ''); if (!p.id || ['__proto__', 'constructor', 'prototype'].includes(p.id)) return; p.name = str(p.name).slice(0, 30); p.interests = (Array.isArray(p.interests) ? p.interests : []).filter(x => typeof x === 'string' && Object.hasOwn(INT, x));
+    E.strip(p); if (E.normProf(p, p.id) && !inc.some(q => q.id === p.id)) inc.push(p); } });
+  const dec = inc.map(p => Object.hasOwn(st.profs, p.id) ? null : 'add');
+  const apply = () => dec.includes('replace') ? withBackup(kept => put(kept ? 'bak' : 'file')) : put(null);
+  const put = bak => { let n = 0, skip = 0;
+    const taken = new Set(Object.keys(st.profs).concat(inc.map(p => p.id)));
+    inc.forEach((p, i) => { if (dec[i] === 'skip') { skip++; return; }
+      if (dec[i] === 'both') { let k = 2, id; do id = (p.id + '_' + k++).slice(0, 60); while (taken.has(id)); taken.add(id); p.id = id; p.name = p.name.slice(0, 26) + ' (2)'; }
+      st.profs[p.id] = p; n++; });
+    if (!save()) { toast(`${n} сурагчийн өгөгдлийг энэ төхөөрөмжид хадгалж чадсангүй. Дээрх анхааруулгыг уншина уу.`); return V.admin(); } // keep it in memory, banner explains
+    const s0 = st.sess, ev = E.io.evicted; st = E.load(); st.sess = s0; E.io.evicted = ev; // E.load resets io
+    toast(n + ' сурагчийн өгөгдөл орлоо' + (skip ? ', ' + skip + ' алгаслаа' : '') + (bak === 'bak' ? '. Солихоос өмнөх өгөгдөл «Нөөц хуулбар» хэсэгт байна.' : bak === 'file' ? '. Солихоос өмнөх өгөгдөл таны татсан файлд байна.' : '')); V.admin(); };
+  const ask = i => { while (i < inc.length && dec[i]) i++; if (i >= inc.length) return apply();
+    const p = inc[i], c = st.profs[p.id];
+    dialog(`<h2>«${esc(p.name)}» аль хэдийн бүртгэлтэй</h2><p>Энэ төхөөрөмж дээр ижил дугаартай сурагч байна: «${esc(c.name)}», ${num(c.gr)}-р анги, ${fmtN(c.tot)} зөв бодлого. Файлд: «${esc(p.name)}», ${num(p.gr)}-р анги, ${fmtN(p.tot)} зөв бодлого.</p>
+      <div class="row"><button class="btn" data-d="replace">Файлынхаар солих</button><button class="btn o" data-d="both">Хоёуланг нь үлдээх</button><button class="btn lt" data-d="skip">Алгасах</button></div><p class="sm mut">Солихоос өмнө одоогийн өгөгдлийг нөөц хуулбарт хадгална. Солиход энэ сурагчийн болон эцэг эхийн PIN арилна: файлд PIN ордоггүй тул админ дахин тавина.</p>`,
+      { replace: () => { dec[i] = 'replace'; ask(i + 1); }, both: () => { dec[i] = 'both'; ask(i + 1); }, skip: () => { dec[i] = 'skip'; ask(i + 1); } }); };
+  ask(0);
+}
 V.admin = function () {
   freeRO(); const ps = Object.values(st.profs).sort((a, b) => a.gr - b.gr || a.name.localeCompare(b.name)), ts = st.auth.teachers;
   app.innerHTML = `<h1>Удирдлага</h1><p class="lead">Сурагч, багшийн бүртгэл, PIN, тохиргоо, өгөгдөл. Нэвтрэлт зөвхөн энэ төхөөрөмж дээр ажиллана (сервергүй): ах дүү, ангийнхан бие биеийн хэсэгт санамсаргүй орохоос сэргийлнэ.</p>
   <h2 class="sec">Сурагчид (${ps.length})</h2><div class="card scroll"><table class="stack"><thead><tr><th>Нэр</th><th>Анги</th><th>Сурагчийн PIN</th><th>Эцэг эхийн PIN</th><th>Энэ сар</th><th></th></tr></thead><tbody>
-  ${ps.map(p => `<tr><td><b>${esc(p.name)}</b>${p.gmail ? ` <span class="tag" title="${esc(p.gmail)}">Gmail</span>` : ''}</td><td><select data-gr="${esc(p.id)}" aria-label="Анги">${MP.GRADES.map(g => `<option value="${g}"${g === p.gr ? ' selected' : ''}>${g}</option>`).join('')}</select></td>
+  ${ps.map(p => `<tr><td><b>${esc(p.name)}</b>${p.g ? ' <span class="tag">Google</span>' : ''}</td><td><select data-gr="${esc(p.id)}" aria-label="Анги">${MP.GRADES.map(g => `<option value="${g}"${g === p.gr ? ' selected' : ''}>${g}</option>`).join('')}</select></td>
     <td>${p.pin ? `<span class="tag m">бий</span> <button class="chip sm" data-a="spin" data-id="${esc(p.id)}">Солих</button> <button class="chip sm" data-a="cpin" data-id="${esc(p.id)}" data-k="pin">Арилгах</button>` : `<button class="chip sm" data-a="spin" data-id="${esc(p.id)}">Тавих</button>`}</td>
     <td>${p.ppin ? `<span class="tag m">бий</span> <button class="chip sm" data-a="cpin" data-id="${esc(p.id)}" data-k="ppin">Шинэчлэх</button>` : '<span class="sm mut">эцэг эх анх нэвтрэхэд үүсгэнэ</span>'}</td>
     <td class="num">${fmtN(E.month(p, st.set.month).n)}</td><td><button class="chip sm" data-a="delp" data-id="${esc(p.id)}">Устгах</button></td></tr>`).join('') || '<tr><td colspan="6">Сурагч алга</td></tr>'}</tbody></table>
   <div style="margin-top:14px">${addStudentForm()}</div></div>
   <div class="cards2" style="margin-top:20px"><div class="card"><h2>Багш нар</h2>${ts.length ? `<ul class="nice">${ts.map(t => `<li><b>${esc(t.name)}</b>${t.gmail ? ` <span class="tag" title="${esc(t.gmail)}">Gmail</span>` : ''} <button class="chip sm" data-a="tpin" data-id="${esc(t.id)}">PIN солих</button> <button class="chip sm" data-a="tdel" data-id="${esc(t.id)}">Устгах</button></li>`).join('')}</ul>` : '<p class="sm mut">Багшийн бүртгэл алга.</p>'}
     <form id="tf" class="row filt"><label class="f grow">Шинэ багш <input id="tn" maxlength="30" required autocomplete="off" placeholder="Нэр"></label><button class="btn o" type="submit">PIN-тэй нэмэх</button></form>
-    <p style="margin-top:14px"><button class="btn lt" data-a="apin">Админы PIN солих</button></p></div>
+    ${st.sess && st.sess.via === 'g' ? '' : '<p style="margin-top:14px"><button class="btn lt" data-a="apin">Админы PIN солих</button></p>'}</div>
   <div class="card"><h2>Тохиргоо</h2><label class="f">Сарын бодлогын зорилго <span class="row"><input id="mt" type="number" min="300" max="6000" step="100" value="${num(st.set.month)}" style="width:140px"><button class="btn o" data-a="setm">Хадгалах</button></span></label>
     <p class="sm mut">Анхдагч 2400 (өдөрт ~80). Буудал бүр зорилгын 1/8. Зөвхөн зөв бодсон бодлого тоологдоно.</p>
     <h3 style="margin-top:14px">Суралцах дүрэм</h3><ul class="nice sm"><li>Түвшин бүрт эзэмшлийн тооцоо (BKT) ≥ 95%, тусламжгүй дараалсан 2+ зөв, 3+ цэвэр зөв → дараагийн түвшин.</li><li>3 алдааны дараа богино онолын хичээл (гол санаа → алхамтай жишээ → хамтдаа бодох), дараа нь «хагас бодсон» 2 жишээ.</li><li>Нэг төрлийн бодлогод 3 алдаа → тухайн сэдвийн Хялбар түвшин; Хялбар дээр 3 алдаа → суурь сэдэв, эзэмшмэгц буцна.</li><li>Давтлага 1, 3, 7, 21, 60 хоногийн дараа.</li><li>Бүх ангид тамагочи (оноогоор хувцас, эд анги, мини тоглоом); 7–12-р ангид мэдлэгийн одон орон нэмэлтээр. Орой 21 цагаас хойш тамагочи унтахыг сануулна.</li></ul></div></div>
   ${schedCard()}
   ${ps.length ? `<h2 class="sec">Суралцсан хугацаа</h2><div class="card scroll"><table class="stack"><thead><tr><th>Сурагч</th><th>Анги</th><th>Энэ 7 хоног</th><th>Энэ сар</th><th>Нийт</th><th>Нэг бодлогод</th><th>Хамгийн их цаг зарцуулсан сэдэв</th></tr></thead><tbody>${ps.map(p => { const now = Date.now(), d0 = new Date(now); d0.setDate(1); d0.setHours(0, 0, 0, 0); const n = E.logTally(p, 't').n, all = E.totalMs(p), x = E.timeStats(p).find(y => MP.byId[y.id]); return `<tr><td><b>${esc(p.name)}</b></td><td>${num(p.gr)}</td><td class="num">${hm(E.totalMs(p, E.weekStart(now)))}</td><td class="num">${hm(E.totalMs(p, d0.getTime()))}</td><td class="num">${hm(all)}</td><td class="num">${n ? secs(all / n) : '—'}</td><td>${x ? `${T(x.id)} <span class="sm mut">${hm(x.ms)}, ${x.acc}% зөв</span>` : '—'}</td></tr>`; }).join('')}</tbody></table><p class="sm mut">Сэдэв тус бүрийн дэлгэрэнгүй (алдаа, зөвлөмж) сурагчийн «Тайлан» хэсэгт.</p></div>${classTime(ps)}` : ''}
-  <h2 class="sec">Өгөгдөл</h2><div class="card"><p class="sm">Өгөгдөл зөвхөн энэ хөтөч дээр. Өөр төхөөрөмж рүү шилжүүлэх эсвэл нөөцлөхдөө хуулж аваад, нөгөө талд буулгана.</p>
+  <h2 class="sec">Өгөгдөл</h2><div class="card"><p class="sm">${PRIV}</p><p class="sm">Өөр төхөөрөмж рүү шилжүүлэх эсвэл нөөцлөхдөө хуулж аваад, нөгөө талд буулгана. Хуулбарт PIN, имэйл, Google дугаар орохгүй: шилжүүлсний дараа PIN-ийг дахин тавина.</p>
   <div class="row"><button class="btn o" data-a="copy">Бүх өгөгдлийг хуулах</button><button class="btn lt" data-a="imp">Буулгасныг оруулах</button>${ps.some(p => p.demo) ? '<button class="btn lt" data-a="undemo">Жишээ сурагчдыг устгах</button>' : '<button class="btn lt" data-a="demo">Жишээ анги нэмэх</button>'}<button class="btn lt danger" data-a="wipe">Бүгдийг устгах</button></div>
-  <textarea id="io" aria-label="Өгөгдөл JSON" placeholder="Энд JSON буулгана" style="margin-top:12px"></textarea></div>`;
+  <textarea id="io" aria-label="Өгөгдөл JSON" placeholder="Энд JSON буулгана" style="margin-top:12px"></textarea></div>
+  ${backupCard()}`;
   bindAdd(V.admin); bindSched(V.admin);
   app.querySelectorAll('select[data-gr]').forEach(s => s.onchange = () => { const p = st.profs[s.dataset.gr]; p.gr = +s.value; save(); toast(`${/* sink-ok: toast uses textContent */ p.name}: ${num(p.gr)}-р анги`); });
   act.spin = b => { const p = st.profs[b.dataset.id]; newPin(`${esc(p.name)}-ийн PIN`, h => { p.pin = h; save(); toast('PIN хадгаллаа'); V.admin(); }); };
   act.cpin = b => { const p = st.profs[b.dataset.id]; p[b.dataset.k] = null; save(); toast(b.dataset.k === 'pin' ? 'Сурагчийн PIN арилгалаа' : 'Эцэг эх дараагийн удаа шинэ PIN үүсгэнэ'); V.admin(); };
-  act.delp = b => { const p = st.profs[b.dataset.id]; dialog(`<h2>«${esc(p.name)}»-ийн бүх өгөгдлийг устгах уу?</h2><p>Явц, амьтан, оношилгоо бүгд устна. Буцаах боломжгүй. Эхлээд «Бүх өгөгдлийг хуулах»-аар нөөцөлж болно.</p><div class="row"><button class="btn danger" data-d="y">Устгах</button><button class="btn lt" data-d="n">Болих</button></div>`, { y: () => { delete st.profs[p.id]; if (st.cur === p.id) st.cur = null; save(); V.admin(); }, n: () => { } }); };
+  act.delp = b => { const p = st.profs[b.dataset.id]; if (!p) return; reauth(`«${esc(p.name)}»-ийг устгахын өмнө админ гэдгээ баталгаажуулна уу.`, () => dialog(`<h2>«${esc(p.name)}»-ийн бүх өгөгдлийг устгах уу?</h2><p>Явц, амьтан, оношилгоо бүгд устна. Устгахаас өмнө одоогийн өгөгдлийн хуулбарыг энэ хөтөч дээр («Нөөц хуулбар» хэсэгт) хадгална.</p><div class="row"><button class="btn danger" data-d="y">Устгах</button><button class="btn lt" data-d="n">Болих</button></div>`,
+    { y: () => withBackup(kept => { delete st.profs[p.id]; if (st.cur === p.id) st.cur = null; if (!save()) { toast('Өөрчлөлтийг хадгалж чадсангүй. Дээрх анхааруулгыг уншина уу.'); return V.admin(); } toast(kept ? 'Устгалаа. Өмнөх хуулбар «Нөөц хуулбар» хэсэгт байна.' : 'Устгалаа. Өмнөх өгөгдөл таны татсан файлд байна.'); V.admin(); }), n: () => { } })); };
   act.tpin = b => { const t = ts.find(x => x.id === b.dataset.id); newPin(`${esc(t.name)}-ийн шинэ PIN`, h => { t.pin = h; save(); toast('PIN шинэчиллээ'); }); };
-  act.tdel = b => { st.auth.teachers = ts.filter(x => x.id !== b.dataset.id); save(); V.admin(); };
-  act.apin = () => newPin('Админы шинэ PIN', h => { st.auth.admin = h; save(); toast('Админы PIN шинэчиллээ'); });
+  act.tdel = b => withBackup(() => { st.auth.teachers = ts.filter(x => x.id !== b.dataset.id); save(); V.admin(); });
+  // The admin session is sealed to the PIN hash: re-seal it after a change so the admin stays signed in.
+  act.apin = () => { if (gOn()) return; newPin('Админы шинэ PIN', h => { st.auth.admin = h; save(); setSess(Object.assign({}, st.sess)); toast('Админы PIN шинэчиллээ'); }); };
   $('#tf').addEventListener('submit', e => { e.preventDefault(); const n = $('#tn').value.trim(); if (!n) return; newPin(`${esc(n)}-ийн PIN`, h => { st.auth.teachers.push({ id: 't' + Date.now().toString(36), name: n.slice(0, 30), pin: h }); save(); V.admin(); }); });
   act.setm = () => { const v = Math.round(+$('#mt').value / 100) * 100; if (!(v >= 300 && v <= 6000)) return toast('300–6000 хооронд'); st.set.month = v; save(); toast(`Сарын зорилго: ${fmtN(v)}`); V.admin(); };
   act.demo = () => { demoClass(); save(); toast('5 жишээ сурагч нэмэгдлээ'); V.admin(); };
-  act.undemo = () => { Object.keys(st.profs).forEach(id => { if (st.profs[id].demo) delete st.profs[id]; }); if (!st.profs[st.cur]) st.cur = null; save(); V.admin(); };
-  act.copy = () => { const s = JSON.stringify(st); $('#io').value = s; if (navigator.clipboard) navigator.clipboard.writeText(s).then(() => toast('Хуулагдлаа'), () => toast('Доорх талбараас гараар хуулна уу')); else toast('Доорх талбараас гараар хуулна уу'); };
-  act.imp = () => { try { const o = JSON.parse($('#io').value); if (!o || o.v !== 1 || typeof o.profs !== 'object') throw 0; let n = 0; Object.values(o.profs).forEach(p => { if (p && typeof p.id === 'string' && p.name && p.sk && Array.isArray(p.log) && MP.GRADES.includes(+p.gr)) { p.gr = +p.gr; p.id = p.id.replace(/[^\w]/g, ''); if (!p.id || ['__proto__', 'constructor', 'prototype'].includes(p.id)) return; p.name = str(p.name).slice(0, 30); p.interests = (Array.isArray(p.interests) ? p.interests : []).filter(x => typeof x === 'string' && Object.hasOwn(INT, x)); if (E.normProf(p, p.id)) { st.profs[p.id] = p; n++; } } });
-    if (!save()) { toast(`${n} сурагчийн өгөгдлийг энэ төхөөрөмжид хадгалж чадсангүй. Дээрх анхааруулгыг уншина уу.`); return V.admin(); } // keep it in memory, banner explains
-    st = E.load(); toast(n + ' сурагчийн өгөгдөл орлоо'); V.admin(); } catch (e) { toast('JSON буруу байна'); } };
-  act.wipe = () => dialog('<h2>Энэ төхөөрөмж дээрх БҮХ өгөгдлийг устгах уу?</h2><p>Бүх сурагч, багш, PIN, тохиргоо устна. Буцаах боломжгүй.</p><div class="row"><button class="btn danger" data-d="y">Бүгдийг устгах</button><button class="btn lt" data-d="n">Болих</button></div>', { y: () => { st = E.fresh(); save(); go('home'); }, n: () => { } });
+  act.undemo = () => withBackup(() => { Object.keys(st.profs).forEach(id => { if (st.profs[id].demo) delete st.profs[id]; }); if (!st.profs[st.cur]) st.cur = null; save(); V.admin(); });
+  // Full export: re-authenticate first; no PIN hash, e-mail, Google id, session or auth block (E.exportData).
+  act.copy = () => reauth('Бүх өгөгдлийг хуулахын өмнө админ гэдгээ баталгаажуулна уу.', () => { const s = JSON.stringify(E.exportData(st)); $('#io').value = s; if (navigator.clipboard) navigator.clipboard.writeText(s).then(() => toast('Хуулагдлаа'), () => toast('Доорх талбараас гараар хуулна уу')); else toast('Доорх талбараас гараар хуулна уу'); });
+  act.imp = () => importData($('#io').value);
+  act.wipe = () => reauth('Бүх өгөгдлийг устгахын өмнө админ гэдгээ баталгаажуулна уу.', () => dialog('<h2>Энэ төхөөрөмж дээрх БҮХ өгөгдлийг устгах уу?</h2><p>Бүх сурагч, багш, PIN, тохиргоо устна. Устгахаас өмнө одоогийн өгөгдлийн хуулбарыг энэ хөтөч дээр нөөц болгон хадгална.</p><div class="row"><button class="btn danger" data-d="y">Бүгдийг устгах</button><button class="btn lt" data-d="n">Болих</button></div>',
+    { y: () => withBackup(kept => { st = E.fresh(); save(); setSess(null); mem.gv = null; go('home');
+      dialog('<h2>Устгалаа</h2><p>' + (kept ? 'Өмнөх өгөгдлийн хуулбар энэ хөтөч дээр нөөц болгон үлдсэн. Шинэ админ «Удирдлага → Нөөц хуулбар» хэсгээс татаж авч болно. Хөтчийн өгөгдлийг цэвэрлэвэл энэ хуулбар ч устна.' : 'Өмнөх өгөгдөл таны татсан файлд байна.') + '</p><div class="row"><button class="btn" data-d="x">Ойлголоо</button></div>', { x: () => { } }); }), n: () => { } }));
+  act.bdl = b => { const k = b.dataset.k; reauth('Нөөц хуулбар татахын өмнө админ гэдгээ баталгаажуулна уу.', () => { const raw = E.backupGet(k); if (raw == null) return toast('Нөөц олдсонгүй');
+    // A readable backup is downloaded like an export (no PIN hash, no e-mail). An unreadable one can only be saved as is,
+    // the same as the recovery screen's download (Step 2): it is the only copy of that data.
+    let out = raw; try { const o = JSON.parse(raw); if (o && typeof o === 'object' && o.profs && typeof o.profs === 'object') out = JSON.stringify(E.exportData(o)); } catch (e) { }
+    dl('mathlab-nooc-' + k.slice(E.BAK.length) + '.json', out); }); };
+  act.bdel = b => { const k = b.dataset.k; reauth('Нөөц хуулбар устгахын өмнө админ гэдгээ баталгаажуулна уу.', () => dialog('<h2>Энэ нөөц хуулбарыг устгах уу?</h2><p>Устгасан хуулбарыг сэргээх боломжгүй. Хэрэгтэй бол эхлээд татаж аваарай.</p><div class="row"><button class="btn danger" data-d="y">Устгах</button><button class="btn lt" data-d="n">Болих</button></div>',
+    { y: () => { toast(E.backupDel(k) ? 'Нөөц хуулбарыг устгалаа' : 'Нөөц олдсонгүй'); V.admin(); }, n: () => { } })); };
 };
 
 /* ================= ЭЦЭГ ЭХ ================= */
@@ -840,4 +944,6 @@ Tu.init(() => {
 });
 if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) MP.dbg = () => ({ mem, st }); // зөвхөн дотоод туршилтад
 route();
+// Once /api/config answers, Google mode may end a PIN admin session (or redraw the admin sign-in page).
+if (MP.GA) MP.GA.cfg().then(() => { if ((st.sess && role() !== st.sess.role) || mem.view === 'in-admin') route(); });
 }

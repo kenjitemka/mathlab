@@ -22,7 +22,10 @@ const KNOWN = {};
 // Redirects the app makes on purpose because of the data (not the role): the legacy student has no diagnostic result yet, so
 // #result and #learn send a student to #diag and other roles to their home. The stub DOM does not fire hashchange after go(),
 // so these render nothing; we check the target instead. A stale entry fails the suite.
-const DATA_REDIRECT = { 'legacy/student/result': '#diag', 'legacy/student/learn': '#diag', 'legacy/parent/result': '#parent', 'legacy/teacher/result': '#teacher', 'legacy/admin/result': '#admin' };
+const DATA_REDIRECT = { 'legacy/student/result': '#diag', 'legacy/student/learn': '#diag', 'legacy/parent/result': '#parent', 'legacy/teacher/result': '#teacher', 'legacy/admin/result': '#admin',
+  // edge p3x has no diagnostic either. Since Step 4 a student/parent session shows its own child (sess.id), not the
+  // fixture's shared `cur`, so the matrix now really renders p3x for p3x and meets the same redirect as legacy.
+  'edge/student/result#p3x': '#diag', 'edge/student/learn#p3x': '#diag', 'edge/parent/result#p3x': '#parent' };
 // An allow-listed view must throw an error matching its regex; any other crash (or no crash) fails the suite.
 const knownOk = (k, err) => { used.add(k); const [re, why] = KNOWN[k]; ok(!!err && re.test(err.message), `${k} expected to throw ${re} (${why}) but ${err ? 'threw: ' + err.message : 'did not throw; remove the entry'}`); };
 
@@ -33,7 +36,7 @@ const key = (fx, role, view, who) => `${fx}/${role}/${view}` + (who ? '#' + who 
 function boot(fxJson, sess, hash) {
   const clock = H.installDeterminism(7, H.NOW); const store = H.installStorage(); const dom = H.installDOM();
   delete globalThis.MP; H.loadFiles(H.ALL);
-  const blob = JSON.parse(fxJson); if (sess) blob.sess = sess; store['mathchin.v1'] = JSON.stringify(blob);
+  const blob = JSON.parse(fxJson); if (sess) blob.sess = sess; store['mathchin.v1'] = H.signIn(JSON.stringify(blob));
   globalThis.location.hash = hash || '';
   require('vm').runInThisContext(appSrc, { filename: 'app.js' });
   return { dom, store, clock };
@@ -59,7 +62,8 @@ for (const [fx, json] of fixtures) {
         renders++; const k = key(fx, role, view), r = render(ctx, view);
         if (KNOWN[k]) { knownOk(k, r.err); continue; }
         if (r.err) { ok(false, `${k}${who ? '#' + who : ''} threw: ${r.err.stack.split('\n').slice(0, 2).join(' | ')}`); continue; }
-        if (DATA_REDIRECT[k]) { used.add(k); ok(globalThis.location.hash.replace(/^#?/, '#') === DATA_REDIRECT[k], `${k}${who ? '#' + who : ''} should redirect to ${DATA_REDIRECT[k]} (no diagnostic yet), went to ${globalThis.location.hash}`); continue; }
+        const rk = who && DATA_REDIRECT[k + '#' + who] ? k + '#' + who : k;
+        if (DATA_REDIRECT[rk]) { used.add(rk); ok(globalThis.location.hash.replace(/^#?/, '#') === DATA_REDIRECT[rk], `${k}${who ? '#' + who : ''} should redirect to ${DATA_REDIRECT[rk]} (no diagnostic yet), went to ${globalThis.location.hash}`); continue; }
         if (allowed(role, view)) { ok(globalThis.location.hash === '#' + view, `${k}${who ? '#' + who : ''} was redirected to ${globalThis.location.hash} although the role may open it`); direct[role].add(view); } else redirected[role]++;
         ok(typeof r.html === 'string' && r.html.trim().length > 0, `${k}${who ? '#' + who : ''} rendered empty HTML`);
         ok(!/undefined|NaN|\[object Object\]/.test(r.html.replace(/<svg[\s\S]*?<\/svg>/g, '')), `${k}${who ? '#' + who : ''} leaks undefined/NaN/[object Object] into HTML`);
@@ -90,7 +94,9 @@ for (const [fx, json] of fixtures.filter(f => f[0] !== 'hostile')) {
     if (b.tot != null) ok(b.tot === a.tot, `${fx}/${id}: lifetime counter unchanged`); }
   // Step 2 adds exactly one top-level field, `sv` (schema revision); everything else must be byte-for-byte identical.
   const saved = JSON.parse(store['mathchin.v1']); ok(saved.sv === E.SV, `${fx}: saved blob carries sv = ${E.SV}`); delete saved.sv;
-  if (fx !== 'legacy') ok(JSON.stringify(saved) === JSON.stringify(JSON.parse(json)), `${fx}: load -> save reproduces the whole blob byte for byte (modulo sv)`);
+  // Step 4 (E.normState; sv stays 1) intentionally clears `sess` (now in sessionStorage) and removes students' `gmail`; nothing else may move.
+  const step4 = b => { if ('sess' in b) b.sess = null; Object.values(b.profs || {}).forEach(p => { delete p.gmail; }); return b; };
+  if (fx !== 'legacy') ok(JSON.stringify(saved) === JSON.stringify(step4(JSON.parse(json))), `${fx}: load -> save reproduces the whole blob byte for byte (modulo sv and the Step 4 removals)`);
   else { const A = JSON.parse(json), B = JSON.parse(store['mathchin.v1']), added = [], changed = [];
     const walk = (x, y, p) => { if (x && typeof x === 'object' && y && typeof y === 'object') { for (const k of Object.keys(x)) { if (!(k in y)) changed.push(p + '/' + k + ' (removed)'); else walk(x[k], y[k], p + '/' + k); } for (const k of Object.keys(y)) if (!(k in x)) added.push(p + '/' + k); } else if (JSON.stringify(x) !== JSON.stringify(y)) changed.push(p); };
     walk(A, B, ''); const gen = added.map(x => x.replace(/^\/profs\/[^/]+\//, '/profs/*/'));

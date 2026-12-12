@@ -140,6 +140,10 @@ E.normState = function (s, fx) {
   fx = fx || { n: 0 };
   if (s.profs === undefined) s.profs = {}; if (!isObj(s.profs)) throw new Error('profs');
   scrub(s, fx); scrub(s.profs, fx);
+  // Step 4 (privacy), done here rather than as an sv bump so a rolled-back build (which rejects sv > 1) still reads the
+  // data: students keep only the Google id `g`, a stored Gmail address is dropped; the session no longer lives in the
+  // blob (sessionStorage). Additive-safe and idempotent; not counted as a repair, so no backup keeps the e-mail.
+  Object.keys(s.profs).forEach(id => { if (isObj(s.profs[id]) && own(s.profs[id], 'gmail')) delete s.profs[id].gmail; });
   Object.keys(s.profs).forEach(id => { if (!isObj(s.profs[id])) { delete s.profs[id]; fx.n++; return; } E.normProf(s.profs[id], id, fx); const first = !isObj(s.profs[id].logAgg); if (E.compact(s.profs[id]) && first) fx.compacted = true; });
   if (s.cur === undefined) s.cur = null; else if (s.cur !== null && typeof s.cur !== 'string') { s.cur = null; fx.n++; }
   const f = E.fresh();
@@ -148,7 +152,7 @@ E.normState = function (s, fx) {
   arrF(s.auth, 'teachers', x => isObj(x) && typeof x.id === 'string', fx); s.auth.teachers.forEach(x => { scrub(x, fx); strF(x, 'name', 'Багш', 30, fx); strOpt(x, 'gmail', '', 254, fx); strOpt(x, 'g', '', 255, fx); strOpt(x, 'pin', '', 0, fx); });
   if (s.set !== undefined && !isObj(s.set)) fx.n++; s.set = safeAssign(f.set, s.set);
   numF(s.set, 'month', 2400, 300, 6000, fx); objF(s.set, 'yr', {}, fx);
-  if (!('sess' in s)) s.sess = null; else if (s.sess !== null && !isObj(s.sess)) { s.sess = null; fx.n++; } else if (s.sess) scrub(s.sess, fx);
+  s.sess = null; // Step 4: sessions live in sessionStorage only (see E.sessRead); a stored one is ignored and cleared
   return s;
 };
 
@@ -184,6 +188,51 @@ E.load = function () {
   return s;
 };
 // Leave recovery mode: the unreadable blob must already be in a backup (or downloaded); the next save overwrites the key.
+// Serialise the state for storage or a local backup. The session is never written to localStorage (see E.sessRead).
+E.dump = st => JSON.stringify(isObj(st) && 'sess' in st ? Object.assign({}, st, { sess: null }) : st);
+
+/* Session (Step 4). The signed-in role lives in sessionStorage, so it ends with the browser session and is never part of
+   the saved blob or an export. A session is honoured only while the record it was opened with still exists: the admin
+   PIN hash, the teacher's PIN hash or Google id, the parent PIN of that child, the student profile. The seal binds the
+   session to that record and to this device's salt.
+   This is a convenience lock, not security: all data is on this device, so anyone with the device and devtools can read
+   the stored hashes and forge a seal. What it does stop: a hand-edited role, a role surviving a browser restart, and a
+   role whose PIN or teacher record was changed or removed. In Google mode (ctx.g) admin requires a Google sign-in that
+   api/auth.js verified in this page's lifetime (ctx.gv, memory only); a PIN admin session is not honoured there. */
+E.SKEY = KEY + '.sess';
+const SROLES = ['student', 'parent', 'teacher', 'admin'];
+const h32 = (s, h) => { for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(16).padStart(8, '0'); };
+const str1 = x => typeof x === 'string' && x !== '';
+function sessSecret(st, s, ctx) {
+  const a = isObj(st.auth) ? st.auth : {}, gv = ctx.gv;
+  if (s.role === 'admin') return s.via === 'g' ? (isObj(gv) && gv.admin === true && str1(gv.sub) && gv.sub === s.sub ? 'g:' + gv.sub : null)
+    : (!ctx.g && str1(a.admin) ? 'a:' + a.admin : null);
+  if (s.role === 'teacher') { const t = (Array.isArray(a.teachers) ? a.teachers : []).find(x => isObj(x) && str1(x.id) && x.id === s.tid); if (!t) return null;
+    return s.via === 'g' ? (str1(t.g) && isObj(gv) && gv.sub === t.g ? 'g:' + t.g : null) : (str1(t.pin) ? 't:' + t.pin : null); }
+  const p = isObj(st.profs) && str1(s.id) && own(st.profs, s.id) && isObj(st.profs[s.id]) ? st.profs[s.id] : null; if (!p) return null;
+  if (s.role === 'parent') return str1(p.ppin) ? 'p:' + p.ppin : null;
+  return 's:' + (str1(p.pin) ? p.pin : '');
+}
+// Seal for a session object, or null when the role cannot be held right now. ctx = { g: Google mode on, gv: verified Google result }.
+E.sessSeal = (st, s, ctx) => { if (!isObj(st) || !isObj(s) || !SROLES.includes(s.role)) return null; const sec = sessSecret(st, s, ctx || {}); if (sec == null) return null;
+  const m = [isObj(st.auth) ? st.auth.salt : '', s.role, s.id, s.tid, s.via, s.sub, s.t, sec].map(x => x == null ? '' : String(x)).join('\u0001');
+  return h32(m, 2166136261) + h32(m, 0x9747b28c); };
+// The role a session really grants: 'guest' unless it is sealed for a record that still exists.
+E.sessRole = (st, s, ctx) => { if (!isObj(s) || typeof s.role !== 'string' || !SROLES.includes(s.role) || !str1(s.k)) return 'guest'; return E.sessSeal(st, s, ctx) === s.k ? s.role : 'guest'; };
+E.sessRead = () => { try { const s = JSON.parse(sessionStorage.getItem(E.SKEY)); return isObj(s) ? scrub(s, { n: 0 }) : null; } catch (e) { return null; } };
+E.sessWrite = s => { try { if (s) sessionStorage.setItem(E.SKEY, JSON.stringify(s)); else sessionStorage.removeItem(E.SKEY); return true; } catch (e) { return false; } };
+
+/* Export (Step 4, M1): student profiles and settings only. No PIN hash (pin, ppin), no Google id or e-mail (g, gmail,
+   email), no session, no auth block (admin hash, salt, teachers), removed at every depth. */
+const SECRET = ['pin', 'ppin', 'g', 'gmail', 'email', 'sess'];
+E.strip = function strip(o) { if (Array.isArray(o)) o.forEach(strip); else if (isObj(o)) Object.keys(o).forEach(k => { if (SECRET.includes(k)) delete o[k]; else strip(o[k]); }); return o; };
+// ids: optional list of profile ids to include (default: all).
+E.exportData = (st, ids) => { const profs = {}; Object.keys(st.profs || {}).filter(id => !ids || ids.includes(id)).forEach(id => { profs[id] = E.strip(JSON.parse(JSON.stringify(st.profs[id]))); });
+  return { v: 1, sv: E.SV, kind: 'mathlab-export', t: now(), profs, set: E.strip(JSON.parse(JSON.stringify(st.set || {}))) }; };
+// Local backups for the admin list: the key, its time and size; read and delete only keys that really are backups.
+E.backupInfo = () => bakKeys().map(k => { let raw = null; try { raw = localStorage.getItem(k); } catch (e) { } return { k, t: bakOrd(k)[0], size: raw == null ? 0 : raw.length }; });
+E.backupGet = k => { if (typeof k !== 'string' || !bakKeys().includes(k)) return null; try { return localStorage.getItem(k); } catch (e) { return null; } };
+E.backupDel = k => { if (typeof k !== 'string' || !bakKeys().includes(k)) return false; try { localStorage.removeItem(k); return true; } catch (e) { return false; } };
 E.endRecovery = function () { E.recovery = null; E.io.fail = null; };
 E.save = function (st) { const ok = saveTry(st); E.io.unsaved = !ok; return ok; };
 function saveTry(st) {
@@ -191,12 +240,13 @@ function saveTry(st) {
   if (E.recovery) { io.fail = 'locked'; return false; } // never overwrite a blob we could not read
   if (io.stale) { io.fail = 'stale'; return false; }    // another tab wrote newer data; do not overwrite it blindly
   const kind = e => { const n = String(e && e.name || ''); io.err = n; return /quota/i.test(n) || (e && (e.code === 22 || e.code === 1014)) ? 'quota' : /security/i.test(n) ? 'denied' : 'error'; };
-  let s; try { if (st && st.sv == null) st.sv = E.SV; s = JSON.stringify(st); } catch (e) { io.fail = kind(e); return false; }
+  let s; try { if (st && st.sv == null) st.sv = E.SV; s = E.dump(st); } catch (e) { io.fail = kind(e); return false; }
   const put = () => { localStorage.setItem(KEY, s); io.last = s; io.fail = null; io.err = null; return true; };
   try { return put(); } catch (e) { io.fail = kind(e); }
   // Quota: live data wins over old copies. Drop backups oldest-first (never the one a recovery screen points at), retrying after each.
   // Backups (repair and compaction ones included) can go this way; io.evicted counts them so the UI can tell the user.
-  if (io.fail === 'quota') { const ks = bakKeys().filter(k => !(E.recovery && E.recovery.bak === k));
+  // io.keep: a backup made for the change being saved right now (app withBackup); it is never the one evicted for it.
+  if (io.fail === 'quota') { const ks = bakKeys().filter(k => !(E.recovery && E.recovery.bak === k) && k !== io.keep);
     while (ks.length) { try { localStorage.removeItem(ks.shift()); io.evicted++; } catch (e) { break; } try { return put(); } catch (e) { io.fail = kind(e); if (io.fail !== 'quota') break; } } }
   return false;
 }

@@ -16,8 +16,10 @@ const ok = (c, m) => { total++; if (!c) { bad++; console.log('FAIL', m); } };
 const VIEWS = [...new Set([...appSrc.matchAll(/\bV(?:\.([a-z]+)|\['([a-z-]+)'\])\s*=\s/g)].map(m => m[1] || m[2]))];
 const ROLES = ['guest', 'student', 'parent', 'teacher', 'admin'];
 
-function app(raw, hash) {
+function app(raw, hash, forge) { // forge: store raw.sess unsealed in sessionStorage (a hand-edited session)
   const clock = H.installDeterminism(7, H.NOW), store = H.installStorage(), dom = H.installDOM(); delete globalThis.MP; H.loadFiles(H.ALL);
+  if (raw !== undefined && forge) { const s = JSON.parse(raw).sess; if (s != null) sessionStorage.setItem(globalThis.MP.E.SKEY, JSON.stringify(s)); }
+  else if (raw !== undefined) raw = H.signIn(raw);
   if (raw !== undefined) store[KEY] = raw; globalThis.location.hash = hash || '#home'; let reloads = 0; globalThis.location.reload = () => { reloads++; };
   globalThis.location.hostname = 'localhost'; // exposes MP.dbg() = { mem, st }
   globalThis.document.querySelector('#savebar').hidden = true;

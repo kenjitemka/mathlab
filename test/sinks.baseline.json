@@ -1,8 +1,8 @@
 {
   "js/app.js": {
-    "sinks": 60,
-    "raw": 754,
-    "allowed": 9
+    "sinks": 59,
+    "raw": 762,
+    "allowed": 8
   },
   "js/core.js": {
     "sinks": 0,

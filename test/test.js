@@ -1,4 +1,5 @@
 // node test/test.js [files...] — бодлогын сангийн шалгалт
+require('./harness.js'); // sets --no-sparkplug before any vm compile (V8 GC crash workaround, see harness.js)
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const dir = path.join(__dirname, '..', 'js');
 const files = ['core.js', 'g-primary.js', 'g-suuri.js', 'g-ahlah.js', 'engine.js'].filter(f => fs.existsSync(path.join(dir, f)));

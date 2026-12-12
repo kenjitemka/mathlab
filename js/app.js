@@ -556,7 +556,7 @@ function practice(mode) {
   const hw = app.querySelector('#hw'); if (hw) hw.hidden = !(q.mode === 'learn' && !it.help && !it.tries);
   act.say = () => Tu.speak(Tu.plain(q.q)); act.ai = () => { if (!noHelp) Tu.toggle(true); };
   act.pet = () => openPet();
-  const fb = (cls, html) => { const f = $('#fb'); f.innerHTML = `<div class="fb ${cls} pop">${html}</div>`; // scroll-padding keeps it above the action bar
+  const fb = (cls, html) => { const f = $('#fb'); if (cls !== 'ex') { const hw = app.querySelector('#hw'); if (hw) hw.hidden = true; } f.innerHTML = `<div class="fb ${cls} pop">${html}</div>`; // scroll-padding keeps it above the action bar
     if (f.scrollIntoView) f.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); };
   if (autoH) fb('ex', autoH);
   const finish = (html, failed, label) => { it.done = true; mem.sess.n++; if (mode === 'review') mem.sess.rev = (mem.sess.rev || 0) + 1; $('#btns').innerHTML = `<button class="btn cta" data-a="next" id="nx">${label || 'Дараагийн бодлого'}</button>`; fb(html[0], html[1] + (failed ? signals() : '')); $('#nx').focus({ preventScroll: true }); app.querySelectorAll('input.in').forEach(x => x.disabled = true); app.querySelectorAll('.kp').forEach(x => x.remove()); Tu.changed(); };

@@ -155,6 +155,12 @@ for (const [gr, re] of [[7, /(Дунд шат|Хүнд шат|Чадварлаг
   const c = boot(JSON.stringify(mp), { role: 'student', id: 'p1x', t: H.NOW }, '#home'); const r = render(c, 'learn');
   ok(!r.err && re.test(r.html) && !/% эзэмшил|class="errs"/.test(r.html) && /id="hw"/.test(r.html), `learn header for grade ${gr}: counter ${re}, no %, hint pre-warning ${r.err ? r.err.message : ''}`); }
 
+// 5b. The hint pre-warning goes away once the child has answered or asked for help (it stays only before the first attempt).
+{ const mp = JSON.parse(fixtures.find(f => f[0] === 'mid-practice')[1]); const c = boot(JSON.stringify(mp), { role: 'student', id: 'p1x', t: H.NOW }, '#home');
+  const click = a => (c.dom.app()._L.click || []).forEach(f => f({ target: { closest: s => (s === '[data-a]' ? { dataset: { a } } : null) }, preventDefault() { } }));
+  const r = render(c, 'learn'), hw0 = c.dom.app().querySelector('#hw'); click('idk'); const hw = c.dom.app().querySelector('#hw');
+  ok(!r.err && hw0 && (!hw || hw.hidden || hw.isConnected === false || hw._removed), `hint pre-warning is gone after the first answer (${hw ? 'still shown' : 'removed'})`); }
+
 // 6. Khan UI pass: one mastery number, new practice header and action bar, figure labels, teacher cards and grid.
 { const mp = JSON.parse(fixtures.find(f => f[0] === 'mid-practice')[1]);
   const c = boot(JSON.stringify(mp), { role: 'student', id: 'p1x', t: H.NOW }, '#home');

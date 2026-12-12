@@ -45,7 +45,7 @@ function installDOM() {
     const o = { _n: name, innerHTML: '', textContent: '', value: '', hidden: false, dataset: {}, style: { setProperty() { }, cssText: '' },
       classList: { add() { }, remove() { }, toggle() { }, contains() { return false; } }, children: [], isConnected: true, offsetWidth: 0, width: 300, height: 150,
       addEventListener(t, f) { (L[t] = L[t] || []).push(f); }, removeEventListener() { }, _L: L, removeAttribute() { }, setAttribute() { }, getAttribute() { return null; },
-      append() { }, appendChild() { }, remove() { }, focus() { }, blur() { }, click() { }, scrollIntoView() { }, insertAdjacentHTML(_, h) { o.innerHTML += h; },
+      append() { }, appendChild() { }, remove() { }, focus() { }, select() { }, blur() { }, click() { }, scrollIntoView() { }, insertAdjacentHTML(_, h) { o.innerHTML += h; },
       querySelector(s) { return sub(name + ' ' + s); }, querySelectorAll() { return []; }, closest() { return null; }, matches() { return false; }, requestSubmit() { },
       getContext() { return new Proxy(function () { }, { get: (_, k) => (k === 'canvas' ? o : () => ({ addColorStop() { }, width: 0 })), set: () => true, apply: () => undefined }); },
       getBoundingClientRect() { return { left: 0, top: 0, width: 300, height: 150 }; } };

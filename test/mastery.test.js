@@ -1,0 +1,108 @@
+// Item-based levelling, review and mixed review (decisions.md section A). Run: node test/mastery.test.js
+'use strict';
+require('./harness.js'); // sets --no-sparkplug before any vm compile (V8 GC crash workaround, see harness.js)
+global.localStorage = { _s: {}, getItem(k) { return this._s[k] || null; }, setItem(k, v) { this._s[k] = v; }, removeItem(k) { delete this._s[k]; }, key(i) { return Object.keys(this._s)[i]; }, get length() { return Object.keys(this._s).length; } };
+const fs = require('fs'), path = require('path'), vm = require('vm'), dir = path.join(__dirname, '..', 'js');
+for (const f of ['core', 'g-primary', 'g-suuri', 'g-ahlah', 'engine']) vm.runInThisContext(fs.readFileSync(path.join(dir, f + '.js'), 'utf8'));
+const E = MP.E, DAY = 864e5; let bad = 0, total = 0;
+const ok = (c, m) => { total++; if (!c) { bad++; console.log('FAIL', m); } };
+const W = { ok: false }, R = { ok: true }, it = p => ({ p, tries: 0, help: 0, t0: Date.now() - 9000 });
+// One learn item: `w` wrong answers, then a correct one unless the item already ended (solution shown or level changed).
+const item = (p, w, opt) => { opt = opt || {}; const x = it(E.item(p, opt.mode)); if (opt.help) x.help = 1; let a;
+  for (let i = 0; i < w; i++) { a = E.answer(p, x, opt.idk ? { ok: false, idk: true } : W); if (['reveal', 'down', 'reset'].includes(a.act)) return a; } return E.answer(p, x, R); };
+const learner = (gr, id, lv) => { const p = E.newProf('T', gr, []); E.start(p, id); const s = E.S(p, id); s.lv = lv || 1; return [p, s]; };
+
+// 1. ✓✗✓✓ levels up: one miss does not reset progress.
+{ const [p, s] = learner(7, 'g7_eq'); const acts = [item(p, 0), item(p, 1), item(p, 0), item(p, 0)].map(a => a.act);
+  ok(acts.join() === 'ok,ok,ok,levelup' && s.lv === 2, '✓✗✓✓ -> Дунд on the 4th item: ' + acts.join()); }
+// ✓✓a✓ does not (hinted correct breaks the run and is not clean); one more clean does.
+{ const [p, s] = learner(7, 'g7_eq'); item(p, 0); item(p, 0); const h = item(p, 0, { help: true }); ok(h.act === 'ok' && h.note === 'help' && E.need(p, 'g7_eq').need === 2, 'hinted correct: not counted, not a miss; need 2 (' + E.need(p, 'g7_eq').need + ')');
+  ok(item(p, 0).act === 'ok' && item(p, 0).act === 'levelup' && s.lv === 2, '✓✓(hint)✓✓ -> Дунд'); }
+// 2. Down: 3 misses in the last 6 items -> exactly one level (Хүнд -> Дунд), 2 misses do not.
+{ const [p, s] = learner(7, 'g7_eq', 3); item(p, 1); item(p, 0); item(p, 1); ok(s.lv === 3, '2 misses in 3 items: stays Хүнд');
+  const a = item(p, 3); ok(a.act === 'down' && a.lv === 2 && s.lv === 2 && s.w.length === 0, '3rd missed item (solution shown) -> Дунд, not Хялбар: ' + a.act + ' lv ' + s.lv);
+  const f = item(p, 1); ok(f.act === 'ok' && f.pts === E.PTS.clean, 'first correct after the drop earns full points even if not clean: ' + f.pts); }
+{ const [p, s] = learner(7, 'g7_eq', 3); [1, 'h', 'h', 1, 'h', 'h', 1].forEach(w => (w === 'h' ? item(p, 0, { help: true }) : item(p, w))); ok(s.lv === 3, '3 misses spread over 7 items (never 3 in the last 6): no drop'); }
+{ const [p, s] = learner(7, 'g7_eq', 2); [1, 1, 1].forEach(w => item(p, w)); ok(s.lv === 1, 'Дунд -> Хялбар'); }
+// 3. Three wrong attempts on one item are one miss; «Мэдэхгүй» and hints are never a miss.
+{ const [p, s] = learner(7, 'g7_eq', 3); const a = item(p, 3); ok(a.act === 'reveal' && s.lv === 3 && s.w.join() === 'x', '3 wrong attempts = 1 miss, stays Хүнд');
+  item(p, 3); ok(s.lv === 3 && s.w.join() === 'x,x', 'two such items: still Хүнд'); }
+{ const [p, s] = learner(7, 'g7_eq', 2); for (let i = 0; i < 8; i++) item(p, 2, { idk: true }); ok(s.lv === 2 && s.w.every(m => m === 'a'), '«Мэдэхгүй» on 8 items: no miss, no drop'); }
+{ const [p, s] = learner(7, 'g7_eq', 2); const x = it(E.item(p)); E.answer(p, x, { ok: false, idk: true }); E.answer(p, x, W); E.answer(p, x, R); ok(s.w.join() === 'x', '«Мэдэхгүй» then a wrong answer on the same item: one miss'); }
+// 4. E.need is exact: for random histories, the counter says k and the k-th clean item (not earlier) changes the level.
+{ let fails = 0; for (let t = 0; t < 300; t++) { const [p, s] = learner(7, 'g7_eq', 1 + (t % 3)); const lv0 = s.lv;
+    for (let i = 0, n = t % 6; i < n; i++) { const r = (t * 7 + i * 13) % 5; item(p, r === 0 ? 1 : 0, { help: r === 1 }); if (s.lv !== lv0 || s.st !== 'learn') break; }
+    if (s.lv !== lv0 || s.st !== 'learn') continue; const nd = E.need(p, 'g7_eq'); let k = 0, a;
+    do { a = E.answer(p, it(E.item(p)), R); k++; } while (a.act === 'ok' && k < 8);
+    if (k !== nd.need || nd.next !== (lv0 === 3 ? 'ok' : lv0 + 1)) { fails++; if (fails < 4) console.log('need mismatch', JSON.stringify(nd), k, a.act); } }
+  ok(fails === 0, 'E.need matches the engine on 300 random histories (' + fails + ' mismatches)'); }
+{ const p = E.newProf('T', 7, []); p.sk.g7_eq = { st: 'learn', lv: 2, run: 2, err: 0, n: 5, ok: 4, fails: 0, box: 0, due: 0, k: {}, mast: 0, pk: 0.8, nl: 4 };
+  const nd = E.need(p, 'g7_eq'); ok(nd.need === 1 && nd.next === 3 && !('w' in p.sk.g7_eq), 'old state without a window: nl seeds 2 clean marks, need 1; E.need does not write'); }
+// 5. Хүнд finished -> Чадварлаг, review tomorrow; mlevel names.
+{ const [p, s] = learner(7, 'g7_eq', 3); item(p, 0); item(p, 0); const a = item(p, 0);
+  ok(a.act === 'proficient' && s.st === 'ok' && s.box === 0 && Math.abs(s.due - Date.now() - DAY) < 5000 && E.mlevel(p, 'g7_eq') === 3, 'Хүнд 3 clean -> Чадварлаг, review due in 1 day');
+  ok(E.LVN.join() === 'Эхлээгүй,Эхэлсэн,Танил,Чадварлаг,Эзэмшсэн', 'five state names');
+  const [q, t] = learner(7, 'g7_int', 3); t.n = 4; ok(E.mlevel(q, 'g7_int') === 2, 'practising at Хүнд is Танил, not Чадварлаг'); }
+// 6. Review: a miss lowers one box and Эзэмшсэн -> Чадварлаг; two in a row -> 3-item make-up set; never L1 / box 0 reset.
+for (const [gr, id, mk] of [[4, 'g4_addsub', 2], [8, 'g8_factor', 3]]) {
+  if (!MP.byId[id]) { ok(false, 'missing skill ' + id); continue; }
+  const p = E.newProf('T', gr, []), s = E.S(p, id); Object.assign(s, { st: 'mast', lv: 3, box: 3, due: 0, mast: Date.now() - 9 * DAY });
+  let a = item(p, 2, { mode: 'review' }); ok(a.act === 'reveal' && a.forgot && s.st === 'ok' && s.box === 2 && s.lv === 3 && s.due > Date.now(), `gr ${gr}: review miss -> box 3->2, Эзэмшсэн -> Чадварлаг, lv kept`);
+  ok(!E.due(p).includes(id), `gr ${gr}: back tomorrow, not today`); s.due = 1;
+  a = item(p, 1, { mode: 'review' }); ok(a.act === 'ok' && a.forgot && s.box === 1 && s.mk === 3, `gr ${gr}: second review miss in a row (fixed) -> box 1, make-up set of 3`);
+  ok(E.due(p).includes(id), `gr ${gr}: make-up shows up as due`);
+  const lvs = []; for (let i = 0; i < 3; i++) { const q = E.item(p, 'review'); lvs.push(q.mode + q.lv); const x = it(q); a = E.answer(p, x, i === 1 ? W : R); if (a.act === 'hint') a = E.answer(p, x, R); }
+  ok(lvs.every(v => v === 'boost' + mk), `gr ${gr}: make-up items at level ${mk}: ${lvs}`);
+  ok(a.boostDone && !('mk' in s) && s.st === 'ok' && s.lv === 3 && s.box === 1 && s.due > Date.now(), `gr ${gr}: make-up done, nothing reset`);
+  s.due = 1; a = item(p, 0, { mode: "review" }); ok(a.act === 'ok' && s.box === 2 && s.rm === 0, `gr ${gr}: a clean review after it: box up again`); }
+{ const p = E.newProf('T', 7, []), s = E.S(p, 'g7_eq'); Object.assign(s, { st: 'mast', box: 0, due: 0 }); item(p, 2, { mode: 'review' }); ok(s.box === 0 && s.st === 'ok', 'review miss at box 0 stays box 0'); }
+{ const p = E.newProf('T', 7, []), s = E.S(p, 'g7_eq'); Object.assign(s, { st: 'mast', box: 2, due: 0 }); const a = item(p, 2, { mode: 'review', idk: true });
+  ok(a.act === 'reveal' && !a.forgot && s.box === 2 && s.st === 'mast' && s.due > Date.now(), 'review «Мэдэхгүй» only: no miss, same box, back tomorrow'); }
+// 7. Mixed review: unlock, size, once a day, first attempt only, 2/2 -> Эзэмшсэн, 1/2 same, 0/2 one step down.
+const prof = (gr, ids, ago) => { const p = E.newProf('T', gr, []); ids.forEach((id, i) => Object.assign(E.S(p, id), { st: 'ok', lv: 3, box: 0, due: Date.now() + DAY, okT: Date.now() - (ago == null ? 2 : ago) * DAY, n: 9 })); return p; };
+{ const g7 = Object.keys(MP.byId).filter(id => MP.byId[id].gr === 7 && !MP.byId[id].el && E.bank(id, 3).length >= 2).slice(0, 4);
+  ok(!E.challengeAvail(prof(7, g7.slice(0, 2))).ok, 'grade 7: 2 proficient skills are not enough');
+  ok(!E.challengeAvail(prof(7, g7.slice(0, 3), 0)).ok, 'grade 7: skills proficient for less than a day do not count');
+  const p = prof(7, g7.slice(0, 3)); const av = E.challengeAvail(p); ok(av.ok && av.size === 6 && av.need === 3, 'grade 7: 3 skills -> unlocked, 6 items');
+  const items = E.challengeItems(p), by = {}; items.forEach(q => { by[q.id] = (by[q.id] || 0) + 1; });
+  ok(items.length === 6 && Object.values(by).every(n => n === 2) && items.every(q => q.mode === 'mix' && q.lv === 3), '6 items, 2 per skill, Хүнд');
+  ok(E.challengeAvail(p).resume && E.challengeItems(p).map(q => q.id + q.ix).join() === items.map(q => q.id + q.ix).join(), 'an open run resumes with the same items');
+  const [A, B, C] = Object.keys(by), plan = { [A]: [1, 1], [B]: [1, 0], [C]: [0, 0] }, seen = {};
+  E.S(p, A).st = 'ok'; E.S(p, B).st = 'mast'; E.S(p, B).box = 2; const bBox = 2;
+  items.forEach(q => { const j = seen[q.id] = (seen[q.id] || 0); seen[q.id]++; const x = it(q); const a = E.answer(p, x, plan[q.id][j] ? R : W); ok(a.mix && a.act === (plan[q.id][j] ? 'ok' : 'reveal'), 'mix answer is final: ' + a.act);
+    if (!plan[q.id][j]) E.answer(p, x, R); });
+  ok(p.mix.r.join('') .length === 6, 'only the first attempt of each item is recorded');
+  const res = E.challengeFinish(p), r = id => res.find(x => x.id === id);
+  ok(E.S(p, A).st === 'mast' && E.S(p, A).box === 1 && E.S(p, A).mast > 0 && r(A).to === 'mast', '2/2 -> Эзэмшсэн, box +1');
+  ok(E.S(p, B).st === 'mast' && E.S(p, B).box === bBox, '1/2 -> unchanged');
+  ok(E.S(p, C).st === 'learn' && E.S(p, C).lv === 3, '0/2 on Чадварлаг -> back to Хүнд practice');
+  ok(E.challengeFinish(p) === null && !E.challengeAvail(p).ok && E.challengeAvail(p).done && E.challengeItems(p) === null, 'once a day: finished, not available again today');
+  // 0/2 on Эзэмшсэн -> Чадварлаг
+  const q = prof(7, g7.slice(0, 3)); const its = E.challengeItems(q); const M = its[0].id; Object.assign(E.S(q, M), { st: 'mast', box: 3 });
+  its.forEach(x => E.answer(q, it(x), x.id === M ? W : R)); E.challengeFinish(q); ok(E.S(q, M).st === 'ok' && E.S(q, M).box === 2, '0/2 on Эзэмшсэн -> Чадварлаг'); }
+{ const g3 = Object.keys(MP.byId).filter(id => MP.byId[id].gr === 3 && !MP.byId[id].el && E.bank(id, 3).length >= 2).slice(0, 2); const p = prof(3, g3); const av = E.challengeAvail(p);
+  ok(av.ok && av.size === 4 && E.challengeItems(p).length === 4, 'grade 3: 2 skills -> 4 items'); }
+{ const pick = g => Object.keys(MP.byId).filter(id => MP.byId[id].gr === g && !MP.byId[id].el && E.bank(id, 3).length >= 2);
+  const p = prof(11, pick(11).slice(0, 5).concat(pick(8).slice(0, 1))); const ids = [...new Set(E.challengeItems(p).map(q => q.id))];
+  ok(ids.length === 3 && ids.some(id => MP.byId[id].gr >= 7 && MP.byId[id].gr <= 9), 'grade 11: one of the 3 skills is from grades 7-9'); }
+// 8. Auto-open worked example after two missed items in a row, grades 3-6 only.
+{ const [p] = learner(4, 'g4_addsub'); item(p, 1); ok(!E.autoEx(p, 'g4_addsub'), 'one miss: no auto example'); item(p, 1); ok(E.autoEx(p, 'g4_addsub'), 'grade 4, two missed items: example opens');
+  const [q] = learner(8, 'g8_factor'); item(q, 1); item(q, 1); ok(!E.autoEx(q, 'g8_factor'), 'grade 8: not automatic'); }
+// 9. Saved data: new fields are optional and validated; every fixture round-trips through practice without losing a field.
+{ const fx = { n: 0 }, p = E.newProf('T', 7, []); p.sk.g7_eq = { st: 'ok', lv: 3, w: ['c', 'zz', 'x'], okT: 'x', mk: 9 }; p.mix = { d: 5 };
+  E.normProf(p, p.id, fx); ok(p.sk.g7_eq.w.join() === 'c,x' && p.sk.g7_eq.okT === 0 && p.sk.g7_eq.mk === 3 && !('mix' in p) && fx.n >= 4, 'bad w / okT / mk / mix are repaired');
+  const fy = { n: 0 }, q = E.newProf('T', 7, []); q.sk.g7_eq = { st: 'learn', lv: 2, run: 0, err: 0, n: 1, ok: 1, fails: 0, box: 0, due: 0, k: {}, mast: 0, pk: 0.3, nl: 0, w: ['c'], okT: 5, mk: 2, rm: 1, dn: 1 }; q.mix = { d: '2026-12-12', q: [['a', 3, 1]], r: [1], done: true };
+  const before = JSON.stringify(q); E.normProf(q, q.id, fy); ok(fy.n === 0 && JSON.stringify(q) === before, 'valid new fields are left untouched'); }
+const FIX = path.join(__dirname, 'fixtures');
+for (const f of fs.readdirSync(FIX).filter(f => f.endsWith('.json') && f !== 'hostile.json')) {
+  const raw = fs.readFileSync(path.join(FIX, f), 'utf8'); localStorage._s = { 'mathchin.v1': raw }; const st = E.load(); const A = JSON.parse(raw); Object.values(A.profs).forEach(p => { delete p.gmail; }); // Step 4 privacy removal (see store.test.js)
+  const mast0 = Object.values(A.profs).reduce((n, p) => n + Object.values(p.sk || {}).filter(s => s.st === 'mast').length, 0);
+  ok(Object.values(st.profs).reduce((n, p) => n + Object.values(p.sk).filter(s => s.st === 'mast').length, 0) === mast0, f + ': existing Эзэмшсэн kept (grandfathered)');
+  Object.values(st.profs).forEach(p => { const ns = E.nextSteps(p, 1)[0]; if (!ns) return; E.start(p, ns.id); for (let i = 0; i < 4; i++) item(p, i % 2); const rv = E.item(p, 'review'); if (rv) E.answer(p, it(rv), W); });
+  E.save(st); const B = JSON.parse(localStorage._s['mathchin.v1']), lost = [];
+  const walk = (x, y, pth) => { if (x && typeof x === 'object' && y && typeof y === 'object') Object.keys(x).forEach(k => { if (!(k in y)) lost.push(pth + '/' + k); else walk(x[k], y[k], pth + '/' + k); }); };
+  walk(A.profs, B.profs, ''); ok(lost.length === 0, f + ': no field lost after practice + save (' + lost.slice(0, 3) + ')');
+  const st2 = E.load(), fx = { n: 0 }; Object.keys(st2.profs).forEach(id => E.normProf(st2.profs[id], id, fx)); ok(fx.n === 0 && !E.recovery, f + ': reloaded data needs no repair');
+  ok(JSON.stringify(st2.profs) === JSON.stringify(JSON.parse(localStorage._s['mathchin.v1']).profs), f + ': second load is a fixed point');
+}
+console.log(`mastery: ${total} assertions, ${bad} failed`); process.exit(bad ? 1 : 0);

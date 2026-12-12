@@ -7,28 +7,33 @@ const E = MP.E; let bad = 0; const ok = (c, m) => { if (!c) { bad++; console.log
 const P = () => { const p = E.newProf('T', 7, []); return p; };
 const W = { ok: false }, R = { ok: true };
 const it = p => ({ p, tries: 0, help: 0, t0: Date.now() - 9000 });
-// 1. Дунд түвшинд 3 алдаа (өөр өөр бодлогод) → Хялбар руу
+// Item-based rules (decisions.md A1-A3). One item: `miss` answers wrong `w` times then right (w = 3: shown the solution).
+const item = (p, w, opt) => { const x = it(E.item(p)); if (opt && opt.help) x.help = 1; let a; for (let i = 0; i < w; i++) { a = E.answer(p, x, opt && opt.idk ? { ok: false, idk: true } : W); if (a.act === 'reveal' || a.act === 'down' || a.act === 'reset') return a; } return E.answer(p, x, R); };
+// 1. Дунд: 3 missed items (different items) -> exactly one level down, to Хялбар
 { const p = P(); E.start(p, 'g7_eq'); const s = E.S(p, 'g7_eq'); s.lv = 2;
-  let a = E.answer(p, it(E.item(p)), W); ok(a.act === 'hint' && s.err === 1, '1 дэх алдаа → зөвлөгөө');
-  let i2 = it(E.item(p)); a = E.answer(p, i2, W); ok(a.act === 'hint' && s.err === 2, '2 дахь алдаа (шинэ бодлого) → зөвлөгөө');
-  a = E.answer(p, i2, R); ok(a.act === 'ok', 'засаж зөв');
-  a = E.answer(p, it(E.item(p)), W); ok(a.act === 'reset' && s.lv === 1 && s.err === 0, '3 дахь алдаа → Хялбар түвшин рүү дахин ачаална');
-  ok(E.item(p).lv === 1, 'дараагийн бодлого Хялбар'); }
-// 2. Нэг бодлогод 3 алдаа: зөвлөгөө → жишээ → reset
+  let a = E.answer(p, it(E.item(p)), W); ok(a.act === 'hint', '1st wrong answer -> hint');
+  let i2 = it(E.item(p)); a = E.answer(p, i2, W); ok(a.act === 'hint' && s.lv === 2, 'a second item missed: still Дунд');
+  a = E.answer(p, i2, R); ok(a.act === 'ok', 'fixed and correct');
+  a = item(p, 1); ok(a.act === 'down' && a.lv === 1 && s.lv === 1 && a.solved, '3 missed items of the last 6 -> one level down: ' + a.act);
+  ok(E.item(p).lv === 1, 'next item is Хялбар'); }
+// 2. CHANGED DELIBERATELY: the old test asserted that 3 wrong attempts on ONE item reset Хүнд to Хялбар (attempt counting,
+//    decisions.md A1 bug). Now one item with 3 wrong attempts is one miss: hint -> example -> solution, level unchanged.
 { const p = P(); E.start(p, 'g7_eq'); const s = E.S(p, 'g7_eq'); s.lv = 3; const x = it(E.item(p));
   const a1 = E.answer(p, x, W), a2 = E.answer(p, x, W), a3 = E.answer(p, x, W);
-  ok(a1.act === 'hint' && a2.act === 'example' && a2.ex && a3.act === 'reset' && s.lv === 1, 'нэг бодлого: зөвлөгөө → жишээ → анхдагч руу'); }
-// 3. Хялбар түвшинд 3 алдаа → суурь сэдэв рүү, эзэмшвэл буцна
-{ const p = P(); E.start(p, 'g7_frac_div'); const s = E.S(p, 'g7_frac_div'); s.lv = 1; const x = it(E.item(p));
-  E.answer(p, x, W); E.answer(p, x, W); const a = E.answer(p, x, W);
-  ok(a.act === 'reset' && a.down && p.cur === a.down && p.stack[0] === 'g7_frac_div', 'Хялбар дээр 3 алдаа → суурь сэдэв: ' + (a.down && MP.byId[a.down].t));
-  ok(p.flags.some(f => f.id === 'g7_frac_div'), 'багшид дохио');
-  let last, n = 0; for (let i = 0; i < 30; i++) { last = E.answer(p, it(E.item(p)), R); n++; if (last.act === 'mastered') break; }
-  ok(n >= 9, 'суурь сэдвийг эзэмших хамгийн багадаа 9 цэвэр зөв (3 түвшин × 3): ' + n);
-  ok(last.act === 'mastered' && last.back === 'g7_frac_div' && p.cur === 'g7_frac_div' && E.S(p, 'g7_frac_div').lv === 1, 'суурийг эзэмшээд үндсэн сэдвийн анхдагч руу буцна'); }
-// 4. «Мэдэхгүй» ч алдаа гэж тоологдоно
-{ const p = P(); E.start(p, 'g7_eq'); E.S(p, 'g7_eq').lv = 2; const x = it(E.item(p)); E.answer(p, x, { ok: false, idk: true }); E.answer(p, x, { ok: false, idk: true }); const a = E.answer(p, x, { ok: false, idk: true });
-  ok(a.act === 'reset', '3 «Мэдэхгүй» → анхдагч'); }
+  ok(a1.act === 'hint' && a2.act === 'example' && a2.ex && a3.act === 'reveal' && s.lv === 3, 'one item, 3 wrong: hint -> example -> solution, stays Хүнд');
+  ok(JSON.stringify(s.w) === '["x"]', '3 wrong attempts on one item = 1 miss in the window: ' + JSON.stringify(s.w)); }
+// 3. Хялбар: 3 missed items -> prerequisite skill; mastering it brings the student back
+{ const p = P(); E.start(p, 'g7_frac_div'); const s = E.S(p, 'g7_frac_div'); s.lv = 1;
+  item(p, 3); item(p, 3); const a = item(p, 3);
+  ok(a.act === 'reset' && a.down && p.cur === a.down && p.stack[0] === 'g7_frac_div', 'Хялбар: 3 missed items -> prerequisite: ' + (a.down && MP.byId[a.down].t));
+  ok(p.flags.some(f => f.id === 'g7_frac_div'), 'teacher flag');
+  let last, n = 0; for (let i = 0; i < 30; i++) { last = E.answer(p, it(E.item(p)), R); n++; if (last.act === 'proficient') break; }
+  ok(n === 11, 'prerequisite to Чадварлаг: 2 faded (not clean) + 9 clean items (3 levels x 3): ' + n);
+  ok(last.act === 'proficient' && last.back === 'g7_frac_div' && p.cur === 'g7_frac_div' && E.S(p, 'g7_frac_div').lv === 1, 'prerequisite Чадварлаг -> back to the main skill at Хялбар');
+  ok(E.S(p, a.down).st === 'ok' && E.S(p, a.down).due > Date.now() && E.S(p, a.down).due - Date.now() <= 864e5, 'Хүнд finished -> Чадварлаг (ok), first review due within a day'); }
+// 4. CHANGED DELIBERATELY: «Мэдэхгүй» used to count as a miss (3 of them reset to Хялбар). Now it never does.
+{ const p = P(); E.start(p, 'g7_eq'); const s = E.S(p, 'g7_eq'); s.lv = 2; for (let i = 0; i < 6; i++) item(p, 3, { idk: true });
+  ok(s.lv === 2 && s.w.every(m => m === 'a'), '6 items answered «Мэдэхгүй»: no miss, no drop (' + JSON.stringify(s.w) + ')'); }
 // 5. Дараалсан 2 зөв → түвшин ахина, сарын тоолуур
 { const p = P(); E.start(p, 'g7_eq'); let a = E.answer(p, it(E.item(p)), R); a = E.answer(p, it(E.item(p)), R);
   ok(a.act === 'ok', '2 цэвэр зөв хангалтгүй (эзэмшлийн магадлал + 3 зөв)'); a = E.answer(p, it(E.item(p)), R);
@@ -39,12 +44,12 @@ const it = p => ({ p, tries: 0, help: 0, t0: Date.now() - 9000 });
 // 7. Хуучин өгөгдлийн шилжилт
 { localStorage._s['mathchin.v1'] = JSON.stringify({ v: 1, profs: { a: { id: 'a', name: 'A', gr: 5, sk: {}, log: [{ ok: true, m: 'l' }, { ok: false, m: 'l' }] } }, cur: 'a' });
   const s = E.load(); ok(s.auth && s.set.month === 2400 && s.profs.a.tot === 1 && s.profs.a.cnt, 'хуучин өгөгдөл шинэ бүтэц рүү шилжинэ'); }
-// 8. Алдааны дараа pk буурч, илүү олон зөв шаардана
-{ const p = P(); E.start(p, 'g7_eq'); E.answer(p, it(E.item(p)), R); E.answer(p, it(E.item(p)), R); const x = it(E.item(p)); E.answer(p, x, W); E.answer(p, x, R);
-  let n = 0, a; do { a = E.answer(p, it(E.item(p)), R); n++; } while (a.act !== 'levelup' && n < 10); ok(n >= 3, 'алдсаны дараа дахин 3+ цэвэр зөв: ' + n); }
-// 9. 3 алдаа → онолын хичээл, «хагас бодсон» жишээ 2 → 1 → 0
-{ const p = P(); E.start(p, 'g7_eq'); E.S(p, 'g7_eq').lv = 2; const x = it(E.item(p)); E.answer(p, x, W); E.answer(p, x, W); const a = E.answer(p, x, W);
-  ok(a.lesson === 'g7_eq', '3 алдаа → онолын хичээл'); ok(E.item(p).fade === 2 && E.item(p).fade === 1 && E.item(p).fade === 0, 'хагас бодсон жишээ 2 → 1 → 0'); }
+// 8. CHANGED: ✓✓✗✓✓ levels up (one miss is not a reset; the old rule needed 3 more clean answers after the miss)
+{ const p = P(); E.start(p, 'g7_eq'); item(p, 0); item(p, 0); item(p, 1); const need = E.need(p, 'g7_eq');
+  let n = 0, a; do { a = E.answer(p, it(E.item(p)), R); n++; } while (a.act !== 'levelup' && n < 10); ok(n === 2 && need.need === 2 && need.next === 2, 'after ✓✓✗ two clean items level up, E.need said ' + need.need + ': ' + n); }
+// 9. Хялбар, 3 missed items without a prerequisite -> lesson, then faded examples 2 -> 1 -> 0
+{ const p = E.newProf('T', 3, []); E.start(p, 'g3_mult'); const s = E.S(p, 'g3_mult'); p.stack = ['a', 'b', 'c', 'd']; item(p, 3); item(p, 3); const a = item(p, 3);
+  ok(a.act === 'reset' && a.lesson === 'g3_mult', 'Хялбар: 3 missed items -> lesson'); ok(E.item(p).fade === 2 && E.item(p).fade === 1 && E.item(p).fade === 0, 'faded examples 2 -> 1 -> 0'); }
 // 10. Хичээлийн жилийн хуваарь
 { const Y = MP.Year, L = Y.list(4); ok(L.length === 28 && L[0].c <= L[L.length - 1].c, '4-р анги 28 сэдэв, кодын дарааллаар');
   const dec = new Date(2026, 11, 11).getTime(); const pl = Y.plan(4, dec); ok(pl.cur >= 8 && pl.cur <= 13, '12/11-нд 4-р анги ~' + (pl.cur + 1) + '-р сэдэв: ' + L[pl.cur].t);

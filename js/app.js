@@ -480,7 +480,7 @@ V.diag = function () {
   selAct(); const f = app.querySelector('input.in'); f && f.focus({ preventScroll: true });
   act.say = () => Tu.speak(Tu.plain(it.q));
   const next = res => { E.diagAnswer(p, it, res, Date.now() - t0); save(); mem.dItem = null; MP.Snd.pop(); V.diag(); };
-  act.submit = () => { const res = MP.check(it, readIn(it)); if (res.bad) { $('#fb').innerHTML = `<p class="fb">${res.msg}</p>`; return; } next(res); };
+  act.submit = () => { const res = MP.check(it, readIn(it)); if (res.bad) { if (res.fmt && E.fmtNote(p, it)) save(); $('#fb').innerHTML = `<p class="fb">${res.msg}</p>`; return; } next(res); };
   act.idk = () => next({ ok: false, idk: true });
 };
 
@@ -592,7 +592,7 @@ function practice(mode) {
     if (a.act === 'reveal') { const extra = (a.forgot ? FORGOT : '') + boostT + (a.challenge ? '<p>Сорилт хүнд байх ёстой. Бодолтоос нь суралцаад дахин оролдоорой.</p>' : '');
       return finish(['ex', `<b>${esc(it.idk && !a.mix ? 'Зүгээр ээ. Хамтдаа харъя.' : 'Энэ бодлогын бодолтыг харъя.')}</b>${mis ? `<p>Анхаарах: ${mis}</p>` : ''}${sv(q, sk, true)}${extra}<p>Дараагийн бодлогод ашиглаарай.</p>`], !a.mix); }
   };
-  act.submit = () => { if (it.done) return; const v = readIn(q); const res = MP.check(q, v); if (res.bad) { fb('', res.msg); return; } it.idk = false; it.last = Array.isArray(v) ? v.join(', ') : q.type === 'mc' && v != null ? MP.strip(q.opts[v].h) : String(v); const before = E.month(p, st.set.month).n; handle(E.answer(p, it, res), before); Tu.changed(); };
+  act.submit = () => { if (it.done) return; const v = readIn(q); const res = MP.check(q, v); if (res.bad) { if (res.fmt && E.fmtNote(p, q)) save(); fb('', res.msg); return; } it.idk = false; it.last = Array.isArray(v) ? v.join(', ') : q.type === 'mc' && v != null ? MP.strip(q.opts[v].h) : String(v); const before = E.month(p, st.set.month).n; handle(E.answer(p, it, res), before); Tu.changed(); };
   act.idk = () => { if (it.done) return; it.idk = true; it.last = 'Мэдэхгүй'; const before = E.month(p, st.set.month).n; handle(E.answer(p, it, { ok: false, idk: true }), before); Tu.changed(); };
 }
 /* «Хагас бодсон» жишээ: онолын хичээлийн дараах эхний 2 бодлогод эхний алхмуудыг үзүүлнэ (faded worked examples) */

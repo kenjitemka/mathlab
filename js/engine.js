@@ -366,7 +366,12 @@ E.logPush = (pr, l) => { pr.log.push(l); if (pr.log.length > LOGTRIG) { if (!isO
 E.aggRows = pr => !isObj(pr.logAgg) ? [] : Object.keys(pr.logAgg).map(key => { const r = pr.logAgg[key], a = key.split('|'), m = a.pop(), d = +a.shift();
   return { d, id: a.join('|'), m, c: r[0], ok: r[1], tr: r[2], nb: r[3], h: r[4], i: r[5], f: r[6], nt: r[7], ms: r[8], k: r[9] }; });
 // Lifetime count of log entries whose mode is not `excl`, and how many of them used help (raw + aggregated).
-E.logTally = function (pr, excl) { let n = 0, help = 0; pr.log.forEach(l => { if (l.m !== excl) { n++; if (l.help) help++; } }); E.aggRows(pr).forEach(r => { if (r.m !== excl) { n += r.c; help += r.h; } }); return { n, help }; };
+E.logTally = function (pr, excl) { let n = 0, help = 0; pr.log.forEach(l => { if (l.m !== excl && l.m !== 'f') { n++; if (l.help) help++; } }); E.aggRows(pr).forEach(r => { if (r.m !== excl && r.m !== 'f') { n += r.c; help += r.h; } }); return { n, help }; };
+/* A format nudge (MP.check: right value, wrong form, e.g. an unreduced fraction) is not an attempt: it never reaches E.answer
+   and leaves mastery alone. It is logged once per item as { m: 'f', ok: null, k: 'not' } so teacher error statistics still
+   show "did not simplify"; every attempt counter skips m 'f'. Returns true when a note was written. */
+const noted = new WeakSet();
+E.fmtNote = function (pr, p) { if (!isObj(p) || !p.id || noted.has(p)) return false; noted.add(p); E.logPush(pr, { t: now(), id: p.id, lv: p.lv, ok: null, k: 'not', m: 'f', ms: 0 }); return true; };
 E.newProf = function (name, gr, interests) {
   return { id: 'p' + now().toString(36) + Math.random().toString(36).slice(2, 5), name: String(name).slice(0, 30), gr, interests: interests || [], created: now(),
     sk: {}, seen: {}, stack: [], probe: null, cur: null, diags: [], dg: null, log: [], flags: [], refl: [], att: [], last: now(), cnt: {}, tot: 0, pet: null, pin: null, ppin: null, goal: { daily: 0, days: [] }, opt: {}, pts: 0, ptsAll: 0 };
@@ -477,20 +482,20 @@ E.mpct = (pr, id) => { const s = pr.sk[id]; if (!s) return 0; if (s.st === 'mast
 const CAP = 300000;
 E.timeStats = function (pr, since) { // o is keyed by stored log ids, so it has no prototype ('__proto__' stays an ordinary key)
   const o = Object.create(null); pr.log.forEach(l => { if (!l.id || (since && l.t < since)) return; const x = o[l.id] = o[l.id] || { id: l.id, ms: 0, n: 0, ok: 0, bad: 0, help: 0, les: 0, d: 0, idk: 0, k: {} };
-    x.ms += Math.min(l.ms || 0, CAP); if (l.m === 't') { x.les++; return; } if (l.m === 'd') x.d++; x.n++;
+    x.ms += Math.min(l.ms || 0, CAP); if (l.m === 't') { x.les++; return; } if (l.m === 'f') { x.k.not = (x.k.not || 0) + 1; return; } if (l.m === 'd') x.d++; x.n++;
     if (l.ok) { x.ok++; x.bad += l.try || 0; } else { x.bad++; if (l.idk || l.k === 'unk') x.idk++; } if (l.k) x.k[l.k] = (x.k[l.k] || 0) + 1; if (l.help) x.help++; });
   // Compacted rows are keyed by their day start: `since` is exact on day/week/month boundaries; a mid-day `since` leaves out that whole day's compacted rows.
   E.aggRows(pr).forEach(r => { if (!r.id || (since && r.d < since)) return; const x = o[r.id] = o[r.id] || { id: r.id, ms: 0, n: 0, ok: 0, bad: 0, help: 0, les: 0, d: 0, idk: 0, k: {} };
-    x.ms += r.ms; if (r.m === 't') { x.les += r.c; return; } if (r.m === 'd') x.d += r.c; x.n += r.c; x.ok += r.ok; x.bad += r.tr + r.nb; x.idk += r.i; x.help += r.h;
+    x.ms += r.ms; if (r.m === 't') { x.les += r.c; return; } if (r.m === 'f') { x.k.not = (x.k.not || 0) + r.c; return; } if (r.m === 'd') x.d += r.c; x.n += r.c; x.ok += r.ok; x.bad += r.tr + r.nb; x.idk += r.i; x.help += r.h;
     Object.keys(r.k).forEach(k => { x.k[k] = (x.k[k] || 0) + r.k[k]; }); });
   return Object.values(o).map(x => Object.assign(x, { avg: x.n ? x.ms / x.n : 0, acc: x.n ? Math.round(x.ok / (x.ok + x.bad || 1) * 100) : 0 })).sort((a, b) => b.ms - a.ms);
 };
 E.totalMs = (pr, since) => pr.log.reduce((a, l) => a + (!since || l.t >= since ? Math.min(l.ms || 0, CAP) : 0), 0) + E.aggRows(pr).reduce((a, r) => a + (!since || r.d >= since ? r.ms : 0), 0);
 /* Хаана гацаж байгааг шинжлэх: давамгай алдааны төрөл, удаашрал (өөрийнхөө дундаж хугацаанаас 1.8 дахин урт) */
 E.insight = function (pr, id) {
-  const L = pr.log.filter(l => l.id === id && l.m !== 't'); const c = {}; L.forEach(l => { if (!l.ok && l.k) c[l.k] = (c[l.k] || 0) + 1; });
+  const L = pr.log.filter(l => l.id === id && l.m !== 't' && l.m !== 'f'); const c = {}; pr.log.forEach(l => { if (l.id === id && l.m !== 't' && !l.ok && l.k) c[l.k] = (c[l.k] || 0) + 1; });
   let n = L.length, tms = L.reduce((a, l) => a + Math.min(l.ms || 0, CAP), 0), idk = L.filter(l => l.idk || l.k === 'unk').length, les = pr.log.filter(l => l.id === id && l.m === 't').length;
-  E.aggRows(pr).forEach(r => { if (r.id !== id) return; if (r.m === 't') { les += r.c; return; } n += r.c; tms += r.ms; idk += r.i; Object.keys(r.k).forEach(k => { c[k] = (c[k] || 0) + r.k[k]; }); }); // r.k only counts wrong answers (correct ones carry k: null)
+  E.aggRows(pr).forEach(r => { if (r.id !== id) return; if (r.m === 't') { les += r.c; return; } if (r.m === 'f') { c.not = (c.not || 0) + r.c; return; } n += r.c; tms += r.ms; idk += r.i; Object.keys(r.k).forEach(k => { c[k] = (c[k] || 0) + r.k[k]; }); }); // r.k only counts wrong answers (correct ones carry k: null)
   const top = Object.entries(c).filter(e => e[0] !== 'unk').sort((a, b) => b[1] - a[1])[0]; const avg = n ? tms / n : 0;
   // The median of recent correct answers is a speed baseline; recent raw entries are enough for it.
   const all = pr.log.filter(l => l.ok && l.m === 'l').map(l => Math.min(l.ms || 0, CAP)).sort((a, b) => a - b), med = all.length >= 8 ? all[all.length >> 1] : 40000;
@@ -610,7 +615,7 @@ function drop(pr, id, s, err, k) {
   const R = E.RULES; if (!dropOk(wOf(s))) return null;
   k = k || (err && err.k) || 'unk'; s.w = []; s.run = 0; s.nl = 0; s.err = 0;
   if (s.lv > 1) { s.lv--; s.pk = BK.pReset; s.dn = 1; return { act: 'down', err, k, lv: s.lv }; }
-  s.fails++; const recent = pr.log.slice(-12).filter(l => !l.ok && l.k === k && l.id === id).length;
+  s.fails++; const recent = pr.log.slice(-12).filter(l => !l.ok && l.k === k && l.id === id && l.m !== 'f').length;
   if (s.fails >= 3 || recent >= 3) flag(pr, id, s.fails >= 3 ? 'Олон удаа гацсан' : k === 'unk' ? 'Дараалан буруу эсвэл «Мэдэхгүй»' : `Нэг төрлийн алдаа давтагдаж байна: ${MP.K[k]}`);
   const pre = pickPre(pr, id, err);
   if (pre && pr.stack.length < R.stackMax) { pr.stack.push(id); pr.cur = pre; const q = S(pr, pre); q.st = 'learn'; q.lv = 1; q.run = 0; q.err = 0; q.pk = BK.pReset; q.nl = 0; q.w = []; pr.fade = { id: pre, n: 2 }; flag(pr, id, 'Хялбар түвшинд олон бодлого алдаад суурь сэдэв рүү буцсан'); return { act: 'reset', err, k, down: pre, lesson: pre }; }
@@ -665,7 +670,9 @@ E.challengeItems = function (pr) {
   }
   const out = pr.mix.q.map(([id, lv, ix], i) => { const b = E.bank(id, lv), src = b[ix]; if (!src) return null; const p = Object.assign({}, src); p.mode = 'mix'; p.mi = i; return p; });
   if (!out.includes(null)) return out;
-  // An item no longer exists (content update, bad import): drop that run instead of locking the review for the day.
+  // An item no longer exists (content update, bad import): judge what was answered (E.challengeFinish: only fully answered
+  // skills change), then drop that run instead of locking the review for the day.
+  if (pr.mix.r.length) E.challengeFinish(pr);
   delete pr.mix; return av.resume ? E.challengeItems(pr) : null;
 };
 function mixAnswer(pr, it, res, s, ms) {
@@ -702,7 +709,7 @@ function flag(pr, id, why) { const f = pr.flags.find(x => x.id === id && !x.done
 
 /* ---------- сэдлийн дохио, долоо хоногийн харьцуулалт ---------- */
 E.signals = function (pr) {
-  const L = pr.log.slice(-10), out = [];
+  const L = pr.log.filter(l => l.m !== 'f').slice(-10), out = [];
   if (L.length >= 5 && L.filter(l => !l.ok && l.ms < E.RULES.fastMs).length >= 3) out.push('fast');
   if (L.length >= 4 && L.slice(-4).every(l => !l.ok)) out.push('stuck');
   if (L.filter(l => l.idk).length >= 4) out.push('idk');
@@ -712,11 +719,12 @@ E.signals = function (pr) {
 const dayStart = t => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
 const weekStart = t => { const d = new Date(dayStart(t)); const w = (d.getDay() + 6) % 7; return d.getTime() - w * DAY; };
 E.dayStart = dayStart; E.weekStart = weekStart;
-E.today = pr => { const a = dayStart(now()); return pr.log.filter(l => l.t >= a && l.m !== 'd' && l.m !== 't').length + E.aggRows(pr).reduce((s, r) => s + (r.d >= a && r.m !== 'd' && r.m !== 't' ? r.c : 0), 0); };
+const att = m => m !== 'd' && m !== 't' && m !== 'f'; // counted as practice: not diagnostic, lesson or format note
+E.today = pr => { const a = dayStart(now()); return pr.log.filter(l => l.t >= a && att(l.m)).length + E.aggRows(pr).reduce((s, r) => s + (r.d >= a && att(r.m) ? r.c : 0), 0); };
 E.week = function (pr, off) {
-  const a = weekStart(now()) - (off || 0) * 7 * DAY, b = a + 7 * DAY; const L = pr.log.filter(l => l.t >= a && l.t < b && l.m !== 'd' && l.m !== 't');
+  const a = weekStart(now()) - (off || 0) * 7 * DAY, b = a + 7 * DAY; const L = pr.log.filter(l => l.t >= a && l.t < b && att(l.m));
   let first = L.filter(l => l.ok && !l.try && !l.help).length, done = L.length, help = L.filter(l => l.help).length; const D = new Set(L.map(l => dayStart(l.t)));
-  E.aggRows(pr).forEach(r => { if (r.d < a || r.d >= b || r.m === 'd' || r.m === 't') return; first += r.f; done += r.c; help += r.h; D.add(r.d); });
+  E.aggRows(pr).forEach(r => { if (r.d < a || r.d >= b || !att(r.m)) return; first += r.f; done += r.c; help += r.h; D.add(r.d); });
   const days = D.size; const mast = Object.values(pr.sk).filter(s => s.mast >= a && s.mast < b).length;
   return { done, first, acc: done ? Math.round(first / done * 100) : 0, days, mast, help };
 };

@@ -152,4 +152,23 @@ for (const f of fs.readdirSync(FIX).filter(f => f.endsWith('.json') && f !== 'ho
   { const p = E.newProf('T', 7, []), s = E.S(p, 'g7_eq'); Object.assign(s, { st: 'ok', box: 2, due: 1 }); item(p, 2, { mode: 'review' }); s.due = 1; item(p, 2, { mode: 'review' });
     ok(s.box === 1 && s.mk === 3, 'b: two review misses from box 2 -> box 1 (not 0), make-up set owed'); }
 }
+// 11. CTO final nits: format nudges are logged as error kinds only; a resumed run that lost an item is judged first.
+{ const g7 = Object.keys(MP.byId).filter(id => MP.byId[id].gr === 7 && !MP.byId[id].el && E.bank(id, 3).length >= 2).slice(0, 3);
+  // A resumed run whose unanswered item no longer exists: answered skills are judged (only fully answered ones change).
+  { const p = prof(7, g7); E.challengeItems(p); p.mix.q.sort((u, v) => (u[0] < v[0] ? -1 : u[0] > v[0] ? 1 : 0)); E.challengeItems(p).slice(0, 3).forEach(x => E.answer(p, it(x), W));
+    const A = p.mix.q[0][0], B = p.mix.q[2][0], old = p.mix; p.mix.q[5][2] = 99999; const its = E.challengeItems(p);
+    ok(old.done && E.S(p, A).st === 'learn' && E.S(p, B).st === 'ok', `lost item: run judged before it is dropped (A ${E.S(p, A).st}, B ${E.S(p, B).st}, done ${!!old.done})`);
+    ok(its === null || p.mix !== old, 'lost item: the judged run is not resumed'); }
+  // The unreduced-fraction nudge: k 'not' in the log for teachers, no attempt, no miss, no mastery change.
+  { const [p, s] = learner(4, 'g4_mixed', 2); const q = E.item(p), id = q.id;
+    const snap = JSON.stringify(s), n0 = E.logTally(p, 't').n, today0 = E.today(p);
+    const r = E.fmtNote(p, q); E.fmtNote(p, q);
+    const ts = E.timeStats(p).find(x => x.id === id) || { n: 0, k: {} };
+    ok(r && p.log.filter(l => l.k === 'not').length === 1, 'nudge: one k:not entry per item, repeats are not logged again');
+    ok(E.logTally(p, 't').n === n0 && E.today(p) === today0 && ts.n === 0 && ts.k.not === 1, `nudge: not an attempt (tally ${E.logTally(p, 't').n}, today ${E.today(p)}, n ${ts.n}) but counted as k.not (${ts.k.not})`);
+    ok(JSON.stringify(s) === snap, 'nudge: skill state (mastery, window, level) unchanged');
+    ok(E.errProfile(p).some(e => e[0] === 'not') && E.insight(p, id).k === 'not' && E.insight(p, id).n === 0, 'nudge: teacher error stats show did-not-simplify');
+    for (let i = 0; i < 4; i++) E.fmtNote(p, Object.assign({}, q)); ok(!E.signals(p).includes('stuck'), 'nudge: never a "stuck" signal');
+    E.compact(p, 1, 2); const ag = E.timeStats(p).find(x => x.id === id); ok(ag && ag.n === 0 && ag.k.not === 5 && E.logTally(p, 't').n === n0, 'nudge: compacted notes keep k.not, still no attempts'); }
+}
 console.log(`mastery: ${total} assertions, ${bad} failed`); process.exit(bad ? 1 : 0);

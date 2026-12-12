@@ -119,6 +119,26 @@ for (const [fx, json] of fixtures.filter(f => f[0] !== 'hostile')) {
 { const pf = fixtures.find(f => f[0] === 'pets-full'); const kinds = new Set(Object.values(JSON.parse(pf[1]).profs).map(p => p.pet.kind));
   ok(kinds.size === 6, 'pets-full contains all six pet kinds'); }
 
+// 4. Mixed review «Холимог давтлага» end to end: entry card on home, a run of 6 items without hints, results applied once.
+{ const mp = JSON.parse(fixtures.find(f => f[0] === 'mid-practice')[1]), p = mp.profs.p1x, D = 864e5;
+  ['g7_eq', 'g6_ratio', 'g7_int'].forEach(id => { p.sk[id] = Object.assign({ st: 'ok', lv: 3, run: 0, err: 0, n: 9, ok: 9, fails: 0, box: 0, due: H.NOW + D, k: {}, mast: 0, pk: 0.9, nl: 0 }, { okT: H.NOW - 2 * D }); });
+  const c = boot(JSON.stringify(mp), { role: 'student', id: 'p1x', t: H.NOW }, '#home');
+  const click = a => (c.dom.app()._L.click || []).forEach(f => f({ target: { closest: s => (s === '[data-a]' ? { dataset: { a } } : null) }, preventDefault() { } }));
+  let r = render(c, 'home'); ok(!r.err && /data-h="mix"/.test(r.html) && /Холимог давтлага/.test(r.html), 'mix: home shows the entry card when 3 skills are proficient for a day');
+  r = render(c, 'mix'); ok(!r.err && /Холимог давтлага · 1\/6/.test(r.html) && !/E\.mpct|% эзэмшил/.test(r.html), 'mix: run starts at item 1/6 ' + (r.err ? r.err.message : ''));
+  let n = 0; for (let i = 0; i < 6; i++) { click('idk'); n += /Энэ бодлогын бодолтыг харъя/.test(c.dom.els['#fb'] ? c.dom.els['#fb'].innerHTML : '') ? 1 : 0; click('next'); }
+  const html = c.dom.app().innerHTML, st = JSON.parse(c.store['mathchin.v1']), q = st && st.profs.p1x;
+  ok(/Холимог давтлага дууслаа/.test(html) && n === 6, `mix: six final answers, then the result card (${n})`);
+  ok(q && q.mix && q.mix.done && q.mix.r.join('') === '000000' && ['g7_eq', 'g6_ratio', 'g7_int'].every(id => q.sk[id].st === 'learn' && q.sk[id].lv === 3), 'mix: 0/2 on each proficient skill -> back to Хүнд practice, saved');
+  r = render(c, 'home'); ok(!r.err && !/data-h="mix"/.test(r.html), 'mix: once a day, no entry card after the run');
+  r = render(c, 'mix'); ok(!r.err && /хийгдсэн|дууслаа/.test(c.dom.app().innerHTML), 'mix: reopening today shows that it is done'); }
+
+// 5. Practice header: the exact counter from E.need in grade-dependent words, no BKT % for the student, hint pre-warning.
+for (const [gr, re] of [[7, /(Дунд шат|Хүнд шат|Чадварлаг) хүртэл: \d+ зөв/], [5, /Дахиад \d+ бодлогыг өөрөө зөв бод → (Дунд шат|Хүнд шат|Чадварлаг)/]]) {
+  const mp = JSON.parse(fixtures.find(f => f[0] === 'mid-practice')[1]); mp.profs.p1x.gr = gr;
+  const c = boot(JSON.stringify(mp), { role: 'student', id: 'p1x', t: H.NOW }, '#home'); const r = render(c, 'learn');
+  ok(!r.err && re.test(r.html) && !/% эзэмшил|class="errs"/.test(r.html) && /id="hw"/.test(r.html), `learn header for grade ${gr}: counter ${re}, no %, hint pre-warning ${r.err ? r.err.message : ''}`); }
+
 console.log(`ui smoke: ${fixtures.length} fixtures, ${ROLES.length} roles, ${VIEWS.length} routable views; ${renders} renders (student/parent iterate every profile), ${total} assertions, ${bad} failed`);
 console.log('distinct views each role really renders (not redirected):', ROLES.map(r => `${r}=${direct[r].size}`).join(' '), '| redirected renders (disallowed pairs, only checked for no-throw):', ROLES.map(r => `${r}=${redirected[r]}`).join(' '));
 console.log('views:', VIEWS.join(' '));

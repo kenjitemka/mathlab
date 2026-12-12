@@ -178,6 +178,23 @@ for (const [gr, re] of [[7, /(Дунд шат|Хүнд шат|Чадварлаг
   ok(/class="mgrid"/.test(r.html) && !/class="mgrid stack"|class="stack mgrid"/.test(r.html) && /<button class="mg-c" data-a="cell"[^>]*><i class="sq l\d" role="img" aria-label="[^"]+: [^"]+/.test(r.html), 'teacher: student x topic grid with labelled, tappable cells');
   ok(!/tag gap[^>]*var\(--red|--red/.test(r.html), 'teacher: no red in the markup'); }
 
+// 7. Answer keypad (plan step 7, decisions.md C): parse cases, equal-value forms are a format nudge, the pad on touch screens.
+{ const mp = fixtures.find(f => f[0] === 'mid-practice')[1]; boot(mp, { role: 'student', id: 'p1x', t: H.NOW }, '#home'); const MPc = globalThis.MP, v = s => MPc.pval(MPc.parse(s));
+  ok(v('−6') === -6 && v('-6') === -6 && v('2,5') === 2.5 && v('2.5') === 2.5 && v('1/2') === 0.5 && v('1 1/2') === 1.5 && v('−1 1/2') === -1.5 && v(' 3 / 4 ') === 0.75, 'parse: −6, 2,5, 2.5, 1/2, 1 1/2, −1 1/2');
+  const num = { type: 'num', ans: 2.5 }, fr = { type: 'frac', ans: [1, 2] }, mx = { type: 'frac', ans: [3, 2], form: 'mixed' }, im = { type: 'frac', ans: [3, 2], form: 'improper' }, fo = { type: 'frac', ans: [1, 2], fracOnly: true };
+  ok(MPc.check(num, '2,5').ok && MPc.check(num, '5/2').ok && MPc.check({ type: 'num', ans: -6 }, '−6').ok && MPc.check(fr, '1/2').ok && MPc.check(mx, '1 1/2').ok, 'check: comma decimal, minus sign, fraction and mixed number accepted');
+  const nudge = r => r.bad === true && typeof r.msg === 'string' && r.msg.length > 10;
+  ok(nudge(MPc.check(fr, '2/4')) && nudge(MPc.check(mx, '3/2')) && nudge(MPc.check(im, '1 1/2')) && nudge(MPc.check(fo, '0,5')), 'check: equal value in another form is a format nudge, not a miss');
+  ok(MPc.check(fr, '1/3').ok === false && !MPc.check(fr, '1/3').bad, 'check: a different value is still a miss'); }
+for (const coarse of [true, false]) {
+  const mp = JSON.parse(fixtures.find(f => f[0] === 'mid-practice')[1]); const c = boot(JSON.stringify(mp), { role: 'student', id: 'p1x', t: H.NOW }, '#home');
+  const mm = globalThis.matchMedia; globalThis.matchMedia = q => ({ matches: coarse && /pointer:\s*coarse/.test(q), addEventListener() { } });
+  let r = null, n = 0; for (let t = 0; t < 12 && n < 1; t++) { r = render(c, 'learn'); if (/<input class="in"/.test(r.html)) n++; } globalThis.matchMedia = mm;
+  if (!n) { ok(false, 'keypad: no typed-answer item found'); continue; }
+  const keys = (r.html.match(/<button type="button" class="kp-k[^"]*" data-kp="[^"]*" aria-label="[^"]+">/g) || []).length, ims = (r.html.match(/inputmode="([^"]+)"/g) || []);
+  if (coarse) ok(/class="kp" role="group" aria-label="[^"]+"/.test(r.html) && keys === 15 && ['−', ',', '/', ' ', 'bs'].every(k => r.html.includes(`data-kp="${k}"`)) && ims.every(x => x === 'inputmode="none"'), `keypad on a touch screen: 15 labelled keys, phone keyboard off (${keys}, ${ims})`);
+  else ok(!/class="kp"/.test(r.html) && ims.every(x => x !== 'inputmode="none"'), 'keypad: not shown with a fine pointer; native inputmode kept');
+}
 console.log(`ui smoke: ${fixtures.length} fixtures, ${ROLES.length} roles, ${VIEWS.length} routable views; ${renders} renders (student/parent iterate every profile), ${total} assertions, ${bad} failed`);
 console.log('distinct views each role really renders (not redirected):', ROLES.map(r => `${r}=${direct[r].size}`).join(' '), '| redirected renders (disallowed pairs, only checked for no-throw):', ROLES.map(r => `${r}=${redirected[r]}`).join(' '));
 console.log('views:', VIEWS.join(' '));

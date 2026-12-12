@@ -412,11 +412,26 @@ function studentHome() {
 /* ---------- бодлого зурах, хариу унших, алхамтай бодолт ---------- */
 /* Accessible name of a problem figure; the stub DOM of the tests has no <template>, so fall back to a plain label. */
 const figLabel = fig => { try { return (Tu.figText(fig) || 'Бодлогын зураг').replace(/\s*\n+\s*/g, '. '); } catch (e) { return 'Бодлогын зураг'; } };
+/* On-screen answer keypad for touch screens (decisions.md C): digits, «−», «,», «/», space, ⌫. The native field stays, so a
+   physical keyboard still types into it; inputmode="none" keeps the phone's own keyboard closed while the pad is shown. */
+const KP = [['1'], ['2'], ['3'], ['⌫', 'bs', 'Арилгах'], ['4'], ['5'], ['6'], ['/', '/', 'Бутархайн зураас'], ['7'], ['8'], ['9'], [',', ',', 'Аравтын таслал'], ['−', '−', 'Хасах тэмдэг'], ['0'], ['Зай', ' ', 'Зай авах']];
+const KP_H = '<div class="kp" role="group" aria-label="Хариу бичих товчлуур">' + KP.map(([g, k, l]) => '<button type="button" class="kp-k' + (k === ' ' ? ' kp-sp' : k === 'bs' ? ' kp-bs' : '') + '" data-kp="' + (k || g) + '" aria-label="' + (l || g) + '">' + g + '</button>').join('') + '</div>';
+const padOn = () => { try { return matchMedia('(pointer: coarse)').matches; } catch (e) { return false; } };
+let kpIn = null; // the answer field the pad writes into: the last one that had focus
+app.addEventListener('focusin', e => { if (e.target.matches && e.target.matches('input.in')) kpIn = e.target; });
+app.addEventListener('pointerdown', e => { if (e.target.closest && e.target.closest('.kp')) e.preventDefault(); }); // keep focus and caret in the field
+app.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-kp]'); if (!b) return; e.preventDefault();
+  const ins = [...app.querySelectorAll('input.in')], f = ins.includes(kpIn) ? kpIn : ins[0]; if (!f || f.disabled) return;
+  const v = f.value, a = f.selectionStart == null ? v.length : f.selectionStart, z = f.selectionEnd == null ? a : f.selectionEnd, k = b.dataset.kp;
+  const [nv, c] = k === 'bs' ? (a !== z ? [v.slice(0, a) + v.slice(z), a] : [v.slice(0, Math.max(0, a - 1)) + v.slice(a), Math.max(0, a - 1)]) : [v.slice(0, a) + k + v.slice(z), a + k.length];
+  f.value = nv.slice(0, 40); f.focus({ preventScroll: true }); try { f.setSelectionRange(c, c); } catch (er) { /* not every input type keeps a caret */ }
+  f.dispatchEvent(new Event('input', { bubbles: true })); });
 function itemHTML(p, o) {
-  o = o || {}; let a = '';
+  o = o || {}; let a = ''; const pad = !o.noAns && p.type !== 'mc' && padOn();
   if (p.type === 'mc') a = `<div class="opts" role="group" aria-label="Хариултын сонголт">${p.opts.map((x, i) => `<button class="opt" data-a="sel" data-i="${i}" aria-pressed="false"><span class="ol">${'АБВГД'[i]}</span><span>${x.h}</span></button>`).join('')}</div>`;
-  else if (p.type === 'fields') a = `<div class="ans">${p.fs.map((f, i) => `<label class="fl"><span>${f.l || ''} =</span><input class="in" data-i="${i}" inputmode="decimal" autocomplete="off" aria-label="${MP.strip(f.l || 'хариу')}"></label>`).join('')}${p.unit ? `<span class="u">${/* sink-ok: generated problem markup */ p.unit}</span>` : ''}</div>`;
-  else a = `<div class="ans"><input class="in" inputmode="${p.type === 'frac' ? 'text' : 'decimal'}" autocomplete="off" aria-label="Хариу" placeholder="${p.type === 'frac' ? '3/4 эсвэл 1 1/2' : 'Хариу'}">${p.unit ? `<span class="u">${/* sink-ok: generated problem markup */ p.unit}</span>` : ''}</div>${p.type === 'frac' ? '<p class="sm mut hint-in">Бутархайг 3/4, холимог бутархайг 1 1/2 гэж бичнэ.</p>' : ''}`;
+  else if (p.type === 'fields') a = `<div class="ans">${p.fs.map((f, i) => `<label class="fl"><span>${f.l || ''} =</span><input class="in" data-i="${i}" inputmode="${pad ? 'none' : 'decimal'}" autocomplete="off" aria-label="${MP.strip(f.l || 'хариу')}"></label>`).join('')}${p.unit ? `<span class="u">${/* sink-ok: generated problem markup */ p.unit}</span>` : ''}</div>`;
+  else a = `<div class="ans"><input class="in" inputmode="${pad ? 'none' : p.type === 'frac' ? 'text' : 'decimal'}" autocomplete="off" aria-label="Хариу" placeholder="${p.type === 'frac' ? '3/4 эсвэл 1 1/2' : 'Хариу'}">${p.unit ? `<span class="u">${/* sink-ok: generated problem markup */ p.unit}</span>` : ''}</div>${p.type === 'frac' ? '<p class="sm mut hint-in">Бутархайг 3/4, холимог бутархайг 1 1/2 гэж бичнэ.</p>' : ''}`;
+  if (pad) a += KP_H;
   return `<div class="q">${/* sink-ok: generated problem markup */ p.q}</div>${p.fig ? `<div class="fig" role="img" aria-label="${esc(figLabel(p.fig))}">${/* sink-ok: generated problem markup */ p.fig}</div>` : ''}${o.noAns ? '' : a}`;
 }
 function readIn(p) { if (p.type === 'mc') return mem.sel; const ins = [...app.querySelectorAll('input.in')]; return p.type === 'fields' ? ins.map(x => x.value) : (ins[0] ? ins[0].value : ''); }
@@ -542,7 +557,7 @@ function practice(mode) {
   act.pet = () => openPet();
   const fb = (cls, html) => { $('#fb').innerHTML = `<div class="fb ${cls} pop">${html}</div>`; };
   if (autoH) fb('ex', autoH);
-  const finish = (html, failed, label) => { it.done = true; mem.sess.n++; if (mode === 'review') mem.sess.rev = (mem.sess.rev || 0) + 1; $('#btns').innerHTML = `<button class="btn cta" data-a="next" id="nx">${label || 'Дараагийн бодлого'}</button>`; fb(html[0], html[1] + (failed ? signals() : '')); $('#nx').focus({ preventScroll: true }); app.querySelectorAll('input.in').forEach(x => x.disabled = true); Tu.changed(); };
+  const finish = (html, failed, label) => { it.done = true; mem.sess.n++; if (mode === 'review') mem.sess.rev = (mem.sess.rev || 0) + 1; $('#btns').innerHTML = `<button class="btn cta" data-a="next" id="nx">${label || 'Дараагийн бодлого'}</button>`; fb(html[0], html[1] + (failed ? signals() : '')); $('#nx').focus({ preventScroll: true }); app.querySelectorAll('input.in').forEach(x => x.disabled = true); app.querySelectorAll('.kp').forEach(x => x.remove()); Tu.changed(); };
   const signals = () => { if (mem.sess.n - (mem.sigAt || -9) < 5) return ''; const sg = E.signals(p); if (sg.length) mem.sigAt = mem.sess.n; let h = '';
     if (sg.includes('fast')) h += '<p class="fb no">Яарах хэрэггүй. Бодлогоо дахин уншаад, алхам алхмаар бодоорой.</p>';
     if (sg.includes('stuck')) h += '<p class="fb no">Хэд хэдэн бодлого хэцүү байлаа. Түр амрах уу, эсвэл өөр салбарын сэдэв сонгох уу? AI багш, багш, эцэг эхээсээ асуух нь ч зөв алхам. <a href="#path">Сэдэв сонгох</a></p>';

@@ -152,10 +152,11 @@ MP.check = function (p, inp) {
     const q = parse(inp); const x = pval(q); if (!isFinite(x)) return { bad: true, msg: 'Бутархайг 3/4 эсвэл 1 1/2 хэлбэрээр бичнэ үү.' };
     const [n, d] = p.ans, t = 1e-9;
     if (close(x, n / d, t)) {
-      if (q.frac && gcd(q.n, q.d) !== 1 && !p.anyForm) return { ok: false, err: { mis: 'Хариу зөв утгатай ч бутархайг хураагаагүй байна. Хүртвэр, хуваарийг хамгийн их ерөнхий хуваагчид хуваана.', pre: p.simpPre || 'g5_frac_equiv', k: 'not' } };
-      if (q.v !== undefined && p.fracOnly) return { ok: false, err: { mis: 'Хариуг энгийн бутархайгаар бичнэ үү.', pre: null, k: 'not' } };
-      if (p.form === 'mixed' && q.frac && !q.mixed && Math.abs(q.n) > q.d) return { ok: false, err: { mis: 'Утга нь зөв ч холимог бутархай хэлбэрээр (жишээ нь 2 3/4) бичих ёстой.', pre: null, k: 'not' } };
-      if (p.form === 'improper' && q.mixed) return { ok: false, err: { mis: 'Утга нь зөв ч засагдах бутархай хэлбэрээр (жишээ нь 11/4) бичих ёстой.', pre: null, k: 'not' } };
+      // The right value in another form is a format nudge (bad: true never reaches E.answer), not a miss.
+      if (q.frac && gcd(q.n, q.d) !== 1 && !p.anyForm) return { bad: true, fmt: true, msg: 'Хариу зөв утгатай ч бутархайг хураагаагүй байна. Хүртвэр, хуваарийг хамгийн их ерөнхий хуваагчид хуваагаад дахин бич.' };
+      if (q.v !== undefined && p.fracOnly) return { bad: true, fmt: true, msg: 'Утга нь зөв. Хариуг энгийн бутархайгаар (жишээ нь 3/4) бичнэ үү.' };
+      if (p.form === 'mixed' && q.frac && !q.mixed && Math.abs(q.n) > q.d) return { bad: true, fmt: true, msg: 'Утга нь зөв ч холимог бутархай хэлбэрээр (жишээ нь 2 3/4) бичих ёстой.' };
+      if (p.form === 'improper' && q.mixed) return { bad: true, fmt: true, msg: 'Утга нь зөв ч засагдах бутархай хэлбэрээр (жишээ нь 11/4) бичих ёстой.' };
       return { ok: true };
     }
     return { ok: false, err: matchErr(p.errs, x, 1e-6) };

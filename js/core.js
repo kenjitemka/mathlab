@@ -47,7 +47,7 @@ function fmt(x, dp) {
   if (!isFinite(x)) return String(x);
   let v = dp === undefined ? x : round(x, dp);
   if (Math.abs(v) < 1e-12) v = 0;
-  let s = String(+v.toFixed(10));
+  let s = String(+v.toFixed(10)); if (/e/.test(s)) s = v.toFixed(10).replace(/\.?0+$/, ''); // 7.59e-7 must never reach the screen
   if (dp !== undefined && dp > 0) { s = Math.abs(v).toFixed(dp); if (v < 0) s = '-' + s; }
   const neg = s[0] === '-'; if (neg) s = s.slice(1);
   let [i, d] = s.split('.');
@@ -61,8 +61,8 @@ function frs(n, d) { // хураасан, тэмдэгтэй бутархай
   if (d === 1) return fmt(n);
   return (n < 0 ? '−' : '') + fr(Math.abs(n), d);
 }
-function mixed(n, d) { // засагдах бутархайг холимог болгож бичих
-  const g = gcd(n, d); n /= g; d /= g;
+function mixed(n, d, keep) { // буруу бутархайг холимог болгож бичих (keep: хуваарийг хураахгүй)
+  const g = keep ? 1 : gcd(n, d); n /= g; d /= g;
   const w = Math.floor(Math.abs(n) / d), r = Math.abs(n) % d, sg = n < 0 ? '−' : '';
   if (!r) return sg + fmt(w);
   return sg + (w ? fmt(w) : '') + fr(r, d);
@@ -88,9 +88,10 @@ function lin(terms) { // [[c,'x'],[c,'y'],[c,'']]
   return out || '0';
 }
 const sgn = n => (n < 0 ? '−' + fmt(-n) : fmt(n));
+const coef = n => (n === 1 ? '' : n === -1 ? '−' : sgn(n)); // coefficient prefix: 1 and −1 are not written («x», «−x», never «1x»)
 const par = n => (n < 0 ? '(' + sgn(n) + ')' : fmt(n));
 const plusm = n => (n < 0 ? ' − ' + fmt(-n) : ' + ' + fmt(n));
-MP.f = { fmt, fr, frs, mixed, sq, v, sup, term, poly, lin, sgn, par, plusm, NB };
+MP.f = { fmt, fr, frs, mixed, sq, v, sup, term, poly, lin, sgn, par, plusm, coef, NB };
 
 /* ---------- бодлогын төрөл ---------- */
 function uniqOpts(right, wrongs) {
@@ -155,7 +156,7 @@ MP.check = function (p, inp) {
       if (q.frac && gcd(q.n, q.d) !== 1 && !p.anyForm) return { ok: false, err: { mis: 'Хариу зөв утгатай ч бутархайг хураагаагүй байна. Хүртвэр, хуваарийг хамгийн их ерөнхий хуваагчид хуваана.', pre: p.simpPre || 'g5_frac_equiv', k: 'not' } };
       if (q.v !== undefined && p.fracOnly) return { ok: false, err: { mis: 'Хариуг энгийн бутархайгаар бичнэ үү.', pre: null, k: 'not' } };
       if (p.form === 'mixed' && q.frac && !q.mixed && Math.abs(q.n) > q.d) return { ok: false, err: { mis: 'Утга нь зөв ч холимог бутархай хэлбэрээр (жишээ нь 2 3/4) бичих ёстой.', pre: null, k: 'not' } };
-      if (p.form === 'improper' && q.mixed) return { ok: false, err: { mis: 'Утга нь зөв ч засагдах бутархай хэлбэрээр (жишээ нь 11/4) бичих ёстой.', pre: null, k: 'not' } };
+      if (p.form === 'improper' && q.mixed) return { ok: false, err: { mis: 'Утга нь зөв ч буруу бутархай хэлбэрээр (жишээ нь 11/4) бичих ёстой.', pre: null, k: 'not' } };
       return { ok: true };
     }
     return { ok: false, err: matchErr(p.errs, x, 1e-6) };
@@ -176,9 +177,11 @@ MP.check = function (p, inp) {
 MP.ansText = function (p) {
   if (p.show) return p.show;
   if (p.type === 'mc') return p.opts.find(o => o.ok).h;
-  if (p.type === 'num') return fmt(p.ans, p.dp) + (p.unit ? ' ' + p.unit : '');
-  if (p.type === 'frac') return p.anyForm && p.ans[1] !== 1 ? (p.ans[0] < 0 ? '−' : '') + fr(Math.abs(p.ans[0]), p.ans[1]) : frs(p.ans[0], p.ans[1]);
-  if (p.type === 'fields') return p.fs.map(f => (f.l ? f.l + ' = ' : '') + fmt(f.a, f.dp === undefined ? p.dp : f.dp)).join('; ');
+  // Padded zeros («57.400», «1000.0 г») are shown only when the question asks for a stated precision (тоймло, зууны нэгээр ...).
+  const rounds = /тоймл|(?:зууны|аравны|мянганы) нэгээр/.test(strip(p.q)), shown = (x, dp) => (rounds || dp === undefined ? fmt(x, dp) : fmt(round(x, dp)));
+  if (p.type === 'num') return shown(p.ans, p.dp) + (p.unit ? ' ' + p.unit : '');
+  if (p.type === 'frac') return frs(p.ans[0], p.ans[1]); // always reduced, also when an unreduced form is accepted
+  if (p.type === 'fields') return p.fs.map(f => (f.l ? f.l + ' = ' : '') + shown(f.a, f.dp === undefined ? p.dp : f.dp)).join('; ');
   return '';
 };
 MP.ansPlain = function (p) { // туршилтад: зөв хариуг бичих мөр
@@ -394,10 +397,32 @@ MP.camb = function (sk) {
   if (g <= 11) return `Cambridge IGCSE Mathematics 0580 · ${en}`;
   return `Cambridge AS & A Level Mathematics 9709 · ${sk.s === 'S' ? 'Probability & Statistics' : 'Pure Mathematics'}`;
 };
+/* ---------- one minus sign ----------
+   Generators interpolate raw numbers («${a}»), so a negative one arrives as ASCII «-». tidy() rewrites a hyphen that
+   is glued to a number or a lone letter, and sits after a space, bracket, «=», «:», «,», an operator or at the start of a
+   text segment, into the real minus «−». Only text outside tags is touched (SVG/HTML attributes keep their hyphens);
+   figures are untouched. Words and suffixes («x-ийг», «3-р») are not matched because a letter or digit precedes the hyphen. */
+const MINUS_RE = /(^|[\s(\[{=:;,·×+*\/<>≤≥|])-(?=\d|[a-zA-Z](?![a-zA-Z]))/g;
+function mn(s) {
+  if (typeof s !== 'string' || s.indexOf('-') < 0) return s;
+  return s.split(/(<[^>]*>)/).map((seg, i) => (i % 2 ? seg : seg.replace(MINUS_RE, '$1−'))).join('');
+}
+MP.mn = mn;
+MP.tidy = function (p) {
+  if (!p || typeof p !== 'object') return p;
+  p.q = mn(p.q);
+  if (Array.isArray(p.sol)) p.sol = p.sol.map(mn);
+  if (p.show) p.show = mn(p.show);
+  if (p.opts) for (const o of p.opts) { o.h = mn(o.h); if (o.mis) o.mis = mn(o.mis); }
+  if (p.errs) for (const e of p.errs) if (e && typeof e[1] === 'string') e[1] = mn(e[1]);
+  if (p.fs) for (const f of p.fs) if (f.l) f.l = mn(f.l);
+  return p;
+};
 MP.def = function (gr, list) {
   for (const s of list) {
     s.gr = gr; s.p = s.p || [];
     if (MP.byId[s.id]) throw new Error('Давхардсан сэдэв: ' + s.id);
+    const g0 = s.g; if (typeof g0 === 'function') s.g = function (R, lv) { return MP.tidy(g0.call(this, R, lv)); };
     MP.byId[s.id] = s; MP.skills.push(s);
   }
 };

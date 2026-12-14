@@ -7,28 +7,28 @@ const E = MP.E; let bad = 0; const ok = (c, m) => { if (!c) { bad++; console.log
 const P = () => { const p = E.newProf('T', 7, []); return p; };
 const W = { ok: false }, R = { ok: true };
 const it = p => ({ p, tries: 0, help: 0, t0: Date.now() - 9000 });
-// 1. Дунд түвшинд 3 алдаа (өөр өөр бодлогод) → Хялбар руу
-{ const p = P(); E.start(p, 'g7_eq'); const s = E.S(p, 'g7_eq'); s.lv = 2;
-  let a = E.answer(p, it(E.item(p)), W); ok(a.act === 'hint' && s.err === 1, '1 дэх алдаа → зөвлөгөө');
-  let i2 = it(E.item(p)); a = E.answer(p, i2, W); ok(a.act === 'hint' && s.err === 2, '2 дахь алдаа (шинэ бодлого) → зөвлөгөө');
-  a = E.answer(p, i2, R); ok(a.act === 'ok', 'засаж зөв');
-  a = E.answer(p, it(E.item(p)), W); ok(a.act === 'reset' && s.lv === 1 && s.err === 0, '3 дахь алдаа → Хялбар түвшин рүү дахин ачаална');
-  ok(E.item(p).lv === 1, 'дараагийн бодлого Хялбар'); }
-// 2. Нэг бодлогод 3 алдаа: зөвлөгөө → жишээ → reset
+// 1. Step 8: 3 missed items of the last 6 at Hard -> exactly one level down (Medium), never straight to Easy
+{ const p = P(); E.start(p, 'g7_eq'); const s = E.S(p, 'g7_eq'); s.lv = 3;
+  let a = E.answer(p, it(E.item(p)), W); ok(a.act === 'hint' && E.winMiss(s) === 1, '1-р бодлого алдсан → зөвлөгөө, цонхонд 1 алдаа');
+  let i2 = it(E.item(p)); a = E.answer(p, i2, W); ok(a.act === 'hint' && E.winMiss(s) === 2, '2-р бодлого алдсан → зөвлөгөө');
+  a = E.answer(p, i2, R); ok(a.act === 'ok' && E.winMiss(s) === 2, 'засаж зөв: тухайн бодлого алдсанд тооцогдсон хэвээр');
+  a = E.answer(p, it(E.item(p)), W); ok(a.act === 'reset' && s.lv === 2 && a.from === 3 && a.lv === 2 && s.w.length === 0, '3-р алдсан бодлого → нэг шат доош (Хүнд → Дунд)');
+  ok(E.item(p).lv === 2, 'дараагийн бодлого Дунд'); }
+// 2. One item with 3 wrong answers is ONE missed item: hint -> example -> solution, no drop
 { const p = P(); E.start(p, 'g7_eq'); const s = E.S(p, 'g7_eq'); s.lv = 3; const x = it(E.item(p));
   const a1 = E.answer(p, x, W), a2 = E.answer(p, x, W), a3 = E.answer(p, x, W);
-  ok(a1.act === 'hint' && a2.act === 'example' && a2.ex && a3.act === 'reset' && s.lv === 1, 'нэг бодлого: зөвлөгөө → жишээ → анхдагч руу'); }
-// 3. Хялбар түвшинд 3 алдаа → суурь сэдэв рүү, эзэмшвэл буцна
-{ const p = P(); E.start(p, 'g7_frac_div'); const s = E.S(p, 'g7_frac_div'); s.lv = 1; const x = it(E.item(p));
-  E.answer(p, x, W); E.answer(p, x, W); const a = E.answer(p, x, W);
-  ok(a.act === 'reset' && a.down && p.cur === a.down && p.stack[0] === 'g7_frac_div', 'Хялбар дээр 3 алдаа → суурь сэдэв: ' + (a.down && MP.byId[a.down].t));
+  ok(a1.act === 'hint' && a2.act === 'example' && a2.ex && a3.act === 'reveal' && s.lv === 3 && E.winMiss(s) === 1, 'нэг бодлого: зөвлөгөө → жишээ → бодолт, түвшин хэвээр'); }
+// 3. At Easy, 3 missed items of 6 -> prerequisite skill; mastering it returns to the skill
+{ const p = P(); E.start(p, 'g7_frac_div'); const s = E.S(p, 'g7_frac_div'); s.lv = 1; let a;
+  for (let i = 0; i < 3; i++) { const x = it(E.item(p)); a = E.answer(p, x, W); }
+  ok(a.act === 'reset' && a.down && p.cur === a.down && p.stack[0] === 'g7_frac_div' && a.offer === a.down, 'Хялбар дээр 6-аас 3 алдсан → суурь сэдэв: ' + (a.down && MP.byId[a.down].t));
   ok(p.flags.some(f => f.id === 'g7_frac_div'), 'багшид дохио');
   let last, n = 0; for (let i = 0; i < 30; i++) { last = E.answer(p, it(E.item(p)), R); n++; if (last.act === 'mastered') break; }
   ok(n >= 9, 'суурь сэдвийг эзэмших хамгийн багадаа 9 цэвэр зөв (3 түвшин × 3): ' + n);
-  ok(last.act === 'mastered' && last.back === 'g7_frac_div' && p.cur === 'g7_frac_div' && E.S(p, 'g7_frac_div').lv === 1, 'суурийг эзэмшээд үндсэн сэдвийн анхдагч руу буцна'); }
-// 4. «Мэдэхгүй» ч алдаа гэж тоологдоно
-{ const p = P(); E.start(p, 'g7_eq'); E.S(p, 'g7_eq').lv = 2; const x = it(E.item(p)); E.answer(p, x, { ok: false, idk: true }); E.answer(p, x, { ok: false, idk: true }); const a = E.answer(p, x, { ok: false, idk: true });
-  ok(a.act === 'reset', '3 «Мэдэхгүй» → анхдагч'); }
+  ok(last.act === 'mastered' && last.back === 'g7_frac_div' && p.cur === 'g7_frac_div' && E.S(p, 'g7_frac_div').lv === 1, 'суурийг Чадварлаг болгоод үндсэн сэдэв рүүгээ буцна'); }
+// 4. «Мэдэхгүй» is never a miss
+{ const p = P(); E.start(p, 'g7_eq'); const s = E.S(p, 'g7_eq'); s.lv = 2; const x = it(E.item(p)); E.answer(p, x, { ok: false, idk: true }); E.answer(p, x, { ok: false, idk: true }); const a = E.answer(p, x, { ok: false, idk: true });
+  ok(a.act === 'reveal' && s.lv === 2 && E.winMiss(s) === 0, '3 «Мэдэхгүй» → бодолт харуулна, алдаанд тооцохгүй, түвшин хэвээр'); }
 // 5. Дараалсан 2 зөв → түвшин ахина, сарын тоолуур
 { const p = P(); E.start(p, 'g7_eq'); let a = E.answer(p, it(E.item(p)), R); a = E.answer(p, it(E.item(p)), R);
   ok(a.act === 'ok', '2 цэвэр зөв хангалтгүй (эзэмшлийн магадлал + 3 зөв)'); a = E.answer(p, it(E.item(p)), R);
@@ -42,9 +42,9 @@ const it = p => ({ p, tries: 0, help: 0, t0: Date.now() - 9000 });
 // 8. Алдааны дараа pk буурч, илүү олон зөв шаардана
 { const p = P(); E.start(p, 'g7_eq'); E.answer(p, it(E.item(p)), R); E.answer(p, it(E.item(p)), R); const x = it(E.item(p)); E.answer(p, x, W); E.answer(p, x, R);
   let n = 0, a; do { a = E.answer(p, it(E.item(p)), R); n++; } while (a.act !== 'levelup' && n < 10); ok(n >= 3, 'алдсаны дараа дахин 3+ цэвэр зөв: ' + n); }
-// 9. 3 алдаа → онолын хичээл, «хагас бодсон» жишээ 2 → 1 → 0
-{ const p = P(); E.start(p, 'g7_eq'); E.S(p, 'g7_eq').lv = 2; const x = it(E.item(p)); E.answer(p, x, W); E.answer(p, x, W); const a = E.answer(p, x, W);
-  ok(a.lesson === 'g7_eq', '3 алдаа → онолын хичээл'); ok(E.item(p).fade === 2 && E.item(p).fade === 1 && E.item(p).fade === 0, 'хагас бодсон жишээ 2 → 1 → 0'); }
+// 9. After a drop the theory lesson is offered (not forced); faded worked examples 2 -> 1 -> 0
+{ const p = P(); E.start(p, 'g7_eq'); E.S(p, 'g7_eq').lv = 2; let a; for (let i = 0; i < 3; i++) a = E.answer(p, it(E.item(p)), W);
+  ok(a.act === 'reset' && a.offer === 'g7_eq' && !('lesson' in a), 'нэг шат буурсны дараа онолын хичээлийг санал болгоно'); ok(E.item(p).fade === 2 && E.item(p).fade === 1 && E.item(p).fade === 0, 'хагас бодсон жишээ 2 → 1 → 0'); }
 // 10. Хичээлийн жилийн хуваарь
 { const Y = MP.Year, L = Y.list(4); ok(L.length === 28 && L[0].c <= L[L.length - 1].c, '4-р анги 28 сэдэв, кодын дарааллаар');
   const dec = new Date(2026, 11, 11).getTime(); const pl = Y.plan(4, dec); ok(pl.cur >= 8 && pl.cur <= 13, '12/11-нд 4-р анги ~' + (pl.cur + 1) + '-р сэдэв: ' + L[pl.cur].t);

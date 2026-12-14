@@ -4,7 +4,18 @@
 'use strict';
 const MP = globalThis.MP; const E = MP.E = {};
 const DAY = 864e5, now = () => Date.now();
-E.RULES = { runUp: 2, minLv: 3, pkUp: 0.95, errReset: 3, gaps: [1, 3, 7, 21, 60], stackMax: 4, fastMs: 3000, month: 2400 };
+E.RULES = { runUp: 2, minLv: 3, pkUp: 0.95, errReset: 3, gaps: [1, 3, 7, 21, 60], stackMax: 4, fastMs: 3000, month: 2400,
+  // Step 8 (round-table rule set). Level drop: errReset (3) missed items among the last `win` (6) items at the current level
+  // drop exactly one level; a miss is an item with at least one wrong, non-format answer («Мэдэхгүй» and hints never count).
+  // Progress weights: Эзэмшсэн 1, Чадварлаг wProf, diagnosed (dp, «оношилгоогоор») wDp, in practice (lv - 1) / 3 * wProf.
+  // Calendar days for the delayed review are counted in Asia/Ulaanbaatar (UTC+8, no DST): tzMin minutes east of UTC.
+  // Legacy 'mast' skills (reached under the old rules, see isLegacy) keep their old weight wLegacy (grandfathered).
+  // proof: [highest grade, clean items on different templates needed, items allowed] for Эзэмшсэн, per grade band.
+  // revCap review items a day; relearn clean Medium items after a failed review; ncMax items in a row at one level with no
+  // clean solve -> teacher flag + lesson offer; stuckN items on one skill with no level gain -> worked example opens,
+  // prerequisite, «Тусламж хэрэгтэй» flag; autoEx: up to this grade the worked example opens by itself after a drop.
+  win: 6, wMast: 1, wProf: 0.8, wDp: 0.8, wLegacy: 1, tzMin: 480,
+  proof: [[4, 2, 2], [9, 2, 2], [12, 2, 3]], revCap: 6, relearn: 3, ncMax: 6, stuckN: 40, autoEx: 4 };
 /* Эзэмшлийн тооцоо (Bayesian Knowledge Tracing): түвшин бүрт «мэддэг болсон магадлал» pk-г хариулт бүрээр шинэчилнэ.
    Түвшин ахих нөхцөл: pk ≥ 0.95, тусламжгүй дараалсан 2+ зөв, тухайн түвшинд 3+ цэвэр зөв. Таах магадлал нь бодлогын төрлөөс хамаарна. */
 const BK = { p0: 0.3, pReset: 0.15, T: 0.12, slip: 0.1 };
@@ -132,6 +143,12 @@ function normSk(s, fx) {
   if (!isObj(s)) return false; scrub(s, fx);
   if (!SKST.includes(s.st)) { s.st = 'new'; fx.n++; }
   Object.keys(SKN).forEach(k => numF(s, k, SKN[k][0], SKN[k][1], SKN[k][2], fx)); numOpt(s, 'pk', BK.p0, 0, 1, fx); numOpt(s, 'nl', 0, 0, null, fx);
+  // Step 8 additive fields, never backfilled here: w = miss window at the current level (0/1, newest last), rv = time of
+  // the first clean delayed review that made a Чадварлаг skill Эзэмшсэн (0 = not yet).
+  if ('w' in s) { const w = Array.isArray(s.w) ? s.w.filter(x => x === 0 || x === 1).slice(-E.RULES.win) : []; if (!Array.isArray(s.w) || w.length !== s.w.length) { s.w = w; fx.n++; } }
+  numOpt(s, 'rv', 0, 0, null, fx); if (fin(s.rv) && s.rv > now() + DAY) { s.rv = 0; fx.n++; } // a proof from the future is not a proof
+  ['nc', 'ng', 'rl', 'lg', 'hi', 'dv'].forEach(k => numOpt(s, k, 0, 0, null, fx)); // item counters, relearn items left, legacy marker, best level
+  if ('rs' in s && !(isObj(s.rs) && fin(s.rs.d) && fin(s.rs.n) && Array.isArray(s.rs.ok) && s.rs.ok.every(x => typeof x === 'string'))) { delete s.rs; fx.n++; }
   if (!isObj(s.k)) { if (s.k !== undefined) fx.n++; s.k = {}; }
   return true;
 }
@@ -431,7 +448,7 @@ E.buildPath = function (pr) {
   if (!r.map) { MP.skills.forEach(k => { if (k.gr > pr.gr) return; const sec = (r.st[MP.dOf(k.s)] || {}).secure || 2; const s = S(pr, k.id); if (k.gr <= sec && s.st === 'new') s.st = 'dp'; });
     Object.values(r.st).forEach(x => (x.gaps || []).forEach(id => { const s = S(pr, id); if (s.st === 'dp' || s.st === 'new') s.st = 'gap'; })); return; }
   MP.skills.forEach(k => { if (k.gr > pr.gr || k.el) return; const v = r.map[k.id]; const s = pr.sk[k.id];
-    if (v === 'ok') { const x = S(pr, k.id); if (x.st === 'new' || x.st === 'gap') x.st = 'dp'; }
+    if (v === 'ok') { const x = S(pr, k.id); if (x.st === 'new' || x.st === 'gap') { x.st = 'dp'; x.dv = 1; } } // dv: diagnosed by this build (0.8 until a review)
     else if (v === 'weak' || v === 'gap') { const x = S(pr, k.id); if (x.st !== 'mast' && x.st !== 'learn') { x.st = 'gap'; x.lv = 1; x.pk = BK.p0; x.nl = 0; } x.dg = v; }
     else if (k.gr < pr.gr && (!s || s.st === 'new')) S(pr, k.id).st = 'dp'; // өмнөх ангийн шалгаагүй сэдэв: баттай гэж үзнэ (алдвал суурь руу буухад дахин шалгагдана)
   });
@@ -452,11 +469,93 @@ E.nextSteps = function (pr, n) {
   for (const k of ready) { if (out.length >= n) break; if (!out.some(o => MP.dOf(o.s) === MP.dOf(k.s))) out.push(k); }
   return out;
 };
-E.due = pr => Object.keys(pr.sk).filter(id => liveId(id) && pr.sk[id].st === 'mast' && pr.sk[id].due <= now());
-/* Khan Academy-ийн 5 шат: 0 Эхлээгүй · 1 Туршсан · 2 Танил · 3 Чадварлаг · 4 Эзэмшсэн */
+/* Reviews (Step 8): Чадварлаг/Эзэмшсэн skills ('mast') and diagnosed skills ('dp', one lighter Medium item) fall due.
+   At most revCap review items a day (Ulaanbaatar day, counted from the log); the rest wait for the next days. Order:
+   an open Эзэмшсэн check first, then 'mast' before 'dp', then the most overdue. E.dueAll is the uncapped list. */
+E.dueAll = pr => Object.keys(pr.sk).filter(id => liveId(id) && (pr.sk[id].st === 'mast' || pr.sk[id].st === 'dp') && pr.sk[id].due <= now())
+  .sort((a, b) => { const x = pr.sk[a], y = pr.sk[b]; return (isObj(y.rs) - isObj(x.rs)) || ((x.st === 'dp') - (y.st === 'dp')) || (x.due - y.due); });
+E.revToday = pr => { const d = ubDay(now()); return pr.log.reduce((n, l) => n + (l.m === 'r' && fin(l.t) && ubDay(l.t) === d ? 1 : 0), 0); };
+E.due = pr => { const left = E.RULES.revCap - E.revToday(pr); return left > 0 ? E.dueAll(pr).slice(0, left) : []; };
+// Template of an item: its level and the wording with the numbers taken out (generators have no template ids).
+const tplKey = p => p.lv + '|' + String(p.q || '').replace(/<[^>]*>/g, '').replace(/[−-]?\d+(?:[.,]\d+)?/g, '#').slice(0, 80);
+E.tplKey = tplKey;
+const proofRule = gr => E.RULES.proof.find(r => gr <= r[0]) || E.RULES.proof[E.RULES.proof.length - 1];
+/* Step 8: two named states. Stored `st` keeps the values every older build knows (an unknown st would be reset to 'new'
+   by an older normSk), so the distinction lives in the additive field `rv`:
+   - Чадварлаг (proficient): st 'mast' (all three levels completed under the mastery criterion) without a later proof,
+     or the legacy st 'ok'. It unlocks dependent skills and its first review is due one day later.
+   - Эзэмшсэн (mastered): st 'mast' and rv > mast, i.e. a clean delayed review passed on a later Ulaanbaatar calendar day
+     than the day the skill became Чадварлаг. An older build that re-masters a skill moves `mast` past the stale rv, so
+     the skill is Чадварлаг again, never a false Эзэмшсэн. */
+const ubDay = t => Math.floor((t + E.RULES.tzMin * 60000) / DAY);
+E.ubDay = ubDay;
+/* Migration of saved data, done lazily so that loading stays byte for byte (the store/orphans round-trip contract):
+   a stored 'mast' state without `rv` (saved by an older build) is read through proofOf(), and rv is written into the
+   state the first time the engine changes that skill (a review answer, a relearn, a new Чадварлаг). Old 'mast' becomes
+   Эзэмшсэн only when its history proves a correct review after the day it reached 'mast': (1) a raw log entry
+   { id, m: 'r', ok: true } on a later Ulaanbaatar day, else (2) a compacted log row with a correct review on a later day,
+   else (3) box >= 1, which older builds raised only on a correct review and only once the first review fell due
+   (mast + 1 day); its time is then due - gaps[box] days. Otherwise it is Чадварлаг and its review stays due as scheduled.
+   Nothing else in the state changes, and no 'mast' skill loses its unlock or its review. */
+// Review rows of the compacted log, indexed once per logAgg object (re-built when compaction adds rows).
+const aggIdx = new WeakMap();
+function reviewRows(pr, id) {
+  if (!isObj(pr.logAgg)) return []; const nk = Object.keys(pr.logAgg).length; let c = aggIdx.get(pr.logAgg);
+  if (!c || c.nk !== nk) { const m = new Map(); E.aggRows(pr).forEach(r => { if (r.m === 'r' && r.ok > 0) { if (!m.has(r.id)) m.set(r.id, []); m.get(r.id).push(r); } }); c = { nk, m }; aggIdx.set(pr.logAgg, c); }
+  return c.m.get(id) || [];
+}
+function proofOf(pr, id, s) {
+  const m = fin(s.mast) ? s.mast : 0, d0 = ubDay(m); let t = 0;
+  (Array.isArray(pr.log) ? pr.log : []).forEach(l => { if (!t && isObj(l) && l.id === id && l.m === 'r' && l.ok && fin(l.t) && l.t > m && ubDay(l.t) > d0) t = l.t; });
+  if (!t) reviewRows(pr, id).forEach(r => { if (!t && r.d + DAY > m && ubDay(r.d + DAY / 2) > d0) t = Math.max(r.d, m + 1); });
+  if (!t && fin(s.box) && s.box >= 1) { const e = (fin(s.due) ? s.due : 0) - E.RULES.gaps[Math.min(s.box, E.RULES.gaps.length - 1)] * DAY; t = e > m ? e : m + 1; }
+  return Math.min(t, now());
+}
+// Legacy proofs are cached per state object: they can only change through E.answer, which writes rv first.
+const legacyRv = new WeakMap();
+function rvOf(pr, id, s) {
+  if (own(s, 'rv')) return fin(s.rv) ? s.rv : 0; if (s.st !== 'mast') return 0;
+  let v = legacyRv.get(s); if (v === undefined) { v = proofOf(pr, id, s); legacyRv.set(s, v); } return v;
+}
+const stOf = (pr, id) => (own(pr.sk, id) && isObj(pr.sk[id]) ? pr.sk[id] : null);
+/* Grandfathering (owner default): a 'mast' reached under the old rules keeps its old 100 % weight while it is labelled
+   Чадварлаг. It is detected from stored fields only, nothing is written on load:
+   - no `rv` field: this build has never written to the skill since it became 'mast' (this build always writes rv when a
+     skill reaches 'mast', and on the first review of a legacy skill it writes rv plus lg: 1);
+   - lg === 1: a legacy skill this build has already touched (review passed without proof yet);
+   - 0 < rv <= mast: an older build re-mastered the skill after this build had written rv (rollback, then forward again).
+   A skill made Чадварлаг by this build has rv 0 and no lg; a failed review clears lg.
+   The same applies to 'dp': a diagnosis made by this build carries dv: 1 and counts wDp until its review passes; a 'dp'
+   without dv was saved by an older build and keeps its old 100 %. */
+const isLegacy = s => !!s && s.st === 'mast' && (!own(s, 'rv') || s.lg === 1 || (fin(s.rv) && s.rv > 0 && s.rv <= (fin(s.mast) ? s.mast : 0)));
+const isMast = (pr, id) => { const s = stOf(pr, id); return !!s && s.st === 'mast' && rvOf(pr, id, s) > (fin(s.mast) ? s.mast : 0); };
+const isProf = (pr, id) => { const s = stOf(pr, id); return !!s && ((s.st === 'mast' && !isMast(pr, id)) || s.st === 'ok'); };
+E.isMast = isMast; E.isProf = isProf; E.proofOf = proofOf; E.isLegacy = (pr, id) => isLegacy(stOf(pr, id));
+// Write the migrated value into the state (first engine write to a legacy 'mast' skill).
+function settleRv(pr, id, s) { if (!own(s, 'rv')) { s.rv = rvOf(pr, id, s); s.lg = 1; } }
+/* Khan Academy-ийн 5 шат: 0 Эхлээгүй · 1 Туршсан · 2 Танил · 3 Чадварлаг · 4 Эзэмшсэн.
+   Чадварлаг is only reached by completing the top level (or the diagnostic, shown as «оношилгоогоор»); a skill still in
+   practice at Medium or Hard is Танил. */
 E.LVN = ['Эхлээгүй', 'Туршсан', 'Танил', 'Чадварлаг', 'Эзэмшсэн'];
-E.mlevel = (pr, id) => { const s = pr.sk[id]; if (!s) return 0; if (s.st === 'mast') return 4; if (s.st === 'dp' || s.st === 'ok') return 3; if (s.st === 'gap' && !s.n) return s.dg === 'weak' ? 1 : 0; if (!s.n && s.st !== 'learn') return 0; return s.lv >= 3 ? 3 : s.lv === 2 ? 2 : 1; };
-E.mpct = (pr, id) => { const s = pr.sk[id]; if (!s) return 0; if (s.st === 'mast' || s.st === 'dp' || s.st === 'ok') return 100; return Math.round(((s.lv - 1) + Math.min(1, (s.pk || BK.p0) / E.RULES.pkUp)) / 3 * 100); };
+E.mlevel = (pr, id) => { const s = stOf(pr, id); if (!s) return 0; if (isMast(pr, id)) return 4; if (isProf(pr, id) || s.st === 'dp') return 3; if (s.st === 'gap' && !s.n) return s.dg === 'weak' ? 1 : 0; if (!s.n && s.st !== 'learn') return 0; return s.lv >= 2 ? 2 : 1; };
+/* Progress weight of one skill (0..1), the single source for every percentage shown to child, parent and teacher.
+   Only demonstrated work counts: completed levels, the diagnostic pass, Чадварлаг and Эзэмшсэн. Wrong or unfinished
+   attempts at the current level add nothing (no pk prior, no attempt counts). */
+E.weight = function (pr, id) {
+  const s = stOf(pr, id), R = E.RULES; if (!s) return 0;
+  if (isMast(pr, id)) return R.wMast; if (isProf(pr, id)) return isLegacy(s) || s.st === 'ok' ? R.wLegacy : R.wProf; // 'ok' is only ever written by older builds
+  if (s.st === 'dp') return s.dv === 1 ? R.wDp : R.wLegacy; // a diagnosis saved by an older build is grandfathered
+  const lv = fin(s.lv) ? Math.max(1, Math.min(3, s.lv)) : 1; return (lv - 1) / 3 * R.wProf;
+};
+E.mpct = (pr, id) => Math.round(E.weight(pr, id) * 100);
+/* Grade progress: the mean weight over the grade's core skills (MP.Year.list: no electives), in whole percent, plus the
+   counts behind it. Student home, path, parent and teacher views all call this, so one child shows one number. */
+E.gradeProg = function (pr, gr) {
+  const L = Y.list(gr == null ? pr.gr : gr); let w = 0, mast = 0, prof = 0, dp = 0;
+  L.forEach(k => { const s = stOf(pr, k.id); w += E.weight(pr, k.id); if (isMast(pr, k.id)) mast++; else if (isProf(pr, k.id)) prof++; else if (s && s.st === 'dp') dp++; });
+  return { pct: L.length ? Math.round(w / L.length * 100) : 0, mast, prof, dp, n: L.length };
+};
+E.gradePct = (pr, gr) => E.gradeProg(pr, gr).pct;
 /* Цаг ба гацаа: сэдэв бүрт зарцуулсан хугацаа (нэг бодлого дээд тал нь 5 мин гэж тоолно), алдаа, тусламж */
 const CAP = 300000;
 E.timeStats = function (pr, since) { // o is keyed by stored log ids, so it has no prototype ('__proto__' stays an ordinary key)
@@ -484,10 +583,15 @@ E.award = (pr, n) => { pr.pts = (pr.pts || 0) + n; pr.ptsAll = (pr.ptsAll || 0) 
 E.PTS = { clean: 10, ok: 5, review: 8, challenge: 15, levelup: 15, mastered: 40, diag: 50 };
 
 /* ---------- дадлага: нэг бодлогын мөчлөг ----------
-   Дүрэм: нэг төрлийн (нэг сэдвийн) бодлогод 3 удаа алдвал тухайн бүлгийн анхдагч руу буцна:
-   Дунд/Хүнд түвшинд байвал «Хялбар» түвшнээс шинэ бодлогоор дахин эхэлнэ; «Хялбар» дээр 3 алдвал
-   суурь (өмнөх) сэдэв рүү буулгаж, түүнийгээ эзэмшмэгц буцааж өргөнө. Бодлого бүр дотор: 1 дэх алдаа → зөвлөгөө,
-   2 дахь → ижил төрлийн жишээ, 3 дахь → бүтэн бодолт + дахин ачаалах. */
+   Step 8 rule set (round-table): the unit of failure is an item, not a submission. Each finished or failed item at the
+   current level leaves one entry in the window s.w (1 = missed: at least one wrong answer that was not «Мэдэхгүй»; 0 =
+   solved without a wrong answer, hints allowed). An item answered only with «Мэдэхгүй» and then revealed leaves nothing.
+   When errReset (3) of the last `win` (6) entries are misses, the child drops exactly ONE level (Hard -> Medium ->
+   Easy) with a new item, and the theory lesson is offered, not forced. Only at Easy does the same rule send the child to a
+   prerequisite skill (stack), as before. The window starts empty after every level change.
+   Inside one item: 1st wrong -> hint, 2nd -> worked example, 3rd -> full solution (item ends).
+   A level-3 pass makes the skill Чадварлаг (st 'mast', rv 0, review due in a day); a clean review on a later day makes it
+   Эзэмшсэн (rv). A failed review sends it back to practice one level down (Medium) and one review box back. */
 const mKey = t => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); };
 E.mKey = mKey;
 const dKey = t => { const d = new Date(t); return mKey(t) + '-' + String(d.getDate()).padStart(2, '0'); };
@@ -506,53 +610,112 @@ E.challengeItem = function (pr) {
   const k = c[Math.floor(Math.random() * c.length)]; const p = k && pickItem(pr, k.id, 3); if (!p) return null; p.mode = 'challenge'; return p;
 };
 E.item = function (pr, mode) {
-  if (mode === 'review') { const due = E.due(pr); if (!due.length) return null; const id = due[Math.floor(Math.random() * due.length)]; const p = pickItem(pr, id, Math.random() < 0.5 ? 2 : 3); if (!p) return null; p.mode = 'review'; return p; }
+  if (mode === 'review') {
+    const due = E.due(pr); if (!due.length) return null; const id = due[0], s = pr.sk[id];
+    // An open Эзэмшсэн check asks for a template it has not had yet: try both levels, then any item.
+    const used = isObj(s.rs) ? s.rs.ok : [], lvs = s.st === 'dp' ? [2] : Math.random() < 0.5 ? [2, 3] : [3, 2]; let p = null;
+    for (const lv of lvs) { const b = E.bank(id, lv); if (b.some(q => !used.includes(tplKey(q)))) { p = pickItem(pr, id, lv, i => !used.includes(tplKey(b[i]))); break; } }
+    if (!p) p = pickItem(pr, id, lvs[0]); if (!p) return null; p.mode = 'review'; return p;
+  }
   if (mode === 'challenge') return E.challengeItem(pr);
   if (!liveId(pr.cur)) return null; const s = S(pr, pr.cur); const p = pickItem(pr, pr.cur, s.lv); if (!p) return null; p.mode = 'learn';
   p.fade = 0; if (pr.fade && pr.fade.id === pr.cur && pr.fade.n > 0) { p.fade = pr.fade.n; pr.fade.n--; } // онолын хичээлийн дараах «хагас бодсон» жишээ (2 → 1 → 0 алхам)
   return p;
 };
 /* it = {p, tries, help, t0}; res = MP.check(...) эсвэл {idk:true}. Буцаах: { act, ... } */
+const winPush = (s, v) => { s.w = (Array.isArray(s.w) ? s.w : []).concat(v).slice(-E.RULES.win); };
+const winMiss = s => (Array.isArray(s.w) ? s.w : []).reduce((a, x) => a + (x === 1 ? 1 : 0), 0);
+E.winMiss = winMiss;
+// Level change (up or down): a fresh window and a fresh count of clean answers.
+function newLevel(s, lv, pk) { s.lv = lv; s.w = []; s.run = 0; s.err = 0; s.nl = 0; s.pk = pk; }
+// The skill becomes Чадварлаг under this build's rules (rv 0, no legacy marker); its first review is due in a day.
+function toProf(pr, id, s) { newLevel(s, 3, s.pk); s.st = 'mast'; s.mast = now(); s.rv = 0; delete s.lg; delete s.rs; s.rl = 0; s.ng = 0; s.box = Math.max(0, Math.min(s.box || 0, E.RULES.gaps.length - 1)); s.due = now() + E.RULES.gaps[0] * DAY; unflag(pr, id); }
+function backFromStack(pr) { const back = pr.stack.pop(); pr.cur = back; const b = S(pr, back); b.fails = 0; b.run = 0; b.err = 0; b.w = []; b.nl = 0; b.nc = 0; b.pk = BK.p0; return { back, lv: b.lv }; }
+// A finished learn item that brought no level gain (ng counts items since the skill last reached a NEW best level hi,
+// so bouncing between Medium and Hard is not a gain): the two stuck rules. Returns extra fields for the result.
+function stuckCheck(pr, id, s, cleanSolve, err) {
+  const R = E.RULES; s.ng = (s.ng || 0) + 1; s.nc = cleanSolve ? 0 : (s.nc || 0) + 1;
+  if (s.ng >= R.stuckN) { // long grind with no level gain: worked example, prerequisite, help flag
+    s.ng = 0; s.nc = 0; flag(pr, id, 'Тусламж хэрэгтэй'); const pre = pickPre(pr, id, err);
+    if (pre && pr.stack.length < R.stackMax) { pr.stack.push(id); pr.cur = pre; const q = S(pr, pre); q.st = 'learn'; newLevel(q, 1, BK.pReset); q.ng = 0; pr.fade = { id: pre, n: 2 }; return { stuck: true, open: pre, down: pre }; }
+    return { stuck: true, open: id };
+  }
+  if (s.nc >= R.ncMax) { s.nc = 0; flag(pr, id, 'Тусламжтайгаар л бодож байна'); return { offer: id, nc: true }; }
+  return {};
+}
 E.answer = function (pr, it, res) {
   const p = it.p, id = p.id, s = S(pr, id), ms = now() - it.t0, R = E.RULES; pr.last = now();
+  if (p.mode === 'review' && s.st === 'mast') settleRv(pr, id, s); // read the legacy proof before this answer is logged
   if (res.ok) {
     E.logPush(pr, { t: now(), id, lv: p.lv, ok: true, try: it.tries, help: it.help, m: p.mode[0], ms });
     s.n++; s.ok++; solved(pr); const clean = it.tries === 0 && it.help === 0 && !p.fade; const note = it.tries > 0 ? 'fix' : it.help > 0 ? 'help' : null;
-    if (p.mode === 'review') { s.box = Math.min(s.box + 1, R.gaps.length - 1); s.due = now() + R.gaps[s.box] * DAY; return { act: 'ok', note, review: true, clean, pts: E.award(pr, E.PTS.review) }; }
+    if (p.mode === 'review') {
+      const pts = E.award(pr, E.PTS.review), next = () => { s.box = Math.min(s.box + 1, R.gaps.length - 1); s.due = now() + R.gaps[s.box] * DAY; };
+      if (s.st === 'dp') { // diagnosed skill: one lighter review item; a clean pass makes it Эзэмшсэн, otherwise again tomorrow
+        if (!clean) { s.due = now() + DAY; return { act: 'ok', note, review: true, dp: true, clean, pts }; }
+        s.st = 'mast'; s.mast = now() - 1; s.rv = now(); delete s.lg; s.box = 1; s.due = now() + R.gaps[1] * DAY; return { act: 'ok', note, review: true, dp: true, proven: true, clean, pts };
+      }
+      settleRv(pr, id, s);
+      if (s.st === 'mast' && !isMast(pr, id) && ubDay(now()) > ubDay(s.mast || 0)) {
+        // Эзэмшсэн check: `need` clean items on different templates within `of` items, on the first review day or the next.
+        const [, need, of] = proofRule(pr.gr), d = ubDay(now()); if (!isObj(s.rs) || d > s.rs.d + 1) s.rs = { d, n: 0, ok: [] };
+        s.rs.n++; const key = tplKey(p); if (clean && !s.rs.ok.includes(key)) s.rs.ok.push(key);
+        if (s.rs.ok.length >= need) { delete s.rs; s.rv = now(); delete s.lg; next(); return { act: 'ok', note, review: true, proven: true, clean, pts }; }
+        if (s.rs.n >= of || s.rs.n - s.rs.ok.length > of - need) { delete s.rs; next(); return { act: 'ok', note, review: true, proven: false, clean, pts }; }
+        s.due = Math.min(s.due, now()); return { act: 'ok', note, review: true, proven: false, more: need - s.rs.ok.length, clean, pts };
+      }
+      next(); return { act: 'ok', note, review: true, proven: false, clean, pts };
+    }
     if (p.mode === 'challenge') return { act: 'ok', note, challenge: true, clean, pts: E.award(pr, E.PTS.challenge) };
+    if (!it.wm) winPush(s, 0); s.err = winMiss(s);
     const g = guessOf(p); if (s.pk == null) s.pk = BK.p0;
     if (clean) { s.run++; s.nl = (s.nl || 0) + 1; s.pk = bkt(s.pk, true, g); } else { s.pk = Math.min(0.999, s.pk + (1 - s.pk) * BK.T * (it.tries ? 1 : 0.5)); }
     if (it.help > 1) s.run = 0; s.fails = 0; let pts = E.award(pr, clean ? E.PTS.clean : E.PTS.ok);
+    // After a failed review: relearn clean Medium items, then Чадварлаг again (not the whole ladder).
+    if (s.rl > 0 && s.st === 'learn') {
+      if (clean && --s.rl === 0) { toProf(pr, id, s); pts += E.award(pr, E.PTS.mastered); if (pr.stack.length) return Object.assign({ act: 'mastered', relearned: true, note, clean, pts }, backFromStack(pr)); pr.cur = null; return { act: 'mastered', relearned: true, note, clean, pts }; }
+      return Object.assign({ act: 'ok', note, clean, pts, pk: s.pk, rl: s.rl }, stuckCheck(pr, id, s, it.tries === 0 && it.help === 0, null));
+    }
     if (clean && s.run >= R.runUp && s.pk >= R.pkUp && s.nl >= R.minLv) {
-      s.run = 0; s.err = 0; s.nl = 0; if (s.lv < 3) { s.lv++; s.pk = BK.p0; pts += E.award(pr, E.PTS.levelup); return { act: 'levelup', lv: s.lv, note, clean, pts }; }
-      s.st = 'mast'; s.mast = now(); s.box = 0; s.due = now() + R.gaps[0] * DAY; unflag(pr, id); pts += E.award(pr, E.PTS.mastered);
-      if (pr.stack.length) { const back = pr.stack.pop(); pr.cur = back; const b = S(pr, back); b.fails = 0; b.lv = 1; b.run = 0; b.err = 0; b.pk = BK.p0; b.nl = 0; return { act: 'mastered', back, note, clean, pts }; }
+      if (s.lv < 3) { newLevel(s, s.lv + 1, BK.p0); if (s.lv > (s.hi || 1)) { s.hi = s.lv; s.ng = 0; } else s.ng = (s.ng || 0) + 1; pts += E.award(pr, E.PTS.levelup); return { act: 'levelup', lv: s.lv, note, clean, pts }; }
+      // Practising a skill that is already 'mast' (path «Давтах») never changes its state, proof or review date.
+      if (s.st === 'mast') { settleRv(pr, id, s); newLevel(s, 3, s.pk); s.ng = 0; pts += E.award(pr, E.PTS.mastered); pr.cur = null; return { act: 'mastered', again: true, kept: isMast(pr, id) ? 'mast' : 'prof', note, clean, pts }; }
+      toProf(pr, id, s); pts += E.award(pr, E.PTS.mastered);
+      if (pr.stack.length) return Object.assign({ act: 'mastered', note, clean, pts }, backFromStack(pr));
       pr.cur = null; return { act: 'mastered', note, clean, pts };
     }
-    return { act: 'ok', note, clean, pts, pk: s.pk };
+    return Object.assign({ act: 'ok', note, clean, pts, pk: s.pk }, stuckCheck(pr, id, s, it.tries === 0 && it.help === 0, null));
   }
-  // буруу эсвэл «Мэдэхгүй» — хоёулаа «алдаа» гэж тоологдоно
+  // wrong or «Мэдэхгүй»: both move the item to hint -> example -> solution; only a wrong answer is a miss.
   it.tries++; const err = res.err || null; const k = res.idk ? 'unk' : (err && err.k) || 'unk';
   if (!res.idk) s.k[k] = (s.k[k] || 0) + 1; else it.help++;
   const fast = !res.idk && ms < R.fastMs;
   if (p.mode === 'review') {
     if (it.tries < 2) return { act: 'hint', err, k };
-    s.box = 0; s.st = 'learn'; s.lv = 1; s.run = 0; s.err = 0; s.pk = BK.p0; s.nl = 0; logFail(pr, p, k, it, ms); return { act: 'reveal', err, k, relearn: true };
+    logFail(pr, p, k, it, ms);
+    // Grades 10-12: an open Эзэмшсэн check tolerates of - need missed items before it counts as a failed review.
+    if (s.st === 'mast' && !isMast(pr, id) && ubDay(now()) > ubDay(s.mast || 0)) { const [, need, of] = proofRule(pr.gr), d = ubDay(now()); if (!isObj(s.rs) || d > s.rs.d + 1) s.rs = { d, n: 0, ok: [] }; if (s.rs.n - s.rs.ok.length < of - need && s.rs.n + 1 < of) { s.rs.n++; s.due = Math.min(s.due, now()); return { act: 'reveal', err, k, more: need - s.rs.ok.length }; } }
+    // Failed review: back to practice at Medium, one review box back, relearn items then Чадварлаг; never to zero.
+    s.st = 'learn'; s.rv = 0; delete s.lg; delete s.rs; s.box = Math.max(0, (s.box || 0) - 1); newLevel(s, 2, BK.p0); s.rl = R.relearn; s.ng = 0; return { act: 'reveal', err, k, relearn: true, lv: 2 };
   }
   if (p.mode === 'challenge') { if (it.tries < 2) return { act: 'hint', err, k }; logFail(pr, p, k, it, ms); return { act: 'reveal', err, k, challenge: true }; }
-  s.err = (s.err || 0) + 1; if (it.tries === 1) { if (s.pk == null) s.pk = BK.p0; s.pk = bkt(s.pk, false, guessOf(p)); s.nl = 0; }
-  if (s.err >= R.errReset) {
-    logFail(pr, p, k, it, ms); s.n++; s.fails++; s.run = 0; s.err = 0;
+  if (it.tries === 1) { if (s.pk == null) s.pk = BK.p0; s.pk = bkt(s.pk, false, guessOf(p)); s.nl = 0; } // the mastery estimate, not the drop rule
+  let missed = false; if (!res.idk && !it.wm) { it.wm = true; winPush(s, 1); missed = true; } s.err = winMiss(s);
+  if (missed && winMiss(s) >= R.errReset) {
+    logFail(pr, p, k, it, ms); s.n++; s.fails++; s.ng = (s.ng || 0) + 1; s.rl = 0;
     const recent = pr.log.slice(-12).filter(l => !l.ok && l.k === k && l.id === id).length;
     if (s.fails >= 3 || recent >= 3) flag(pr, id, s.fails >= 3 ? 'Олон удаа гацсан' : k === 'unk' ? 'Дараалан буруу эсвэл «Мэдэхгүй»' : `Нэг төрлийн алдаа давтагдаж байна: ${MP.K[k]}`);
-    if (s.lv > 1) { s.lv = 1; s.pk = BK.pReset; s.nl = 0; pr.fade = { id, n: 2 }; return { act: 'reset', err, k, lv: 1, lesson: id }; }
+    const from = s.lv, auto = pr.gr <= R.autoEx;
+    if (s.lv > 1) { newLevel(s, s.lv - 1, BK.pReset); s.nc = 0; pr.fade = { id, n: 2 }; return { act: 'reset', err, k, lv: s.lv, from, offer: id, auto }; }
+    newLevel(s, 1, BK.pReset); s.nc = 0;
     const pre = pickPre(pr, id, err);
-    if (pre && pr.stack.length < R.stackMax) { pr.stack.push(id); pr.cur = pre; const q = S(pr, pre); q.st = 'learn'; q.lv = 1; q.run = 0; q.err = 0; q.pk = BK.pReset; q.nl = 0; pr.fade = { id: pre, n: 2 }; flag(pr, id, 'Хялбар түвшинд 3 алдаад суурь сэдэв рүү буцсан'); return { act: 'reset', err, k, down: pre, lesson: pre }; }
-    s.pk = BK.pReset; s.nl = 0; pr.fade = { id, n: 2 }; flag(pr, id, 'Хялбар түвшинд 3 удаа алдсан'); return { act: 'reset', err, k, lv: 1, stuck: true, lesson: id };
+    if (pre && pr.stack.length < R.stackMax) { pr.stack.push(id); pr.cur = pre; const q = S(pr, pre); q.st = 'learn'; newLevel(q, 1, BK.pReset); q.ng = 0; pr.fade = { id: pre, n: 2 }; flag(pr, id, 'Хялбар түвшинд 6 бодлогоос 3-ыг алдаад суурь сэдэв рүү буцсан'); return { act: 'reset', err, k, from, lv: 1, down: pre, offer: pre, auto }; }
+    pr.fade = { id, n: 2 }; flag(pr, id, 'Хялбар түвшинд 6 бодлогоос 3-ыг алдсан'); return { act: 'reset', err, k, from, lv: 1, stuck: true, offer: id, auto };
   }
-  if (it.tries === 1) return { act: 'hint', err, k, fast, left: R.errReset - s.err };
-  if (it.tries === 2) return { act: 'example', err, k, ex: E.example(pr, id, p.lv, p.ix), left: R.errReset - s.err };
-  logFail(pr, p, k, it, ms); s.n++; s.run = 0; return { act: 'reveal', err, k };
+  const left = R.errReset - winMiss(s);
+  if (it.tries === 1) return { act: 'hint', err, k, fast, left };
+  if (it.tries === 2) return { act: 'example', err, k, ex: E.example(pr, id, p.lv, p.ix), left };
+  logFail(pr, p, k, it, ms); s.n++; s.run = 0; return Object.assign({ act: 'reveal', err, k }, stuckCheck(pr, id, s, false, err));
 };
 function pickPre(pr, id, err) {
   const sk = MP.sk(id); const cand = []; if (!sk) return null;

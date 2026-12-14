@@ -15,6 +15,11 @@ G.LIST = [
   { id: 'whack', n: 'Тарвага барих', d: 'Нүхнээс гарах тарвагыг бариарай. Алтан тарвага 5 оноо, зараанаас болгоомжил!' }
 ];
 const imgOf = svg => { const i = new Image(); i.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ')); return i; };
+// The pet as a canvas sprite: the same self-contained SVG string as Pet.svg. look = { grade } from the profile (optional).
+const sprite = (pet, state, look) => imgOf(MP.Pet.view(pet, { state, grade: look && look.grade, context: 'game' }));
+// The game sprite has 36 extra units above the pet (viewBox 0 -36 220 236) so tall hats, outline included, are not clipped.
+// Draw it where the old 220x200 picture of size w x h was drawn: same scale, feet in the same place.
+const petDraw = (g, im, x, y, w, h) => g.drawImage(im, x, y - 36 * h / 200, w, h * 236 / 200);
 const snd = k => MP.Snd && MP.Snd[k] && MP.Snd[k]();
 function frame(host, title) {
   host.innerHTML = `<div class="gm"><div class="gm-top"><b>${title}</b><span class="gm-s">Оноо: <b class="gs">0</b></span><span class="gm-t"></span></div><div class="gm-box"></div><p class="sm mut gm-help"></p></div>`;
@@ -23,9 +28,9 @@ function frame(host, title) {
 function canvas(box, w, h) { const c = document.createElement('canvas'), dpr = Math.min(2, devicePixelRatio || 1); c.width = w * dpr; c.height = h * dpr; c.style.width = '100%'; c.style.maxWidth = w + 'px'; c.style.aspectRatio = w + '/' + h; c.className = 'gm-c'; box.append(c); const g = c.getContext('2d'); g.scale(dpr, dpr); return { c, g }; }
 const star = (g, x, y, r, col) => { g.beginPath(); for (let i = 0; i < 10; i++) { const a = Math.PI / 5 * i - Math.PI / 2, rr = i % 2 ? r * .45 : r; g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } g.closePath(); g.fillStyle = col; g.fill(); };
 /* ---- 1. Од барих ---- */
-function starGame(host, pet, end) {
+function starGame(host, pet, end, look) {
   const W = 360, H = 440, F = frame(host, 'Од барих'), { c, g } = canvas(F.box, W, H); F.help.textContent = 'Хуруугаараа эсвэл хулганаараа чирж, ← → товчоор хөдөлгөнө.';
-  const im = imgOf(MP.Pet.svg(pet, { mood: 'idle' })); let x = W / 2, sc = 0, t0 = performance.now(), items = [], last = 0, raf, over = false; const DUR = 35000;
+  const im = sprite(pet, 'idle', look); let x = W / 2, sc = 0, t0 = performance.now(), items = [], last = 0, raf, over = false; const DUR = 35000;
   const mv = e => { const r = c.getBoundingClientRect(); const px = (e.touches ? e.touches[0].clientX : e.clientX) - r.left; x = Math.max(30, Math.min(W - 30, px / r.width * W)); };
   c.addEventListener('pointermove', mv); c.addEventListener('touchmove', e => { e.preventDefault(); mv(e); }, { passive: false });
   const key = e => { if (e.key === 'ArrowLeft') x = Math.max(30, x - 26); if (e.key === 'ArrowRight') x = Math.min(W - 30, x + 26); }; addEventListener('keydown', key);
@@ -34,7 +39,7 @@ function starGame(host, pet, end) {
     g.fillStyle = '#2b6b4a'; g.fillRect(0, H - 30, W, 30);
     items.forEach(o => { o.y += o.v; if (o.k === 'rock') { g.fillStyle = '#8a8f9c'; g.beginPath(); g.arc(o.x, o.y, 13, 0, 7); g.fill(); g.fillStyle = '#5d6470'; g.beginPath(); g.arc(o.x - 4, o.y - 3, 4, 0, 7); g.fill(); } else star(g, o.x, o.y, o.k === 'gold' ? 16 : 11, o.k === 'gold' ? '#ffc53d' : '#fff6c8');
       if (o.y > H - 90 && o.y < H - 30 && Math.abs(o.x - x) < 40) { o.hit = 1; if (o.k === 'rock') { sc = Math.max(0, sc - 2); snd('boom'); } else { sc += o.k === 'gold' ? 3 : 1; snd('pop'); } F.sc.textContent = sc; } });
-    items = items.filter(o => !o.hit && o.y < H + 20); try { g.drawImage(im, x - 45, H - 110, 90, 82); } catch (e) { }
+    items = items.filter(o => !o.hit && o.y < H + 20); try { petDraw(g, im, x - 45, H - 110, 90, 82); } catch (e) { }
     F.tm.textContent = Math.ceil((DUR - el) / 1000) + ' сек'; raf = requestAnimationFrame(loop); };
   const fin = () => { if (over) return; over = true; cancelAnimationFrame(raf); removeEventListener('keydown', key); end(sc); };
   raf = requestAnimationFrame(loop); return () => { over = true; cancelAnimationFrame(raf); removeEventListener('keydown', key); };
@@ -53,9 +58,9 @@ function memGame(host, pet, end) {
   return () => clearInterval(tick);
 }
 /* ---- 3. Наадмын уралдаан (3 эгнээ) ---- */
-function raceGame(host, pet, end) {
+function raceGame(host, pet, end, opt) {
   const W = 330, H = 460, F = frame(host, pet.kind === 'robot' ? 'Машин уралдаан' : 'Наадмын уралдаан'), { c, g } = canvas(F.box, W, H); F.help.textContent = 'Зүүн, баруун талыг дарж эсвэл ← → товчоор эгнээ солино.';
-  const look = Object.assign({}, pet, { car: pet.kind === 'robot' ? true : pet.car }); const im = imgOf(MP.Pet.svg(look, { mood: 'idle' }));
+  const look = Object.assign({}, pet, { car: pet.kind === 'robot' ? true : pet.car }); const im = sprite(look, 'idle', opt);
   let lane = 1, sc = 0, dist = 0, sp = 3.2, obs = [], raf, over = false, last = 0, t0 = performance.now(); const LX = i => W / 6 + i * W / 3;
   const L = () => { lane = Math.max(0, lane - 1); }, R = () => { lane = Math.min(2, lane + 1); };
   c.addEventListener('pointerdown', e => { const r = c.getBoundingClientRect(); (e.clientX - r.left < r.width / 2 ? L : R)(); });
@@ -68,15 +73,15 @@ function raceGame(host, pet, end) {
     obs.forEach(o => { o.y += sp; const ox = LX(o.l); if (o.k === 'rock') { g.fillStyle = '#7a7f8c'; g.beginPath(); g.ellipse(ox, o.y, 22, 16, 0, 0, 7); g.fill(); } else star(g, ox, o.y, 14, '#ffc53d');
       if (o.l === lane && o.y > H - 120 && o.y < H - 40) { if (o.k === 'star') { o.hit = 1; sc += 5; snd('pop'); } else { snd('boom'); return fin(); } } });
     if (over) return; obs = obs.filter(o => !o.hit && o.y < H + 30);
-    try { g.drawImage(im, px - 48, H - 130, 96, 88); } catch (e) { }
+    try { petDraw(g, im, px - 48, H - 130, 96, 88); } catch (e) { }
     const total = sc + Math.floor(dist / 60); F.sc.textContent = total; F.tm.textContent = Math.floor(el / 1000) + ' сек'; if (el > 60000) return fin(); raf = requestAnimationFrame(loop); };
   const fin = () => { if (over) return; over = true; cancelAnimationFrame(raf); removeEventListener('keydown', key); end(sc + Math.floor(dist / 60)); };
   raf = requestAnimationFrame(loop); return () => { over = true; cancelAnimationFrame(raf); removeEventListener('keydown', key); };
 }
 /* ---- 4. Хашаа үсрэх (гүйдэг тоглоом) ---- */
-function jumpGame(host, pet, end) {
+function jumpGame(host, pet, end, look) {
   const W = 380, H = 300, GY = H - 46, F = frame(host, 'Хашаа үсрэх'), { c, g } = canvas(F.box, W, H); F.help.textContent = 'Дэлгэц дээр дарж эсвэл зай (space), ↑ товчоор үсэрнэ. Агаарт дахин дарвал давхар үсэрнэ!';
-  const im = imgOf(MP.Pet.svg(pet, { mood: 'happy' })); let y = 0, vy = 0, jumps = 0, obs = [], stars = [], dist = 0, sp = 4, sc = 0, raf, over = false, lastO = 0, t0 = performance.now();
+  const im = sprite(pet, 'happy', look); let y = 0, vy = 0, jumps = 0, obs = [], stars = [], dist = 0, sp = 4, sc = 0, raf, over = false, lastO = 0, t0 = performance.now();
   const jump = () => { if (jumps < 2) { vy = jumps ? 8.5 : 10.5; jumps++; snd('pop'); } };
   c.addEventListener('pointerdown', e => { e.preventDefault(); jump(); });
   const key = e => { if (e.key === ' ' || e.key === 'ArrowUp') { e.preventDefault(); jump(); } }; addEventListener('keydown', key);
@@ -94,7 +99,7 @@ function jumpGame(host, pet, end) {
     stars.forEach(s => { s.x -= sp; star(g, s.x, s.y, 12, '#ffc53d'); if (Math.abs(s.x - px) < 30 && Math.abs(s.y - (py - 35)) < 38) { s.hit = 1; sc += 3; snd('coin'); } });
     obs = obs.filter(o => o.x > -50); stars = stars.filter(s => !s.hit && s.x > -20);
     g.fillStyle = '#0002'; g.beginPath(); g.ellipse(px, GY + 4, 30 - Math.min(18, y / 6), 6, 0, 0, 7); g.fill();
-    try { g.drawImage(im, px - 40, py - 74, 80, 74); } catch (e) { }
+    try { petDraw(g, im, px - 40, py - 74, 80, 74); } catch (e) { }
     const total = sc + Math.floor(dist / 80); F.sc.textContent = total; F.tm.textContent = Math.floor(el / 1000) + ' сек';
     if (hit) { snd('boom'); return fin(); } if (el > 70000) return fin(); raf = requestAnimationFrame(loop); };
   const fin = () => { if (over) return; over = true; cancelAnimationFrame(raf); removeEventListener('keydown', key); end(sc + Math.floor(dist / 80)); };
@@ -179,5 +184,5 @@ function whackGame(host, pet, end) {
   const stop = () => { dead = true; clearTimeout(tm); }; tm = setTimeout(tick, 400); return stop;
 }
 const RUN = { star: starGame, mem: memGame, race: raceGame, jump: jumpGame, pop: popGame, shagai: shagaiGame, simon: simonGame, whack: whackGame };
-G.run = (id, host, pet, end) => (RUN[id] || starGame)(host, pet, end);
+G.run = (id, host, pet, end, look) => (RUN[id] || starGame)(host, pet, end, look);
 })();

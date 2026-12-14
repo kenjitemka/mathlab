@@ -189,5 +189,25 @@ let fuzzRenders = 0, fuzzEscaped = 0;
   run('hostile-id', base, [P0], (role, who) => role === 'guest' ? null : { role, id: who || P0, t: H.NOW, name: P0, tid: P0, g: P0 });
   ok(fuzzEscaped > 1000, `fuzz: markers reached the pages escaped (${fuzzEscaped} escaped hits), so the sweep is meaningful`); }
 
+// Pet renderer (Step 12): hostile kind / col / wear / stage / state / grade / size / born never reach the SVG. Every value
+// it prints must come from a table or a clamped number, so no payload text (escaped or not) may appear at all.
+{ app(cls5, '#home'); const Pet = globalThis.MP.Pet, vals = Object.values(P).concat(['__proto__', 'constructor', 'toString', NaN, Infinity, -1e9, 1e9, '7"', {}, [], null, true, { toString: () => P.attr }]);
+  let n = 0; const clean = (s, ctx) => { n++; const live = H.liveMarkup(s), hit = Object.values(P).find(p => s.includes(p.slice(0, 12))) || /XSS|alert|onload|onerror|javascript|\[object|NaN|undefined|Infinity/.exec(s);
+    ok(!live.length && !hit, `pet fuzz ${ctx}: ${live[0] || hit}`); };
+  for (const v of vals) {
+    clean(Pet.svg(v), 'kind=' + String(v).slice(0, 20));
+    for (const kind of Object.keys(Pet.KINDS)) {
+      const base = { kind, name: P.attr, xp: 120, wear: ['hat'], acc: [], col: 'base', born: 1784167200000, car: false, fly: false, best: {} };
+      clean(Pet.svg(Object.assign({}, base, { col: v })), `${kind} col`);
+      clean(Pet.svg(Object.assign({}, base, { wear: [v, 'scarf', v] })), `${kind} wear item`);
+      clean(Pet.svg(Object.assign({}, base, { wear: v })), `${kind} wear`);
+      clean(Pet.svg(Object.assign({}, base, { xp: v, born: v, car: v, fly: v })), `${kind} xp/born/car/fly`);
+      clean(Pet.view(base, { stage: v }), `${kind} stage`); clean(Pet.view(base, { state: v, mood: v }), `${kind} state`);
+      clean(Pet.view(base, { grade: v }), `${kind} grade`); clean(Pet.view(base, { size: v, head: v, context: v, reducedMotion: v, wear: v }), `${kind} opts`);
+      clean(Pet.svg(kind, { stage: v, wear: [v], mood: v, col: v }), `${kind} kind-call`);
+    }
+  }
+  ok(n > 900, `pet fuzz: ${n} hostile pet renders`); }
+
 console.log(`security: ${renders} hostile renders, ${fuzzRenders} fuzz renders (${fuzzEscaped} escaped markers), ${total} assertions, ${bad} failed`);
 process.exit(bad ? 1 : 0);

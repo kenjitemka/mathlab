@@ -277,6 +277,13 @@ details{border-top:1px solid var(--line);padding:12px 0}summary{cursor:pointer;f
 .pet .flame{animation:fl .25s infinite alternate;transform-box:fill-box;transform-origin:top}@keyframes fl{to{transform:scaleY(.6)}}.pet .laser{animation:blk .8s infinite}
 .pet.is-car .wheel{animation:spin 1.2s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}.pet.is-car .pe-all{animation:drive 2.4s ease-in-out infinite}@keyframes drive{50%{transform:translate(-4px,-2px)}}
 .pet .wing{animation:flap 2.6s ease-in-out infinite}.pet.is-fly .wing{animation-duration:.5s}@keyframes flap{50%{transform:rotate(-10deg)}}.pet.is-fly{animation:hover 2s ease-in-out infinite}@keyframes hover{50%{transform:translateY(-6%)}}
+/* sticker art (pet.js, .pet-c): the white keyline is a separate layer, so the pet breathes as one piece instead of per part */
+.pet.pet-c .pe-body,.pet.pet-c .pe-head{animation:none}.pet.pet-c:not(.is-car) .pe-all{animation:breathe 3.2s ease-in-out infinite;transform-box:fill-box;transform-origin:50% 100%}.pet.pet-c.sleep .pe-all{animation-duration:5s}
+.pet .pe-z path{animation:zz 2.6s ease-in-out infinite}.pet .pe-z path+path{animation-delay:1.3s}.pet .wheel{transform-box:fill-box;transform-origin:center}.pet .wing{transform-box:fill-box;transform-origin:85% 95%}
+.pet .pe-chew{animation:chew .5s ease-in-out infinite;transform-box:fill-box;transform-origin:center}@keyframes chew{50%{transform:scaleY(.6)}}.pet .pe-bub{animation:bob 2.4s ease-in-out infinite}@keyframes bob{50%{transform:translateY(-3px)}}
+.pet.still,.pet.still *{animation:none!important}.pet.pet-head{overflow:hidden}
+/* pet room: more sky above the pet so the speech bubble does not cover hats and crowns */
+.room .scene.big{aspect-ratio:400/300}.room .scene.big .pet-wrap{width:54%}
 /* тоглоом */
 .gmd{text-align:center}.gm-top{display:flex;justify-content:space-between;gap:10px;align-items:center;margin-bottom:8px;font-weight:700}.gm-box{display:grid;place-items:center}.gm-c{border-radius:var(--r-m);touch-action:none;background:var(--canvas)}
 .mem{display:grid;grid-template-columns:repeat(4,1fr);gap:var(--s2);width:min(100%,420px)}.mc{all:unset;cursor:pointer;aspect-ratio:3/4;border-radius:var(--r-s);perspective:600px;position:relative}

@@ -54,7 +54,14 @@ Pet.fix = (pet, fx) => {
     if (typeof pet.bg !== 'string' || !pet.bg) { if (pet.bg !== undefined) fx.n++; pet.bg = 'tal'; }
     if (pet.joy == null) { pet.joy = 70; pet.jt = Date.now(); } else if (!fin(pet.joy)) { const n = Number(pet.joy); pet.joy = isFinite(n) ? n : 70; fx.n++; }
     if (pet.jt !== undefined && !fin(pet.jt)) { const n = Number(pet.jt); pet.jt = isFinite(n) ? n : Date.now(); fx.n++; }
+    if (pet.hs !== undefined && typeof pet.hs !== 'boolean') { pet.hs = false; fx.n++; } // only a real true counts
     ['car', 'fly', 'nap'].forEach(k => { if (pet[k] !== undefined && typeof pet[k] !== 'boolean') { pet[k] = !!pet[k]; fx.n++; } });
+    // Step 15 hunger fields (all optional; absent = default, and an absent field is never written by a repair).
+    // hg meter 0..3, bf borts held 0..5 (clamped); hd / ha / hw are Ulaanbaatar day numbers (a hostile value is dropped).
+    [['hg', 3], ['bf', 5]].forEach(([k, hi]) => { const v = pet[k]; if (v === undefined) return; const n = fin(v) ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN;
+      if (!isFinite(n)) { delete pet[k]; fx.n++; return; } const c = Math.max(0, Math.min(hi, Math.round(n))); if (c !== v) { pet[k] = c; fx.n++; } });
+    ['hd', 'ha', 'hw'].forEach(k => { const v = pet[k]; if (v === undefined) return; const n = fin(v) ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN;
+      if (!isFinite(n) || n < 0 || n > Pet.H.MAXDAY) { delete pet[k]; fx.n++; return; } const c = Math.floor(n); if (c !== v) { pet[k] = c; fx.n++; } });
     if (!pet.best || typeof pet.best !== 'object' || Array.isArray(pet.best)) { if (pet.best !== undefined) fx.n++; pet.best = {}; }
     Object.keys(pet.best).forEach(k => { const v = pet.best[k]; if (['__proto__', 'constructor', 'prototype'].includes(k)) { delete pet.best[k]; fx.n++; return; } if (fin(v)) return; const n = Number(v); if (typeof v === 'string' && v.trim() !== '' && isFinite(n)) pet.best[k] = n; else delete pet.best[k]; fx.n++; });
   } catch (e) { fx.n++; }
@@ -66,6 +73,57 @@ Pet.joy = pet => Math.max(25, Math.min(100, Math.round((pet.joy == null ? 70 : p
 Pet.addJoy = (pet, n) => { pet.joy = Math.min(100, Pet.joy(pet) + n); pet.jt = Date.now(); };
 Pet.night = d => { const h = (d || new Date()).getHours(); return h >= 21 || h < 6; };
 Pet.mood = (pet, last) => (Pet.night() || (Date.now() - (last || 0) > 2 * 864e5 && Date.now() - (pet.fed || 0) > 2 * 864e5) ? 'sleep' : 'idle');
+
+/* ---------- Step 15: hunger and feeding ----------
+   Two separate things: the feed button pours «цэнэг» (pet.food, +1 per solved problem) into growth as before and never touches
+   the belly; the «Борц өгөх» button spends one борц (pet.bf, +1 per practice session of >= 10 problems, at most 5) to lift the
+   hunger meter (pet.hg, 0..3) by one and changes nothing else.
+   Hunger never touches xp, stage, joy, items or points: at 0 the pet only LOOKS hungry. Fully active for grades 3-6 (asks once a
+   day), grades 7-9 keep the meter and the look but the pet never asks, grades 10-12 and any profile with hoff have none of it. */
+Pet.H = { MAX: 3, BORTS: 5, AWAY: 7, MAXDAY: 100000, SESS: 10 };
+Pet.hDay = t => Math.floor((t + 288e5) / 864e5); // Asia/Ulaanbaatar calendar day number (UTC+8, no DST)
+Pet.hOn = (gr, hide) => hide !== true && typeof gr === 'number' && gr <= 9;
+Pet.hAsks = (gr, hide) => Pet.hOn(gr, hide) && gr <= 6;
+const hInt = (v, hi, d) => (typeof v === 'number' && isFinite(v) ? Math.max(0, Math.min(hi, Math.round(v))) : d);
+Pet.hg = pet => hInt(pet && pet.hg, Pet.H.MAX, Pet.H.MAX); // a pet that never stored a meter is full
+Pet.bf = pet => hInt(pet && pet.bf, Pet.H.BORTS, 0);
+// The first open of an Ulaanbaatar day lowers the meter by one (never below 0); days away cost nothing. A clock set back
+// changes nothing; a clock set forward costs at most one dot per distinct day opened. Returns true when the pet changed.
+Pet.hTouch = (pet, o) => {
+  if (!pet || !Pet.hOn(o.gr, o.hide)) return false; const today = Pet.hDay(o.now); if (!isFinite(today)) return false;
+  if (pet.hd === undefined) { pet.hd = today; return true; }
+  let ch = false; if (pet.ha !== undefined && pet.ha > today + 30) { delete pet.ha; ch = true; } if (pet.hw !== undefined && pet.hw > today + 30) { delete pet.hw; ch = true; } // a clock once set far ahead
+  if (pet.hd > today + 30) { pet.hd = today; return true; }
+  if (today <= pet.hd) return ch;
+  const gap = today - pet.hd; pet.hd = today; pet.hg = Math.max(0, Pet.hg(pet) - 1);
+  if (gap >= Pet.H.AWAY && (pet.hw === undefined || today - pet.hw >= Pet.H.AWAY)) { pet.hs = true; pet.hw = today; } // found asleep, welcomed at most once per week
+  return true;
+};
+// Waking by tap after a long absence: one free борц, once (hs is cleared by the same tap).
+Pet.hWake = pet => { if (!pet || pet.hs !== true) return false; pet.hs = false; pet.bf = Math.min(Pet.H.BORTS, Pet.bf(pet) + 1); return true; };
+Pet.hEarn = (pet, o) => { if (!pet || !Pet.hOn(o.gr, o.hide) || Pet.bf(pet) >= Pet.H.BORTS) return false; pet.bf = Pet.bf(pet) + 1; return true; };
+Pet.hCanFeed = (pet, o) => !!pet && Pet.hOn(o.gr, o.hide) && Pet.hg(pet) < Pet.H.MAX && Pet.bf(pet) > 0;
+Pet.hFeed = (pet, o) => { if (!Pet.hCanFeed(pet, o)) return false; pet.bf = Pet.bf(pet) - 1; pet.hg = Pet.hg(pet) + 1; return true; };
+Pet.hAskDue = (pet, o) => !!pet && Pet.hAsks(o.gr, o.hide) && Pet.hg(pet) <= 1 && pet.hs !== true && !Pet.night(new Date(o.now)) && (pet.ha === undefined || pet.ha < Pet.hDay(o.now));
+Pet.hAsked = (pet, o) => { pet.ha = Pet.hDay(o.now); };
+// 'sleep' (found asleep after a long absence), 'hungry' (meter 0) or null (look as usual).
+Pet.hLook = (pet, o) => (!pet || !Pet.hOn(o.gr, o.hide) ? null : pet.hs === true ? 'sleep' : Pet.hg(pet) === 0 ? 'hungry' : null);
+// Counts one solved problem into a practice session (ss lives in memory only): a session is a run of solves with no gap over 30 minutes.
+// Returns true exactly on the 10th problem of a session that has not been paid yet.
+Pet.sessSolve = (ss, t, pid) => {
+  if (!ss.at || ss.pid !== pid || t - ss.at > 18e5 || t < ss.at - 18e5) { ss.n = 0; ss.paid = false; } ss.pid = pid; ss.at = t; ss.n = (ss.n || 0) + 1;
+  if (ss.n >= Pet.H.SESS && !ss.paid) { ss.paid = true; return true; } return false;
+};
+// All hunger copy lives here (first person, warm, no blame). Food word: «борц».
+Pet.HS = {
+  ask: 'Гэдэс маань өлслөө. Нэг борц өгөх үү?', yes: 'Өгье', no: 'Дараа', none: '10 бодлого бодвол нэг борц олно.', ok: 'За',
+  thanks: 'Баярлалаа! Гэдэс маань жаахан дүүрлээ.', hungry: 'Гэдэс маань өлсөж байна. Нэг борц өгвөл баярлана!', asleep: 'Зззз… Намайг товшиж сэрээгээрэй.',
+  wake: 'Би чамайг санасан!', wakeBtn: 'Сэрээх', earned: 'Нэг борц олдлоо!', full: 'Гэдэс дүүрэн', give: 'Борц өгөх',
+  meter: n => 'Гэдэс: ' + n + ' / 3', title: 'Гэдэс', sw: 'Гэдсийн хэмжүүр', swOff: 'Гэдсийг харуулах', swHide: 'Гэдсийг нуух'
+};
+// Three small borts; a filled one is a solid shape, an empty one is hollow (no warning colour). n is clamped, so no stored text reaches markup.
+Object.freeze(Pet.HS);
+Pet.meterHTML = n => { const v = hInt(n, 3, 3); let d = ''; for (let i = 0; i < 3; i++) d += '<i class="' + (i < v ? 'on' : 'off') + '"></i>'; return '<span class="hg" role="img" aria-label="' + Pet.HS.meter(v) + '">' + d + '</span>'; };
 
 /* ---------- монгол ёс заншил, сайхан үг ---------- */
 Pet.SAY = {

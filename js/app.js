@@ -2,7 +2,7 @@
 {
 const MP = globalThis.MP, E = MP.E, Pet = MP.Pet, Stars = MP.Stars, Tu = MP.Tutor, $ = s => document.querySelector(s), app = $('#app');
 app.setAttribute('tabindex', '-1'); // route changes move focus here (see the hashchange listener)
-let st = E.load(); const mem = { sess: { n: 0 }, gv: null }; // gv: last Google result api/auth.js verified, memory only ({ sub, admin })
+let st = E.load(); const mem = { sess: { n: 0 }, meal: {}, gv: null }; // gv: last Google result api/auth.js verified, memory only ({ sub, admin })
 st.sess = E.sessRead(); // the signed-in role lives in sessionStorage (E.SKEY), never in the saved blob
 // Parent PINs that existed when the app started: one of them (or a teacher PIN) may bootstrap the first admin on a device
 // that has students but no admin. A parent PIN created during this visit does not count.
@@ -148,12 +148,12 @@ function route() {
   if (r === 'student' && !pr()) { setSess(null); return route(); }
   if (h === 'home' && r !== 'guest' && r !== 'student') h = HOMEOF[r];
   const a = Object.hasOwn(ALLOW, h) ? ALLOW[h] : null; if (a !== '*' && !(a || []).includes(r)) { h = HOMEOF[r]; history.replaceState(null, '', '#' + h); }
-  E.set = st.set; const pp = pr(); MP.Snd.on = !(r === 'student' && pp && pp.snd === false);
+  E.set = st.set; const pp = pr(); { const pid = r === 'student' && pp ? pp.id : null; if (mem.sessPid !== pid) { mem.sessPid = pid; mem.sess = { n: 0 }; mem.meal = {}; } } /* a new child (or sign-out) starts a new session */ if (r === 'student' && h !== 'diag') hungerTouch(pp); MP.Snd.on = !(r === 'student' && pp && pp.snd === false);
   mem.view = h; chrome(h); act = {}; V[h](); Tu.show(r === 'student' && h !== 'diag'); Tu.changed();
   if (r === 'student' && pp && Pet.night() && h !== 'diag' && (!mem.nightAt || Date.now() - mem.nightAt > 3600e3)) { mem.nightAt = Date.now(); setTimeout(bedtime, 400); }
 }
 function go(h) { if (location.hash === '#' + h) route(); else location.hash = h; }
-addEventListener('hashchange', () => { route(); scrollTo(0, 0); const ae = document.activeElement; if (app.focus && !(ae && app.contains && app.contains(ae) && ae !== app)) app.focus({ preventScroll: true }); });
+addEventListener('hashchange', () => { route(); scrollTo(0, 0); const ae = document.activeElement; if (ae && ae.closest && ae.closest('.dlg')) return; /* never steal focus from an open dialog */ if (app.focus && !(ae && app.contains && app.contains(ae) && ae !== app)) app.focus({ preventScroll: true }); });
 function chrome(h) {
   const r = role(), p = pr(), L = navList(), cur = h === 'review' || h === 'challenge' ? 'learn' : h;
   document.body.dataset.role = r; document.documentElement.dataset.young = r === 'student' && young(p) ? '1' : ''; document.documentElement.dataset.band = r === 'student' && p ? (young(p) ? 'young' : 'teen') : ''; document.body.dataset.view = h; document.documentElement.style.setProperty('--fs', r === 'student' && p && p.fs ? p.fs : 1);
@@ -284,6 +284,18 @@ function bindProf(done) {
   const f = $('#pf'); if (!f) return; const ints = new Set();
   act.int = b => { const k = b.dataset.k; ints.has(k) ? ints.delete(k) : ints.add(k); b.setAttribute('aria-pressed', ints.has(k)); };
   f.addEventListener('submit', e => { e.preventDefault(); const n = $('#pn').value.trim(); if (!n) return $('#pn').focus(); const p = E.newProf(n, +$('#pg').value, [...ints]); st.profs[p.id] = p; save(); done(p); });
+}
+// Step 15 hunger glue. hCtx: grade band and the parent/teacher switch; the rules themselves live in pet.js (Pet.h*).
+const hCtx = p => ({ now: Date.now(), gr: p.gr, hide: p.hoff === true });
+function hungerTouch(p) { if (p && p.pet && Pet.hTouch(Pet.fix(p.pet), hCtx(p))) save(); }
+function earnBorts(p) { if (!p.pet || !Pet.sessSolve(mem.meal, Date.now(), p.id)) return; if (Pet.hEarn(Pet.fix(p.pet), hCtx(p))) { save(); toast(Pet.HS.earned); } }
+// At the start of a practice session, at most once a day, only when the meter is <= 1 and the grade is 3-6: one plain-text question, two equal buttons.
+function hungerAsk(p, it) {
+  const pt = p.pet, hc = hCtx(p), HS = Pet.HS; if (!Pet.hAskDue(pt, hc)) return; Pet.hAsked(pt, hc); save(); const t1 = Date.now();
+  const d = dialog(`<h2>${esc(pt.name)}</h2><p id="hq">${esc(HS.ask)}</p><div class="row" id="hb"><button class="btn" data-d="yes">${esc(HS.yes)}</button><button class="btn" data-d="no">${esc(HS.no)}</button></div>`, {
+    yes: (b, dd) => { if (Pet.hFeed(pt, hc)) { save(); toast(HS.thanks); return; } dd.querySelector('#hq').textContent = HS.none; const bs = dd.querySelectorAll('#hb button'); bs[0].textContent = HS.ok; bs[0].dataset.d = 'no'; bs[1].remove(); bs[0].focus(); return false; },
+    no: () => { } }, 'hunger-dlg');
+  const rm = d.remove.bind(d); d.remove = () => { if (it && !it.done) it.t0 += Date.now() - t1; rm(); }; // the time spent here is not answering time
 }
 const petMini = p => p && p.pet && young(p) ? Pet.view(p.pet, { grade: p.gr, context: 'list' }) : `<span class="av big">${esc(p ? p.name[0] : '?')}</span>`;
 
@@ -443,7 +455,7 @@ function studentHome() {
     : `<div class="card g"><h2>Ангийнхаа бүх сэдвийг эзэмшлээ!</h2><p>Давтлага, сорилтын бодлого хийх эсвэл дараагийн ангийн сэдвийг «Хөтөлбөр»-аас сонгоорой.</p><div class="row"><button class="btn pri" data-a="go" data-h="challenge">Сорилт</button>${due.length ? `<button class="btn o" data-a="go" data-h="review">Давтлага (${due.length})</button>` : ''}</div></div>`;
   const Yp = MP.Year.plan(p.gr), gp = E.gradeProg(p);
   const yc = `<a class="card yr-c" href="#path"><p class="sm mut">${num(p.gr)}-р ангийн хөтөлбөр · ${Yp.cur >= 0 ? 'ангид одоо: <b>' + esc(Yp.L[Yp.cur].t) + '</b>' : 'хичээлийн жил эхлээгүй'}</p>${yearLine(p, Yp)}<p class="sm">${Yp.L.length} сэдвээс <b>${Yp.cur + 1}</b> нь ангид үзэгдсэн. Ахиц <b>${num(gp.pct)}%</b>: Чадварлаг ${num(gp.prof)}, Эзэмшсэн ${num(gp.mast)}${gp.dp ? ', оношилгоогоор ' + num(gp.dp) : ''}.</p></a>`;
-  const pet = (p.pet ? (Pet.fix(p.pet), `<a class="card buddy pet-row" href="#buddy"><span class="pr-pet">${Pet.view(p.pet, { state: Pet.mood(p.pet, p.last), grade: p.gr, context: 'avatar' })}</span><span class="pr-t"><b>${esc(p.pet.name)}</b><span class="row"><span class="tag l">${Pet.stageName(p.pet)}</span>${PT(p.pts)}</span><span class="sm">${num(p.pet.food) ? `<b>${num(p.pet.food)}</b> ${/* sink-ok: pet kind table */ Pet.KINDS[p.pet.kind].food} хүлээж байна` : 'Бодлого бодоод амттан цуглуул'}</span></span></a>`)
+  const pet = (p.pet ? (Pet.fix(p.pet), `<a class="card buddy pet-row" href="#buddy"><span class="pr-pet">${Pet.view(p.pet, { state: Pet.hLook(p.pet, hCtx(p)) || Pet.mood(p.pet, p.last), grade: p.gr, context: 'avatar' })}</span><span class="pr-t"><b>${esc(p.pet.name)}</b><span class="row"><span class="tag l">${Pet.stageName(p.pet)}</span>${PT(p.pts)}</span><span class="sm">${num(p.pet.food) ? `<b>${num(p.pet.food)}</b> ${/* sink-ok: pet kind table */ Pet.KINDS[p.pet.kind].food} хүлээж байна` : 'Бодлого бодоод амттан цуглуул'}</span>${Pet.hOn(p.gr, p.hoff === true) ? Pet.meterHTML(Pet.hg(p.pet)) : ''}</span></a>`)
       : `<a class="card buddy adopt" href="#buddy"><div class="pets sm4">${['robot', 'hiimori', 'botgo', 'irves'].map(k => Pet.view(k, { stage: 2, context: 'list' })).join('')}</div><h3>Өөрийн тамагочиг сонго!</h3><p class="sm">Робот, хийморийн хүлэг, ботго, унага, хурга, ирвэс. Зөв бодсон бодлого бүр түүнийг өсгөнө.</p></a>`);
   const sky = (!young(p) ? `<a class="card buddy sky" href="#stars"><div class="fig stars-box" id="sbox"></div><div class="row sp"><b>${Stars.title(Object.values(p.sk).filter(s => s.st === 'mast').length)}</b><span class="sm">${Object.values(p.sk).filter(s => s.st === 'mast').length} од асчээ</span></div></a>` : '');
   // One layout, two registers: grades 3-6 lead with the pet, grades 7-12 with the step and keep the pet to those who switched games on.
@@ -645,7 +657,7 @@ function practice(mode) {
     const note = a.note === 'fix' ? ' Алдаагаа өөрөө олж засав. Энэ бол сайн стратеги.' : a.note === 'help' ? ' Зөвлөгөөг ашиглаж бодлоо. Тусламж хүсэх нь ухаалаг алхам.' : '';
     if (q.type === 'mc' && ['ok', 'levelup', 'mastered', 'reveal', 'reset'].includes(a.act)) app.querySelectorAll('.opt').forEach((x, i) => { if (q.opts[i].ok) x.classList.add('ok'); x.disabled = true; });
     const SFX = { ok: 'ok', levelup: 'level', mastered: 'mast', hint: 'bad', example: 'bad', reset: 'hint', reveal: 'hint' }; if (MP.Snd[SFX[a.act]]) MP.Snd[SFX[a.act]]();
-    if (['ok', 'levelup', 'mastered'].includes(a.act)) { hop(a.pts); goalMoments(p, before, a); }
+    if (['ok', 'levelup', 'mastered'].includes(a.act)) { hop(a.pts); goalMoments(p, before, a); earnBorts(p); }
     if (a.act === 'ok') return finish(['ok', `<b>${OKS[Math.floor(Math.random() * OKS.length)]}</b>${note}${a.proven ? ` <b>«${esc(sk.t)}» сэдэв Эзэмшсэн боллоо!</b> Өдрийн дараа ч санаж байна.` : a.more ? ' Эзэмшсэн болохын тулд өөр төрлийн ' + num(a.more) + ' бодлого үлдлээ.' : ''}` + stuckTxt + `${a.review ? ` Дараагийн давтлага ${E.RULES.gaps[s.box]} хоногийн дараа.` : ''}${a.challenge ? ' Сорилтын бодлогыг даван туллаа!' : ''}`]);
     if (a.act === 'levelup') return finish(['ok', `<b>Зөв! Дараагийн шат: ${MP.LV[a.lv]} түвшин.</b>${note} Бодлого жаахан хүндрэнэ.`]);
     if (a.act === 'mastered' && a.again) return finish(['ok', '<b>«' + esc(sk.t) + '» сэдвийг дахин бодлоо.</b> ' + (a.kept === 'mast' ? 'Эзэмшсэн' : 'Чадварлаг') + ' хэвээр.' + note]);
@@ -664,6 +676,7 @@ function practice(mode) {
       return finish(['ex', `<b>Энэ бодлогын бодолтыг хамт харъя.</b>${mis ? `<p>Анхаарах: ${mis}</p>` : ''}${sv(q, sk, true)}${extra}<p class="sm mut">${SUPPORT[Math.floor(Math.random() * SUPPORT.length)]}</p>`], true); }
   };
   act.submit = () => { if (it.done) return; const v = readIn(q); const res = MP.check(q, v); if (res.bad) { fb('', res.msg); badFocus(res); return; } it.idk = false; it.last = Array.isArray(v) ? v.join(', ') : q.type === 'mc' && v != null ? MP.strip(q.opts[v].h) : String(v); const before = goalSnap(p); handle(E.answer(p, it, res), before); if (res.ok && res.nudge) { const fbx = $('#fb'), n = document.createElement('p'); n.className = 'sm mut'; n.textContent = res.nudge; if (fbx) fbx.append(n); } Tu.changed(); };
+  if (p.pet && mem.sess.n === 0 && !it.done) hungerAsk(p, it);
   act.idk = () => { if (it.done) return; it.idk = true; it.last = 'Мэдэхгүй'; const before = goalSnap(p); handle(E.answer(p, it, { ok: false, idk: true }), before); Tu.changed(); };
 }
 /* «Хагас бодсон» жишээ: онолын хичээлийн дараах эхний 2 бодлогод эхний алхмуудыг үзүүлнэ (faded worked examples) */
@@ -776,14 +789,14 @@ function petRoom(host, modal, onClose) {
       + (!capped && (p.pts || 0) < Math.min(...MP.Games.LIST.map(cost)) ? '<a class="btn o" href="#learn" data-r="go-learn">Дасгал хийж оноо цуглуулах</a>' : '');
   }
   function draw(tab, msg) {
-    if (!p.pet) return adopt(false); const pt = Pet.fix(p.pet), sg = Pet.stage(pt.xp), nx = Pet.next(pt.xp), prev = Pet.STAGES[sg][0], night = Pet.night(), mood = night || pt.nap ? 'sleep' : 'idle', joy = Pet.joy(pt), K = Pet.KINDS[pt.kind];
-    tab = tab || mem.ptab || 'shop'; if (tab === 'game' && !young(p) && !E.gamesOn(p)) tab = 'shop'; mem.ptab = tab; const say = night ? Pet.say('шөнө') : msg || mem.psay || Pet.sayAny(); mem.psay = say;
+    if (!p.pet) return adopt(false); const pt = Pet.fix(p.pet), sg = Pet.stage(pt.xp), nx = Pet.next(pt.xp), prev = Pet.STAGES[sg][0], night = Pet.night(), hc = hCtx(p), look = Pet.hLook(pt, hc), ov = mem.pst, mood = (mem.pst = null, night || pt.nap ? 'sleep' : ov || look || 'idle'), joy = Pet.joy(pt), K = Pet.KINDS[pt.kind];
+    tab = tab || mem.ptab || 'shop'; if (tab === 'game' && !young(p) && !E.gamesOn(p)) tab = 'shop'; mem.ptab = tab; const say = night ? Pet.say('шөнө') : msg || (look === 'sleep' ? Pet.HS.asleep : look === 'hungry' ? Pet.HS.hungry : mem.psay || Pet.sayAny()); mem.psay = say;
     const B = (id, label, dis, cls) => `<button class="pa ${cls || ''}" data-r="${id}"${dis ? ' disabled' : ''}>${label}</button>`;
     const sp = pt.kind === 'robot' ? (Pet.has(pt, 'car') ? B('car', pt.car ? ico('bot') + ' Робот болох' : ico('car') + ' Машин болох', false, 'hot') : B('lock', ico('lock') + ' Машин болох', false, 'lk')) : pt.kind === 'hiimori' ? (Pet.has(pt, 'fly') ? B('fly', pt.fly ? ico('sprout') + ' Газардах' : ico('wing2') + ' Нисэх', false, 'hot') : B('lock', ico('lock') + ' Нисэх', false, 'lk')) : '';
-    H.innerHTML = `${modal ? '<div class="room-top"><button class="btn sm" data-r="close">← Бодлого руугаа буцах</button></div>' : ''}<div class="room${modal ? ' in-dlg' : ''}"><div class="room-l"><div class="scene big">${Pet.scene(pt.bg, night)}<div class="pet-wrap" id="pw">${Pet.view(pt, { state: mood, grade: p.gr, context: 'room' })}</div><div class="bub pop" id="bub" aria-live="polite">${esc(say)}</div><div class="fx" id="fx" aria-hidden="true"></div></div>
-      ${night ? `<div class="card night-c"><b>Оройтсон байна</b><p>${esc(pt.name)} унтаж байна. Чи ч бас амраарай. Тоглоом өглөө 6 цагаас нээгдэнэ.</p></div>` : `<div class="pacts">${B('feed', `${ico('apple')} ${K.eat} <b>${num(pt.food)}</b>`, !pt.food)}${B('play', ico('ball') + ' Тоглох')}${B('wash', ico('drop') + ' Угаах')}${B('nap', pt.nap ? ico('sun') + ' Сэрээх' : ico('moon') + ' Унтуулах')}${B('talk', ico('chat') + ' Ярилцах')}${sp}</div>`}</div>
+    H.innerHTML = `${modal ? '<div class="room-top"><button class="btn sm" data-r="close">← Бодлого руугаа буцах</button></div>' : ''}<div class="room${modal ? ' in-dlg' : ''}"><div class="room-l"><div class="scene big">${Pet.scene(pt.bg, night)}<div class="pet-wrap" id="pw"${look === 'sleep' && !night ? ' data-r="wake"' : ''}>${Pet.view(pt, { state: mood, grade: p.gr, context: 'room' })}</div><div class="bub pop" id="bub" aria-live="polite">${esc(say)}</div><div class="fx" id="fx" aria-hidden="true"></div></div>
+      ${night ? `<div class="card night-c"><b>Оройтсон байна</b><p>${esc(pt.name)} унтаж байна. Чи ч бас амраарай. Тоглоом өглөө 6 цагаас нээгдэнэ.</p></div>` : `<div class="pacts">${look === 'sleep' ? B('wake', ico('sun') + ' ' + Pet.HS.wakeBtn, false, 'hot') : ''}${B('feed', `${ico('apple')} ${K.eat} <b>${num(pt.food)}</b>`, !pt.food)}${B('play', ico('ball') + ' Тоглох')}${B('wash', ico('drop') + ' Угаах')}${B('nap', pt.nap ? ico('sun') + ' Сэрээх' : ico('moon') + ' Унтуулах')}${B('talk', ico('chat') + ' Ярилцах')}${sp}</div>`}</div>
       <div class="room-r"><div class="row sp"><div><h1 class="h2" style="margin:0">${esc(pt.name)}</h1><p class="sm mut" style="margin:2px 0 0">${K.d} · <b>${Pet.stageName(pt, sg)}</b></p></div>${PT(p.pts)}</div>
-      <div class="meters"><div><span class="sm">Баяр ${joy}%</span><div class="prog joy"><i style="width:${joy}%"></i></div></div><div><span class="sm">${nx ? `Өсөлт: «${Pet.stageName(pt, sg + 1)}» хүртэл ${fmtN(nx - pt.xp)} ${/* sink-ok: pet kind table */ K.food}` : 'Хамгийн том болсон!'}</span><div class="prog"><i style="width:${nx ? (pt.xp - prev) / (nx - prev) * 100 : 100}%"></i></div></div></div>
+      <div class="meters"><div><span class="sm">Баяр ${joy}%</span><div class="prog joy"><i style="width:${joy}%"></i></div></div>${Pet.hOn(p.gr, p.hoff === true) ? `<div class="hgrow"><span class="sm">${Pet.HS.title}</span>${Pet.meterHTML(Pet.hg(pt))}<button class="btn sm" data-r="bort"${Pet.hCanFeed(pt, hc) ? '' : ' disabled'}>${Pet.hg(pt) >= 3 ? Pet.HS.full : Pet.HS.give + ' · ' + num(Pet.bf(pt))}</button>${Pet.hg(pt) < 3 && !Pet.bf(pt) ? `<p class="sm mut hg-hint">${Pet.HS.none}</p>` : ''}</div>` : ''}<div><span class="sm">${nx ? `Өсөлт: «${Pet.stageName(pt, sg + 1)}» хүртэл ${fmtN(nx - pt.xp)} ${/* sink-ok: pet kind table */ K.food}` : 'Хамгийн том болсон!'}</span><div class="prog"><i style="width:${nx ? (pt.xp - prev) / (nx - prev) * 100 : 100}%"></i></div></div></div>
       <div class="tabs" role="tablist">${[['shop', ico('shop') + ' Дэлгүүр'], ['wear', ico('shirt') + ' Шүүгээ']].concat(young(p) || E.gamesOn(p) ? [['game', ico('pad') + ' Тоглоом']] : []).map(([k, t]) => `<button role="tab" aria-selected="${k === tab}" data-r="tab" data-t="${k}">${t}</button>`).join('')}</div>
       <div class="tabc">${tabHTML(tab, pt, night)}</div>
       <p class="sm" style="margin-top:14px">${modal ? '<button class="btn" data-r="close">← Бодлого руугаа буцах</button> ' : '<a class="btn" href="#learn">Дасгал хийж оноо цуглуулах</a> '}<button class="lnk" data-r="rename">Нэр солих</button> · <button class="lnk" data-r="switch">Өөр тамагочи</button>${!young(p) ? ' · <a href="#stars">Мэдлэгийн одон орон</a>' : ''}</p></div></div>`;
@@ -794,6 +807,8 @@ function petRoom(host, modal, onClose) {
     if (r === 'go-learn') { if (modal) { e.preventDefault(); onClose(); } return; }
     if (r === 'close') return onClose && onClose();
     if (r === 'tab') { MP.Snd.pop(); return draw(b.dataset.t); }
+    if (r === 'wake') { if (Pet.hWake(pt)) { save(); MP.Snd.ok(); fx('heart', 5); draw(null, Pet.HS.wake); } return; }
+    if (r === 'bort') { if (!Pet.hFeed(pt, hCtx(p))) return; save(); MP.Snd.ok(); mem.pst = 'eat'; draw(null, Pet.HS.thanks); fx('heart', 4); setTimeout(() => { if (H.isConnected) { mem.pst = 'happy'; draw(null, Pet.HS.thanks); } }, 900); return; }
     if (r === 'feed') { const n = pt.food, s0 = Pet.stage(pt.xp); pt.food = 0; pt.xp += n; pt.fed = Date.now(); Pet.addJoy(pt, Math.min(25, n * 2)); save(); anim('eat'); fx(pt.kind === 'robot' ? 'spark' : 'star', Math.min(8, n)); MP.Snd.ok();
       setTimeout(() => { const s1 = Pet.stage(pt.xp); draw(null, pt.kind === 'robot' ? 'Цэнэг дүүрлээ! Баярлалаа!' : 'Ямар амттай юм бэ! Баярлалаа!'); if (s1 > s0) { MP.Snd.mast(); dialog(`<h2>${esc(pt.name)} өслөө!</h2><div class="gift">${Pet.view(pt, { grade: p.gr, context: 'list' })}</div><p>Одоо <b>${Pet.stageName(pt, s1)}</b> боллоо. Чиний бодсон бодлого бүр түүнд хүч өгсөн.${s1 === 3 && (pt.kind === 'robot' || pt.kind === 'hiimori') ? ` Шинэ чадвар нээгдлээ: <b>${pt.kind === 'robot' ? 'машин болох' : 'нисэх'}</b>!` : ''}</p><button class="btn" data-d="x">Гоё!</button>`, { x: () => { } }, 'celebrate'); } }, 700); return; }
     if (r === 'play') { Pet.addJoy(pt, 8); save(); anim('dance'); fx('heart', 5); MP.Snd.level(); sayIt(Pet.say('баяр')); H.querySelector('.joy i').style.width = Pet.joy(pt) + '%'; return; }
@@ -1053,7 +1068,7 @@ V.parent = function () {
   freeRO(); const p = pr(); if (!p) return go(HOMEOF[role()]); const r = p.diags[p.diags.length - 1], w0 = E.week(p, 0), w1 = E.week(p, 1), cur = p.cur ? MP.sk(p.cur) : (r ? E.nextSteps(p, 1)[0] : null);
   const gp = E.gradeProg(p); const strong = r ? MP.DKEYS.filter(k => r.st[k] && r.st[k].secure >= r.st[k].top) : [];
   app.innerHTML = `${role() !== 'parent' ? '<p class="lks"><a href="#teacher">← Самбар руу</a></p>' : ''}<h1>Явцын тойм: ${esc(p.name)}</h1><p class="lead">${num(p.gr)}-р анги. Бусад хүүхэдтэй харьцуулах шаардлагагүй: өөрийнх нь өсөлт л чухал.</p>
-  <div class="dash"><div class="dash-l">${goalCard(p)}${gamesCard(p)}
+  <div class="dash"><div class="dash-l">${goalCard(p)}${gamesCard(p)}${p.pet && p.gr <= 9 ? `<div class="card"><h3>${esc(Pet.HS.sw)}</h3><p class="sm">${p.hoff === true ? esc(p.name) + '-ийн тамагочид гэдсийн хэмжүүр, асуулт байхгүй.' : 'Өлссөн үед тамагочи зүгээр л өлссөн харагдана: өсөлт, эд зүйл, оноо хэвээр үлдэнэ.'}</p><button class="btn o" data-a="hsw" aria-pressed="${p.hoff === true}">${esc(p.hoff === true ? Pet.HS.swOff : Pet.HS.swHide)}</button></div>` : ''}
   <div class="card"><h3>Товчоор</h3><ul class="nice">
   <li>${num(p.gr)}-р ангийн ахиц: <b>${num(gp.pct)}%</b>. Чадварлаг ${num(gp.prof)}, Эзэмшсэн ${num(gp.mast)} (${num(gp.n)} сэдвээс). Энэ долоо хоногт Чадварлаг болсон: ${w0.mast} (өмнөх: ${w1.mast}).</li><li>Энэ долоо хоногт ${w0.days} өдөр, ${w0.done} бодлого бодсон. Анхны оролдлогоор зөв: ${w0.acc}%.</li>
   ${strong.length ? `<li>Ангийнхаа түвшинд баттай: ${strong.map(k => SN[k]).join(', ')}.</li>` : ''}${cur ? `<li>Одоо суралцаж буй: <b>${cur.t}</b> (${cur.gr}-р анги, ${SN[MP.dOf(cur.s)]}).</li>` : ''}
@@ -1063,6 +1078,7 @@ V.parent = function () {
   ${r ? `<div class="card"><h3>Салбар бүрийн баттай түвшин</h3><table><tbody>${MP.DKEYS.map(k => `<tr><td>${SN[k]}</td><td class="num">${r.st[k] ? (r.st[k].secure >= 3 ? r.st[k].secure + '-р анги' : '3-р ангиас доош') : '—'}</td></tr>`).join('')}</tbody></table><p class="sm mut">Оношилгоо (${day(r.t)}) ба дадлагын явцаар.</p></div>` : '<div class="card"><p>Хүүхэд оношилгоо өгөөгүй байна.</p></div>'}</div></div>
   <h2 class="sec">Цаг ба гацаа</h2><div class="card">${timeHead(p)}${timeTable(p, 15)}</div>`;
   act.gsw = () => { p.goff = p.goff !== true; save(); V.parent(); };
+  act.hsw = () => { p.hoff = p.hoff !== true; if (p.hoff !== true && p.pet) { Pet.fix(p.pet); p.pet.hd = Pet.hDay(Date.now()); p.pet.hs = false; } /* days spent hidden are not an absence */ save(); V.parent(); };
 };
 
 /* ---------- AI багшид өгөх контекст ---------- */

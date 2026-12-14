@@ -393,7 +393,7 @@ const mk = (M2, id, lv, seed) => { const p = M2.byId[id].g(new M2.R(seed), lv); 
     rendered++; const item = b.M.byId[sk.id].g(new b.M.R(11), lv), has = /class="apad"/.test(html), inputs = (html.match(/class="in"/g) || []).length;
     const want = item.type === 'mc' ? 0 : item.type === 'fields' ? item.fs.length : 1;
     if (inputs !== want || has !== (want > 0)) ok(false, sk.id + ' L' + lv + ': ' + inputs + ' inputs, pad ' + has + '; item type ' + item.type);
-    else if (item.type !== 'mc') { ok(/data-pk="go"/.test(html), sk.id + ' L' + lv + ' has the go key'); item.id = sk.id; item.lv = lv; const sp = b.M.padSpec(item); ok((/data-pk="slash"/.test(html) === !!sp.slash) && (/data-pk="dec"/.test(html) === !!sp.dec) && (/data-pk="neg"/.test(html) === !!sp.neg), sk.id + ' L' + lv + ': the rendered keys match padSpec'); }
+    else if (item.type !== 'mc') { item.id = sk.id; item.lv = lv; const sp = b.M.padSpec(item); ok(/data-pk="go"/.test(html) === (sp.n > 1) && !/data-pk="go"[^>]*>Шалгах</.test(html), sk.id + ' L' + lv + ': a «Дараах» key only for several fields; the pad has no second «Шалгах»'); ok((/data-pk="slash"/.test(html) === !!sp.slash) && (/data-pk="dec"/.test(html) === !!sp.dec) && (/data-pk="neg"/.test(html) === !!sp.neg), sk.id + ' L' + lv + ': the rendered keys match padSpec'); }
     ok(!/\bundefined\b|NaN\b|\[object Object\]/.test(html.replace(/<svg[\s\S]*?<\/svg>/g, '')), sk.id + ' L' + lv + ' prints undefined/NaN');
   }
   { // 4f. the pad layout is a property of the skill-level: no key may depend on one item's answer (that would leak it)

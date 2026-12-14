@@ -111,7 +111,7 @@ const PAIRS = [
   ['edge', 'bg', 3, 'control border on page'], ['edge', 'paper', 3, 'control border on card'], ['edge', 'paper2', 3, 'control border on inset'],
   ['grn', 'paper', 3, 'progress fill vs card'], ['red', 'paper', 3, 'error marks'], ['vio', 'paper', 3, 'level-4 accent'],
   ['focus', 'bg', 3, 'focus ring on page'], ['focus', 'paper', 3, 'focus ring on card'], ['focus', 'paper2', 3, 'focus ring on inset'],
-  ['focus', 'yelS', 3, 'focus ring on yellow-soft'], ['focus', 'grnS', 3, 'focus ring on green-soft'], ['focus', 'redS', 3, 'focus ring on red-soft'], ['focus', 'bluS', 3, 'focus ring on blue-soft'],
+  ['focus', 'yelS', 3, 'focus ring on yellow-soft'], ['ink', 'yelS', 4.5, 'flag text on yellow-soft'], ['yelD', 'yelS', 3, 'help flag border/shape on yellow-soft'], ['edge', 'yelS', 3, 'control border on yellow-soft'], ['edge', 'grnS', 3, 'control border on green-soft'], ['ink-fix', 'yel', 7, 'primary button label (large text)'], ['focus', 'grnS', 3, 'focus ring on green-soft'], ['focus', 'redS', 3, 'focus ring on red-soft'], ['focus', 'bluS', 3, 'focus ring on blue-soft'],
 ];
 const report = [];
 for (const f of FILES) for (const theme of ['light', 'dark']) for (const [fg, bg, min, what] of PAIRS) {
@@ -153,11 +153,35 @@ for (const f of FILES) {
   const f = 'index.html', rm = rules(css[f]).filter(r => /prefers-reduced-motion:\s*reduce/.test(r.at));
   ok(rm.length === 1 && /^\*,\*::before,\*::after$/.test(rm[0].sel) && /animation:none!important/.test(rm[0].body) && /transition:none!important/.test(rm[0].body), 'index.html: exactly one reduced-motion rule covering * and both pseudo-elements');
   ok((css[f].match(/prefers-reduced-motion/g) || []).length === 1, 'index.html: reduced motion handled in a single place');
-  ok(T[f].plain['--tap'] === '44px' && T[f].plain['--tap-l'] === '48px', 'touch-target tokens --tap 44px / --tap-l 48px');
+  ok(T[f].plain['--tap'] === '48px' && T[f].plain['--tap-l'] === '48px', 'touch-target tokens --tap and --tap-l are both 48px (Step 11)');
   const uses = sel => rules(css[f]).filter(r => r.sel.split(',').map(s => s.trim()).includes(sel)).map(r => decls(r.body)['min-height']);
-  for (const sel of ['.btn', '.btn.sm', '.chip.sm', 'nav a']) ok(uses(sel).some(v => v && /^(var\(--tap(-l)?\)|(4[4-9]|[5-9]\d)px)$/.test(v)), `index.html: ${sel} min-height must reach 44px (found ${uses(sel).join('|')})`);
+  for (const sel of ['.btn', '.btn.sm', '.chip.sm', 'nav a']) ok(uses(sel).some(v => v && /^(var\(--tap(-l)?\)|(4[8-9]|[5-9]\d)px)$/.test(v)), `index.html: ${sel} min-height must reach 48px (found ${uses(sel).join('|')})`);
   ok(/^var\(--tap\)$/.test((rules(css[f]).find(r => r.sel === '.snd-b') || { body: '' }).body.match(/min-height:([^;]+)/)?.[1] || ''), 'index.html: .snd-b sound toggle reaches the touch-target token');
   ok(rules(css[f]).some(r => r.sel === '.btn' && /^(48px|var\(--tap-l\))$/.test(decls(r.body)['min-height'])), 'index.html: .btn keeps its 48px minimum');
+}
+
+// ---- 6b. Step 11: every interactive control is >= 48px tall, borders are >= 3:1, text is >= 14px ----------------------
+{
+  const f = 'index.html', rs = rules(css[f]);
+  const px = v => { const m = /^(\d+(?:\.\d+)?)px$/.exec((v || '').trim()); if (m) return +m[1]; const t = /^var\(--(tap|tap-l)\)$/.exec((v || '').trim()); return t ? parseFloat(T[f].plain['--' + t[1]]) : null; };
+  const lastDecl = (sel, prop) => { let v = null; for (const r of rs) if (!r.at && r.sel.split(',').map(x => x.trim()).includes(sel) && decls(r.body)[prop] !== undefined) v = decls(r.body)[prop]; return v; };
+  for (const sel of ['.btn', '.btn.sm', '.chip', '.chip.sm', '.pa', '.gbtn', '.tu-q .chip', '.lnk', 'summary', '.snd-b', '.tu-x', '.apk', '.key', '.opt', '.si', '.acc', '.ibtn', '.mini-pet', '.logo', '.sortb', '.tabs button', '#tabbar a', 'nav a']) {
+    const v = lastDecl(sel, 'min-height') || lastDecl(sel, 'height'); const n = px(v);
+    ok(n !== null && n >= 48, `index.html: ${sel} needs min-height >= 48px (found ${v})`);
+  }
+  // Interactive controls never use the decorative --line for their border (1.37:1); they use --edge (>= 3:1 on every surface, asserted above).
+  const INTER = /^(\.btn(\.[\w-]+)*|\.chip(\.[\w-]+)*|\.apk(\.[\w-]+)*|\.opt|\.key|\.pa|\.si|\.acc|\.who-c|\.role|\.adopt-c|\.ibtn|\.snd-b|\.mch|\.mini-pet|input|select|textarea|\.gchip)$/;
+  for (const r of rs) for (const sel of r.sel.split(',').map(x => x.trim())) if (INTER.test(sel)) {
+    const d = decls(r.body); for (const [k, v] of Object.entries(d)) if (/^border/.test(k) && /var\(--line\)/.test(v)) ok(false, `index.html: ${sel} { ${k}: ${v} } uses decorative --line for an interactive border; use --edge`);
+  }
+  // Text floor: every type-scale token is >= 14px at the smallest root size (16.5px on phones); literal font sizes below .85rem are only allowed inside SVG art.
+  const root = 16.5; for (const k of ['--t-xs', '--t-s', '--t-m', '--t-l', '--t-xl', '--t-2xl']) { const m = /^([\d.]+)rem$/.exec(T[f].plain[k] || ''); ok(!!m && +m[1] * root >= 14, `index.html: ${k} (${T[f].plain[k]}) must be >= 14px`); }
+  const SVGTXT = /(#tabbar a|\.lad|\.sn2|\.sl|\.rg-|\.fg|\.stars|\.cn|\.me-t|\.lb|text)/;
+  for (const r of rs) { const m = /font(?:-size)?:\s*(?:[\w-]+\s+)*?([\d.]+)(rem|px)/.exec(r.body.replace(/var\([^)]*\)/g, '')); if (!m || SVGTXT.test(r.sel)) continue; const px2 = m[2] === 'rem' ? +m[1] * root : +m[1]; if (/(^|;)\s*font(-size)?:/.test(r.body) && px2 < 14 && !/line-height/.test(m[0])) ok(false, `index.html: ${r.sel} sets a font size below 14px (${m[1]}${m[2]})`); }
+  { const fsz = lastDecl('#tabbar a', 'font-size'); ok(/^\d+px$/.test(fsz || '') && parseFloat(fsz) >= 12 && parseFloat(fsz) <= 14, `index.html: tab-bar labels are 12-14px (found ${fsz}), never below 12`); }
+  // The band switch is an attribute on <html>, not a second code path in CSS.
+  ok(/html\[data-band=young\]/.test(css[f]) && /html\[data-band=teen\]/.test(css[f]), 'index.html: band styles hang on html[data-band=young|teen]');
+  ok(/\.btn\.pri\{[^}]*background:var\(--yel\)[^}]*color:var\(--ink-fix\)/.test(css[f]), 'index.html: the primary button is the one yellow .btn.pri (ink on yellow)');
 }
 
 // ---- 7. CSP: no inline <script>, no inline handlers ----------------------------------------------------------------

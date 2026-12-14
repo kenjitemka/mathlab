@@ -30,7 +30,34 @@ const DATA_REDIRECT = { 'legacy/student/result': '#diag', 'legacy/student/learn'
 const knownOk = (k, err) => { used.add(k); const [re, why] = KNOWN[k]; ok(!!err && re.test(err.message), `${k} expected to throw ${re} (${why}) but ${err ? 'threw: ' + err.message : 'did not throw; remove the entry'}`); };
 
 let bad = 0, total = 0;
+// ---- Step 11 markup audit: a tiny tag walker (no DOM in the stub). Returns problems found in one rendered screen. ----
+const VOID = new Set(['input', 'br', 'img', 'hr', 'meta', 'link', 'path', 'circle', 'rect', 'line', 'ellipse', 'polygon', 'polyline', 'use', 'stop']);
+function audit(html, opts) {
+  opts = opts || {}; const probs = [], stack = [], re = /<(\/?)([a-zA-Z][\w-]*)((?:"[^"]*"|'[^']*'|[^>"'])*?)(\/?)>|([^<]+)/g; let m, h1 = 0, labelFor = new Set(), fields = [];
+  const attr = (a, n) => { const x = new RegExp('(?:^|\\s)' + n + '(?:=(?:"([^"]*)"|\'([^\']*)\'|(\\S+)))?(?=\\s|$)').exec(a); return x ? (x[1] ?? x[2] ?? x[3] ?? '') : null; };
+  const mark = (key) => stack.forEach(e => { e[key] = true; });
+  while ((m = re.exec(html))) {
+    if (m[5] !== undefined) { if (m[5].replace(/&\w+;|\s/g, '') && !stack.some(e => e.tag === 'svg' || e.hid)) mark('text'); continue; }
+    const close = m[1] === '/', tag = m[2].toLowerCase(), a = m[3] || '';
+    if (close) { let i = stack.length - 1; while (i >= 0 && stack[i].tag !== tag) i--; if (i < 0) continue; const e = stack[i]; stack.length = i;
+      if (e.tag === 'button' || (e.tag === 'a' && e.href)) { if (!(e.label || e.text || e.named)) probs.push(tag + ' without an accessible name: ' + e.raw.slice(0, 70)); }
+      if (e.title !== null && !(e.label || e.text || e.named || e.hid)) probs.push('title attribute is the only name: ' + e.raw.slice(0, 70));
+      if (e.label || e.text) { /* propagate to parents is done by mark() */ } continue; }
+    const hid = attr(a, 'aria-hidden') === 'true', e = { tag, raw: '<' + tag + a + '>', label: !!(attr(a, 'aria-label') || attr(a, 'aria-labelledby')), title: attr(a, 'title'), href: attr(a, 'href') !== null, hid: hid || stack.some(x => x.hid) };
+    if (e.label && !e.hid) stack.forEach(x => { x.named = true; });
+    if (tag === 'h1') h1++;
+    if (tag === 'label') { const fo = attr(a, 'for'); if (fo) labelFor.add(fo); }
+    if (/^(input|select|textarea)$/.test(tag) && !/type="?(hidden|checkbox|radio)/.test(a)) fields.push({ raw: e.raw, id: attr(a, 'id'), label: e.label || stack.some(x => x.tag === 'label') });
+    const st = attr(a, 'style'); if (st && !stack.some(x => x.tag === 'svg') && tag !== 'svg' && !/class="[^"]*\bsw\b/.test(a) && /#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(/i.test(st)) probs.push('inline style with a hard-coded colour: ' + e.raw.slice(0, 80));
+    if (!m[4] && !VOID.has(tag)) stack.push(e); else if (e.title !== null && !e.label && !e.hid && tag !== 'svg') probs.push('title attribute is the only name: ' + e.raw.slice(0, 70));
+    if (VOID.has(tag) && /^(input)$/.test(tag) === false) { /* decorative void elements need nothing */ }
+  }
+  fields.forEach(x => { if (!(x.label || (x.id && labelFor.has(x.id)))) probs.push('form field without a label: ' + x.raw.slice(0, 70)); });
+  if (!opts.noH1 && h1 !== 1) probs.push('expected exactly one h1, found ' + h1);
+  return probs;
+}
 const ok = (c, m) => { total++; if (!c) { bad++; console.log('FAIL', m); } };
+const EMOJI = /\p{Emoji_Presentation}|\uFE0F/u, escH = x => String(x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const key = (fx, role, view, who) => `${fx}/${role}/${view}` + (who ? '#' + who : '');
 
 function boot(fxJson, sess, hash) {
@@ -66,6 +93,8 @@ for (const [fx, json] of fixtures) {
         if (DATA_REDIRECT[rk]) { used.add(rk); ok(globalThis.location.hash.replace(/^#?/, '#') === DATA_REDIRECT[rk], `${k}${who ? '#' + who : ''} should redirect to ${DATA_REDIRECT[rk]} (no diagnostic yet), went to ${globalThis.location.hash}`); continue; }
         if (allowed(role, view)) { ok(globalThis.location.hash === '#' + view, `${k}${who ? '#' + who : ''} was redirected to ${globalThis.location.hash} although the role may open it`); direct[role].add(view); } else redirected[role]++;
         ok(typeof r.html === 'string' && r.html.trim().length > 0, `${k}${who ? '#' + who : ''} rendered empty HTML`);
+        { const nm = [...Object.values(blob.profs).map(x => x.name), ...(((blob.auth || {}).teachers) || []).map(x => x.name), (sess.name || '')].filter(x => typeof x === 'string' && x); let h2 = r.html + ((ctx.dom.els['#who'] || {}).innerHTML || '') + ((ctx.dom.els['#tabbar'] || {}).innerHTML || '') + ((ctx.dom.els['#nav'] || {}).innerHTML || ''); for (const n of nm) h2 = h2.split(n).join('').split(escH(n)).join(''); ok(!EMOJI.test(h2), `${k}${who ? '#' + who : ''} renders an emoji code point (use an inline SVG icon): ${(EMOJI.exec(h2) || [''])[0]}`); }
+        { const pb = allowed(role, view) ? audit(r.html, { noH1: view === 'buddy' }) : []; /* buddy: the stub keeps the pet room in a sub-element (room-h) that is not part of #app.innerHTML; its h1s are asserted from the source below */ ok(pb.length === 0, `${k}${who ? '#' + who : ''} markup: ${pb.slice(0, 3).join(' | ')}`); }
         ok(!/undefined|NaN|\[object Object\]/.test(r.html.replace(/<svg[\s\S]*?<\/svg>/g, '')), `${k}${who ? '#' + who : ''} leaks undefined/NaN/[object Object] into HTML`);
         const live = H.liveMarkup(r.html + ((ctx.dom.els['#nav'] || {}).innerHTML || '')); ok(live.length === 0, `${k}${who ? '#' + who : ''} renders stored data as live markup: ${live[0]}`);
       }
@@ -118,6 +147,32 @@ for (const [fx, json] of fixtures.filter(f => f[0] !== 'hostile')) {
 // 3. The set of pet kinds in pets-full covers all six.
 { const pf = fixtures.find(f => f[0] === 'pets-full'); const kinds = new Set(Object.values(JSON.parse(pf[1]).profs).map(p => p.pet.kind));
   ok(kinds.size === 6, 'pets-full contains all six pet kinds'); }
+
+// 4. Step 11: band class, one primary button, active-week block only on the journey, dialog contract, landmarks.
+{
+  const bandOf = (fx, id) => { const c = boot(fixtures.find(f => f[0] === fx)[1], { role: 'student', id, t: H.NOW }, '#home'); const r = render(c, 'home'); return { band: globalThis.document.documentElement.dataset.band, html: r.html, c }; };
+  const cases = [['pets-full', 'p1x', 3, 'young'], ['class-of-5', 'p4x', 6, 'young'], ['pets-full', 'p3x', 7, 'teen'], ['pets-full', 'p6x', 12, 'teen']];
+  for (const [fx, id, gr, want] of cases) {
+    const b = bandOf(fx, id); ok(b.band === want, `grade ${gr}: html data-band is "${want}" (got "${b.band}")`);
+    ok(!b.html.includes('data-block="active-weeks"') && !/Идэвхтэй долоо хоног/.test(b.html), `grade ${gr}: no active-week text at all on the home screen`);
+    if (want === 'young') ok(b.html.indexOf('class="btn pri') > 0 && b.html.indexOf('class="btn pri') < b.html.indexOf('href="#buddy"'), `grade ${gr}: the primary button comes before the pet row in DOM order`);
+    { const lv = render(b.c, 'learn'); const h = lv.html || ''; ok(want === 'young' ? /Өнөөдөр <b class="mn">|Өнөөдрийн даалгавар биеллээ/.test(h) && !/Энэ долоо хоног <b/.test(h) : /Энэ долоо хоног <b class="mn">/.test(h) && !/Өнөөдөр <b class="mn">/.test(h), `grade ${gr}: the practice bar shows ${want === 'young' ? "today's goal" : 'weekly minutes'} (${globalThis.location.hash})`); }
+    ok(!/\/ 3 өдөр|\/ 1 сэдэв/.test(b.html), `grade ${gr}: no "a / 3" week progress on home`);
+    ok(b.html.includes(gr <= 6 ? 'Өнөөдрийн зорилго' : 'Энэ долоо хоногийн минут'), `grade ${gr}: home header shows ${gr <= 6 ? "today's goal" : 'weekly minutes'}`);
+    ok((b.html.match(/class="btn pri/g) || []).length === 1, `grade ${gr}: exactly one primary (yellow) button on home`);
+    ok(want === 'young' ? b.html.includes('href="#buddy"') : !b.html.includes('href="#buddy"'), `grade ${gr}: pet card on home only for the young band (teen: only after opting into games)`);
+    const m = render(b.c, 'month'); ok(m.html && m.html.includes('data-block="active-weeks"'), `grade ${gr}: the active-week block is on the journey screen`);
+  }
+  { const bl = JSON.parse(fixtures.find(f => f[0] === 'pets-full')[1]); bl.profs.p3x.gon = true; const c = boot(JSON.stringify(bl), { role: 'student', id: 'p3x', t: H.NOW }, '#home'); const r = render(c, 'home'); ok(r.html.includes('href="#buddy"'), 'grade 7 with games switched on gets the pet card back'); }
+  { const c = boot(fixtures.find(f => f[0] === 'class-of-5')[1], { role: 'teacher', id: null, t: H.NOW, name: 'Багш' }, '#teacher'); render(c, 'home'); ok(globalThis.document.documentElement.dataset.band === '', 'non-student roles carry no band'); }
+  ok(/role="dialog" aria-modal="true"/.test(appSrc) && /e\.key === 'Escape'/.test(appSrc) && /e\.key !== 'Tab'/.test(appSrc) && /aria-label="Хаах"/.test(appSrc), 'dialog(): labelled, Escape closes, Tab is trapped, has a close button');
+  const idx = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  ok(/<html lang="mn"/.test(idx) && /<header>/.test(idx) && /<nav id="nav" aria-label=/.test(idx) && /<main id="app"/.test(idx) && /<nav id="tabbar" aria-label=/.test(idx), 'index.html keeps the landmarks: banner, main, two labelled navs');
+  ok((appSrc.match(/<h1[ >][^`]*\$\{esc\(pt\.name\)\}/g) || []).length === 1 && /<h1>\$\{sw \? 'Өөр тамагочи сонгох'/.test(appSrc), 'pet room: one h1 for the pet (or the adopt screen)');
+  ok(!EMOJI.test(appSrc.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '')), 'js/app.js contains no emoji code points (icons are inline SVG)');
+  ok(/'role', 'status'/.test(appSrc) && /aria-live="polite"/.test(appSrc), 'toast and answer feedback are live regions');
+  ok(audit('<button class="x"><svg></svg></button>', { noH1: true }).length === 1 && audit('<button aria-label="x"></button>', { noH1: true }).length === 0 && audit('<i title="t"></i>', { noH1: true }).length === 1 && audit('<p style="color:#fff">a</p>', { noH1: true }).length === 1 && audit('<input id="a">', { noH1: true }).length === 1, 'audit(): catches unnamed buttons, title-only names, hard-coded inline colours and unlabelled fields');
+}
 
 console.log(`ui smoke: ${fixtures.length} fixtures, ${ROLES.length} roles, ${VIEWS.length} routable views; ${renders} renders (student/parent iterate every profile), ${total} assertions, ${bad} failed`);
 console.log('distinct views each role really renders (not redirected):', ROLES.map(r => `${r}=${direct[r].size}`).join(' '), '| redirected renders (disallowed pairs, only checked for no-throw):', ROLES.map(r => `${r}=${redirected[r]}`).join(' '));

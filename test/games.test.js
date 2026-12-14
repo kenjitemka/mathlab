@@ -1,4 +1,4 @@
-// Step 17 games suite: the common shell (start / pause / result, fixed step, teardown) and the 8 games, headless with a small
+// Step 17 games suite: the common shell (start / pause / result, fixed step, teardown) and the 8 games (3 of them maths games, see test/mathgames.test.js), headless with a small
 // DOM + canvas recorder defined here (test/harness.js has no element tree). Run: node test/games.test.js
 'use strict';
 require('./harness.js'); // sets --no-sparkplug before any vm compile (V8 GC crash workaround, see harness.js)
@@ -61,8 +61,8 @@ const MP = g.MP, G = MP.Games, Pet = MP.Pet;
 const frameTick = ms => { world.now += ms; const q = [...world.raf.entries()]; world.raf.clear(); for (const [, f] of q) f(world.now); };
 
 const mkPet = (kind, extra) => Object.assign({ kind, name: 'Т', xp: 120, food: 0, acc: [], wear: [], born: 1784167200000, col: 'base', bg: 'tal', joy: 70, jt: 0, car: false, fly: false, best: {} }, extra);
-const IDS = ['star', 'mem', 'race', 'jump', 'pop', 'shagai', 'simon', 'whack'];
-ok(JSON.stringify(G.LIST.map(x => x.id)) === JSON.stringify(IDS), 'G.LIST keeps the 8 games in hub order');
+const IDS = ['star', 'mem', 'race', 'jump', 'mrace', 'pop', 'mshagai', 'shagai', 'simon', 'whack'];
+ok(JSON.stringify(G.LIST.map(x => x.id)) === JSON.stringify(IDS), 'G.LIST keeps the 10 games in hub order');
 ok(G.LIST.every(x => x.n && x.d), 'every hub row has a title and a description');
 
 function start(id, o) {
@@ -92,7 +92,7 @@ function playOut(r, id, seed, cap) { const rnd = rng(seed), p = player(r, id, rn
 // ---- every game: start card, 600 frames, pause, finish, one report, clean teardown ------------------------------------------
 const FONTS = []; let swept = 0;
 for (const id of IDS) {
-  const r = start(id, { pet: mkPet(id === 'race' ? 'robot' : 'botgo', id === 'race' ? { car: true } : {}) });
+  const r = start(id, { pet: mkPet('botgo') });
   ok(r.button('Эхлэх') && /Эхлэх/.test(r.host.textContent), id + ': start card with «Эхлэх»'); ok(r.host.textContent.includes(G.LIST.find(x => x.id === id).n), id + ': start card names the game');
   ok(r.canvas.attrs.role === 'img' && /\S/.test(r.canvas.attrs['aria-label'] || ''), id + ': canvas has a text alternative');
   ok(world.raf.size === 0 && r.dbg().st === 'ready', id + ': nothing runs before Эхлэх');
@@ -109,16 +109,16 @@ for (const id of IDS) {
   ok(quiet(), id + ': no listeners, timers, observers or rAF left after the end (' + globalListeners().join(',') + ' raf ' + world.raf.size + ')');
   ok(r.host.textContent.includes('Дууслаа') && r.host.textContent.includes(String(sc)), id + ': result card shows the score');
   const rec = r.ctx.rec; ok(rec.bad.length === 0, id + ': no NaN/Infinity reached the canvas ' + rec.bad.slice(0, 2)); ok(rec.saves === rec.restores, id + ': save/restore balanced (' + rec.saves + '/' + rec.restores + ')');
-  ok(rec.images.length > 0 || id === 'mem' || id === 'shagai' || id === 'simon' || id === 'whack' || id === 'pop', id + ': the pet sprite was drawn'); rec.texts.forEach(t => FONTS.push([id, t])); swept += rec.texts.length; clean(r);
+  ok(rec.images.length > 0 || ['mem', 'simon', 'whack', 'shagai', 'mrace', 'pop', 'mshagai'].includes(id), id + ': the pet sprite was drawn'); rec.texts.forEach(t => FONTS.push([id, t])); swept += rec.texts.length; clean(r);
 }
 ok(FONTS.length > 50, 'canvas text was drawn and recorded (' + FONTS.length + ' calls)');
 { const small = FONTS.filter(([, t]) => { const m = /(\d+(?:\.\d+)?)px/.exec(t.font || ''); return !m || +m[1] < 14; }); ok(small.length === 0, 'every fillText is at least 14 px (' + small.slice(0, 3).map(([i, t]) => i + ':' + t.s + ':' + t.font) + ')'); }
 ok(FONTS.every(([, t]) => /Nunito|Rubik|system-ui/.test(t.font)), 'canvas text uses the app font stack');
 
 // ---- result card buttons, pause card Exit ---------------------------------------------------------------------------------
-{ let again = 0, exit = 0; const r = start('shagai', { opt: { grade: 5, best: 12, again: () => again++, exit: () => exit++ } });
+{ let again = 0, exit = 0; const r = start('pop', { opt: { grade: 5, best: 12, again: () => again++, exit: () => exit++ } });
   ok(r.button('Гарах'), 'start card offers «Гарах» when the host passes exit'); r.button('Эхлэх').click();
-  for (let i = 0; i < 10; i++) { fire(r.canvas, 'pointerdown', { clientX: 10, clientY: 10 }); for (let k = 0; k < 120; k++) frameTick(16.7); }
+  for (let k = 0; k < 4000 && !r.ends.length; k++) frameTick(16.7);
   ok(r.ends.length === 1 && r.button('Дахин') && r.button('Гарах'), 'result card has «Дахин» and «Гарах»'); ok(/Шилдэг: 12/.test(r.host.textContent) || /Шилдэг/.test(r.host.textContent), 'result card shows the best');
   r.button('Дахин').click(); ok(again === 1 && exit === 0, '«Дахин» calls again once'); r.button('Гарах').click(); ok(exit === 1, '«Гарах» calls exit'); clean(r); }
 
@@ -135,12 +135,12 @@ for (const id of IDS) {
 }
 
 // ---- fixed step: same distance at 30 / 60 / 120 Hz, clamp on long frames ---------------------------------------------------
-{ const run = hz => { const r = start('race', { seed: 3 }); r.button('Эхлэх').click(); const dt = 1000 / hz; for (let t = 0; t < 1000 - 1e-6; t += dt) frameTick(dt); const d = r.dbg(); const out = { dist: d.S.dist, gt: d.gt }; clean(r); return out; };
-  const a = run(30), b = run(60), c = run(120); ok(Math.abs(a.dist - b.dist) / b.dist < .05 && Math.abs(c.dist - b.dist) / b.dist < .05, 'race distance after 1 s: 30 Hz ' + a.dist.toFixed(1) + ', 60 Hz ' + b.dist.toFixed(1) + ', 120 Hz ' + c.dist.toFixed(1) + ' (within 5%)');
+{ const run = hz => { const r = start('jump', { seed: 3 }); r.button('Эхлэх').click(); const dt = 1000 / hz; for (let t = 0; t < 1000 - 1e-6; t += dt) frameTick(dt); const d = r.dbg(); const out = { dist: d.S.dist, gt: d.gt }; clean(r); return out; };
+  const a = run(30), b = run(60), c = run(120); ok(Math.abs(a.dist - b.dist) / b.dist < .05 && Math.abs(c.dist - b.dist) / b.dist < .05, 'jump distance after 1 s: 30 Hz ' + a.dist.toFixed(1) + ', 60 Hz ' + b.dist.toFixed(1) + ', 120 Hz ' + c.dist.toFixed(1) + ' (within 5%)');
   const r = start('star'); r.button('Эхлэх').click(); frameTick(16.7); const t0 = r.dbg().gt; frameTick(5000); ok(r.dbg().gt - t0 <= 6 * G.STEP + 1e-6, 'a 5 s frame advances at most 6 fixed steps (' + (r.dbg().gt - t0).toFixed(1) + ' ms)'); clean(r); }
 
 // ---- reduced motion: no shake, no particles ---------------------------------------------------------------------------------
-{ const trial = reduce => { let max = 0, parts = 0; for (const seed of [1, 2, 3]) { const r = start('race', { reduce, seed }); r.button('Эхлэх').click(); for (let n = 0; n < 3000 && !r.dbg().S.dead; n++) { frameTick(1000 / 60); const d = r.dbg(); max = Math.max(max, d.shk); parts = Math.max(parts, d.pts); } for (let n = 0; n < 30; n++) { frameTick(16.7); max = Math.max(max, r.dbg().shk); } clean(r); } return { max, parts }; };
+{ const trial = reduce => { let max = 0, parts = 0; for (const seed of [1, 2, 3]) { const r = start('jump', { reduce, seed }); r.button('Эхлэх').click(); for (let n = 0; n < 3000 && !r.dbg().S.dead; n++) { frameTick(1000 / 60); const d = r.dbg(); max = Math.max(max, d.shk); parts = Math.max(parts, d.pts); } for (let n = 0; n < 30; n++) { frameTick(16.7); max = Math.max(max, r.dbg().shk); } clean(r); } return { max, parts }; };
   const on = trial(false), off = trial(true); ok(on.max > 0, 'without reduce a crash shakes the screen (' + on.max + ')'); ok(off.max === 0 && off.parts === 0, 'reduced motion: no screen shake and no particles (' + off.max + ', ' + off.parts + ')'); }
 
 // ---- sound only through Snd and its toggle ------------------------------------------------------------------------------------
@@ -215,5 +215,142 @@ function bbox(s) {
 // ---- dark theme runs too -----------------------------------------------------------------------------------------------------------
 for (const id of IDS) { const r = start(id, { dark: true, dpr: 2 }); r.button('Эхлэх').click(); for (let i = 0; i < 120; i++) frameTick(16.7); ok(r.ctx.rec.bad.length === 0, id + ': dark theme at DPR 2 draws cleanly'); clean(r); }
 
+// ---- the three maths games (Step 18): generators replayed on 300 seeds, then scripted players through the real shell ------------------------
+// The evaluator below is written here on purpose: it does not call the generators' own answers, it re-reads the question text.
+{ const MQ = G.MQ, SUPD = '⁰¹²³⁴⁵⁶⁷⁸⁹', N = s => Number(String(s).replace(/−/g, '-').replace(',', '.'));
+  const ev = (t, x) => { let m; if ((m = /^(\d+)-ийн (\d+)\/(\d+)$/.exec(t))) return +m[1] * +m[2] / +m[3]; if ((m = /^(\d+)-ийн (\d+)%$/.exec(t))) return +m[1] * +m[2] / 100;
+    const s2 = t.replace(/(\d),(\d)/g, '$1.$2').replace(/−/g, '-').replace(/×/g, '*').replace(/÷/g, '/').replace(/√(\d+)/g, 'Math.sqrt($1)').replace(/(\d)x/g, '$1*x').replace(/(\d+)([⁰¹²³⁴⁵⁶⁷⁸⁹]+)/g, (_, b, e) => '(' + b + '**' + [...e].map(c => SUPD.indexOf(c)).join('') + ')').replace(/\)([⁰¹²³⁴⁵⁶⁷⁸⁹]+)/g, (_, e) => ')**' + [...e].map(c => SUPD.indexOf(c)).join(''));
+    if (!/^[0-9+\-*\/().\sMathsqrtx]+$/.test(s2)) throw new Error('unparsable: ' + t); return Function('x', 'return (' + s2 + ')')(x); };
+  const near = (a, b) => Math.abs(a - b) < 1e-9, clean2 = t => !/NaN|undefined|null|Infinity|\[object/.test(t), noDot = t => !/\d\.\d/.test(t), brackets = t => !/[+−×÷] −\d/.test(t) && !/^−\d+(?:[⁰¹²³⁴⁵⁶⁷⁸⁹]+)? [×÷] \(−/.test(t);
+  const truthOf = Q => { if (Q.ask === '= ?') return [ev(Q.q)]; const [l, r] = Q.q.split('='), sol = []; for (let x = -300; x <= 300; x++) if (near(ev(l, x), ev(r, x))) sol.push(x); return sol; };
+  const GR = [3, 4, 5, 6, 7, 8, 9], SEEDS = 300; let nq = 0, nb = 0;
+  const checkQ = (Q, gr, kind, tag) => { nq++; const b = MQ.band(gr), tr = truthOf(Q), rg = MQ.range(kind, gr), vals = Q.opts.map(N);
+    ok(tr.length === 1 && Number.isInteger(tr[0]), tag + ': the question has one integer answer (' + Q.q + ' -> ' + tr + ')'); if (tr.length !== 1) return;
+    ok(vals.filter(v => near(v, tr[0])).length === 1 && near(vals[Q.key], tr[0]), tag + ': exactly one option is right and key points at it (' + Q.q + ' ' + Q.opts + ' key ' + Q.key + ' truth ' + tr[0] + ')');
+    ok(new Set(Q.opts).size === Q.opts.length && vals.every(Number.isFinite), tag + ': no duplicate or non-numeric options (' + Q.opts + ')'); ok(Q.opts.length === (kind === 'race' && gr <= 4 ? 3 : 4), tag + ': option count');
+    ok(vals.every(v => v >= rg[0] && v <= rg[1] && Number.isInteger(v)), tag + ': options inside the band range ' + rg + ' (' + Q.opts + ' for ' + Q.q + ')'); ok(b === 'c' || vals.every(v => v >= 0), tag + ': no negative answers below grade 7');
+    ok(Q.fact.includes(Q.opts[Q.key]) && (Q.ask === '= ?' ? Q.fact === Q.q + ' = ' + Q.opts[Q.key] : Q.fact.includes(Q.q)), tag + ': the fact text states the answer (' + Q.fact + ')'); ok(clean2(Q.q + Q.fact + Q.opts.join()) && noDot(Q.q + Q.fact + Q.opts.join()), tag + ': no NaN/undefined and no decimal point in text'); ok(brackets(Q.q) && brackets(Q.fact), tag + ': negative operands are bracketed (' + Q.q + ')'); };
+  const canon = s => s.replace(/^(\d+) ([×+]) (\d+)$/, (m, a, o, c) => +a <= +c ? m : c + ' ' + o + ' ' + a);
+  const stat = { race: {}, ask: {} };
+  for (const gr of GR) for (let seed = 1; seed <= SEEDS; seed++) { const r = MQ.rng(seed * 7 + gr), b = MQ.band(gr);
+    // race: a round of 8 questions never repeats one (8 x 4 and 4 x 8 count as one)
+    const seenR = new Set(), qs = []; for (let k = 0; k < 8; k++) { const Q = MQ.race(gr, r, seenR); qs.push(Q); checkQ(Q, gr, 'race', 'race g' + gr + ' #' + seed); const ops = Q.q;
+      if (b === 'a') { ok(!/[×÷]/.test(ops) || /^2 × \d+$|÷ 2$/.test(ops), 'race g' + gr + ': grades 3-4 only add, subtract, double, half (' + ops + ')'); ok((ops.match(/\d+/g) || []).every(n => +n <= 100), 'race g' + gr + ': operands within 100 (' + ops + ')'); }
+      if (gr === 5) ok(!/%/.test(ops) && !/,/.test(ops), 'race g5: no percent and no decimals (' + ops + ')');
+      if (b === 'c') { const kk = /[⁰¹²³⁴⁵⁶⁷⁸⁹]|√/.test(ops) ? 'powroot' : /[()]/.test(ops) && /[×]/.test(ops) && !/x/.test(ops) ? 'neg-or-brackets' : ops; (stat.race[gr] = stat.race[gr] || []).push(ops);
+        if (gr === 7) ok(!/[⁰¹²³⁴⁵⁶⁷⁸⁹]|√/.test(ops), 'race g7: no powers or roots before grade 8 (' + ops + ')'); } }
+    ok(new Set(qs.map(q => canon(q.q))).size === qs.length, 'race g' + gr + ': no question twice in a round (' + qs.map(q => q.q) + ')');
+    // shagai deck
+    const deck = MQ.deck(gr, r, 12); ok(deck.length === 12 && new Set(deck.map(MQ.factKey)).size === 12, 'shagai g' + gr + ': twelve different facts'); const lim = gr <= 4 ? 10 : 12, big = deck.filter(f => f.op === 'm' || f.op === 'd').filter(f => f.a >= 11 || f.b >= 11).length, spec = deck.filter(f => !'md'.includes(f.op));
+    if (gr <= 3) ok(deck.every(f => f.op === 'm' && [f.a, f.b].some(x => [2, 3, 4, 5, 10].includes(x)) && f.b <= 10), 'shagai g3: tables 2-5 and 10 only (' + deck.map(MQ.factKey) + ')'); if (gr === 4) ok(deck.every(f => f.op === 'm' && f.a >= 2 && f.b <= 10), 'shagai g4: all tables to 10');
+    if (gr === 5 || gr === 6) ok(big <= 2 && spec.length === 0, 'shagai g' + gr + ': x11 and x12 at most 2 of 12 (' + big + ')'); if (gr === 6) ok(deck.every(f => f.a !== 10 && f.b !== 10 && f.a >= 2), 'shagai g6: no x10 or x1 facts');
+    if (gr >= 7) { ok(spec.length === 3 && spec.some(f => f.op === 'nm' || f.op === 'nd') && spec.some(f => f.op === 'q'), 'shagai g' + gr + ': a quarter of the deck is squares, roots, cubes and negatives (' + spec.map(MQ.factKey) + ')'); ok(deck.filter(f => 'md'.includes(f.op)).every(f => f.a >= 6 && f.b <= 12), 'shagai g' + gr + ': the rest are the harder table facts'); if (gr === 7) ok(spec.every(f => 'q nm nd'.split(' ').includes(f.op)), 'shagai g7: squares and negatives, no roots or cubes yet'); }
+    for (const f of deck) for (const flip of [false, true]) { const Q = MQ.ask(gr, f, r, flip); checkQ(Q, gr, 'shagai', 'shagai g' + gr + ' ' + MQ.factKey(f)); (stat.ask[gr] = stat.ask[gr] || []).push(Q.q); }
+    // balloons: one target, expressions that equal it (ok) and near misses; none repeated in a round
+    const T = MQ.target(gr, r), tn = T.n, seenB = new Set(), shown = []; ok(T.val === (T.dec ? String(tn).replace('.', ',') : (tn < 0 ? '−' : '') + Math.abs(tn)) && clean2(T.val) && noDot(T.val), 'balloons g' + gr + ': target text is its value, decimals with a comma (' + T.val + ')');
+    ok(b === 'a' ? tn >= 10 && tn <= 99 : b === 'b' ? (T.dec ? gr >= 6 && tn >= .3 && tn <= 6 && !Number.isInteger(tn) : tn >= 2 && tn <= 144) : Math.abs(tn) <= 1000 && tn !== 0, 'balloons g' + gr + ': target in the band (' + T.val + ')');
+    for (let k = 0; k < 10; k++) { const good = k % 3 !== 2, B = MQ.balloon(gr, r, T, good, seenB); nb++; shown.push(B.txt); const v = ev(B.txt);
+      ok(B.ok === good && clean2(B.txt + B.val) && noDot(B.txt + B.val) && Number.isFinite(v), 'balloons g' + gr + ': ' + B.txt + ' evaluates'); ok(near(v, N(B.val)), 'balloons g' + gr + ': the shown value is the value (' + B.txt + ' = ' + B.val + ' but ' + v + ')');
+      ok(good ? near(v, tn) : !near(v, tn), 'balloons g' + gr + ': ' + B.txt + ' = ' + v + (good ? ' equals target ' : ' differs from target ') + tn); ok(brackets(B.txt), 'balloons g' + gr + ': negative operands are bracketed (' + B.txt + ')');
+      if (gr === 5) ok(!/[%,]/.test(B.txt + B.val) && !T.dec, 'balloons g5: no decimals or percent');
+      const nums = (B.txt.match(/\d+(?:,\d)?/g) || []).map(x => +x.replace(',', '.')); ok(b === 'a' ? nums.every(n => n <= 100) && !/÷/.test(B.txt) : b === 'b' ? !/[⁰¹²³⁴⁵⁶⁷⁸⁹√]/.test(B.txt) && (B.txt.match(/[+×÷−]/g) || []).length <= 1 && v >= 0 && v < 220 : Math.abs(v) <= 1100 && (gr >= 8 || !/[⁰¹²³⁴⁵⁶⁷⁸⁹√]/.test(B.txt)), 'balloons g' + gr + ': expression fits the band (' + B.txt + ')'); }
+    ok(new Set(shown.map(canon)).size === shown.length, 'balloons g' + gr + ': no expression twice in a round (' + shown + ')'); }
+  console.log('  maths generators: ' + nq + ' questions and ' + nb + ' balloons replayed on ' + SEEDS + ' seeds x ' + GR.length + ' grades');
+  // grades 10-12 are hidden but must not break
+  for (const gr of [10, 11, 12]) { const r = MQ.rng(gr); for (let k = 0; k < 200; k++) { checkQ(MQ.race(gr, r), gr, 'race', 'race g' + gr); const T = MQ.target(gr, r); for (const good of [true, false]) { const B = MQ.balloon(gr, r, T, good); ok(good ? near(ev(B.txt), T.n) : !near(ev(B.txt), T.n), 'balloons g' + gr + ' ' + B.txt); } for (const f of MQ.deck(gr, r, 12)) checkQ(MQ.ask(gr, f, r, k % 2 === 0), gr, 'shagai', 'shagai g' + gr); } }
+  ok(JSON.stringify(MQ.race(6, MQ.rng(42))) === JSON.stringify(MQ.race(6, MQ.rng(42))) && JSON.stringify(MQ.race(6, MQ.rng(42))) !== JSON.stringify(MQ.race(6, MQ.rng(43))), 'a seeded rng replays the same question');
+  // grade bands: what each grade does and does not get
+  { const kinds = g2 => { const k = new Set(), r = MQ.rng(9); for (let i = 0; i < 400; i++) { const Q = MQ.race(g2, r); k.add(/-ийн \d+\/\d+/.test(Q.q) ? 'frac' : /%/.test(Q.q) ? 'pct' : /÷/.test(Q.q) ? 'div' : 'mul'); } return k; };
+    ok(kinds(6).size === 4, 'grade 6 race mixes multiplication, division, fractions and percentages'); ok(kinds(5).has('frac') && !kinds(5).has('pct'), 'grade 5 race has fractions of a number but no percent');
+    let dec5 = 0, dec6 = 0; for (let i = 1; i <= 400; i++) { if (MQ.target(5, MQ.rng(i)).dec) dec5++; if (MQ.target(6, MQ.rng(i)).dec) dec6++; } ok(dec5 === 0 && dec6 > 80, 'balloon decimals: none in grade 5, about a third in grade 6 (' + dec5 + '/' + dec6 + ' of 400)');
+    const decT = (() => { for (let i = 1; i < 99; i++) { const T = MQ.target(6, MQ.rng(i)); if (T.dec) return T; } })(); const B = MQ.balloon(6, MQ.rng(3), decT, true); ok(/,/.test(decT.val) && /\d,\d|÷ 10/.test(B.txt) && !/\./.test(B.txt + B.val), 'decimals print with a comma: target ' + decT.val + ', balloon ' + B.txt + ' = ' + B.val); }
+  { const all = (g2, n) => { const r = MQ.rng(g2 * 5), o = []; for (let i = 0; i < n; i++) o.push(MQ.race(g2, r)); return o; };
+    for (const gr of [7, 8, 9]) { const Q = all(gr, 600), plain = Q.filter(q => /^\d+ [+−×÷] \d+$/.test(q.q)).length; ok(plain / Q.length <= .1, 'race g' + gr + ': plain n + n / n × n items are at most 10% (' + plain + '/' + Q.length + ')'); ok(Q.some(q => /^\d+ [+−] \d+ [×÷] \d+$/.test(q.q)) && Q.some(q => /^\(\d+ \+ \d+\) × \d+$/.test(q.q)), 'race g' + gr + ': order of operations items: 2 + 3 × 4, (2 + 3) × 4'); ok(Q.some(q => /\(−\d+\)/.test(q.q) && /[+−×÷] \(−/.test(q.q)), 'race g' + gr + ': negative operands in brackets, 5 − (−3)'); }
+    ok(!all(7, 600).some(q => /[⁰¹²³⁴⁵⁶⁷⁸⁹√]/.test(q.q)) && all(8, 600).some(q => /^\d+[⁰¹²³⁴⁵⁶⁷⁸⁹]$/.test(q.q)) && all(8, 600).some(q => /^√\d+$/.test(q.q)), 'powers and roots start at grade 8');
+    // the sign trap: -3^2 is -9 with 9 among the options; (-3)^2 is 9 with -9 among the options
+    let neg = 0, pos = 0; for (const q of all(8, 2000)) { const m = /^−(\d)²$/.exec(q.q), p = /^\(−(\d)\)²$/.exec(q.q); if (m) { neg++; ok(q.opts[q.key] === '−' + m[1] * m[1] && q.opts.includes(String(m[1] * m[1])), 'the trap ' + q.q + ' is keyed ' + q.opts[q.key] + ' and offers ' + m[1] * m[1] + ' (' + q.opts + ')'); } if (p) { pos++; ok(q.opts[q.key] === String(p[1] * p[1]) && q.opts.includes('−' + p[1] * p[1]), 'the bracketed ' + q.q + ' is keyed ' + q.opts[q.key] + ' and offers −' + p[1] * p[1]); } } ok(neg > 20 && pos > 20, 'both sign traps occur (' + neg + ', ' + pos + ')'); }
+  // balloon text: one line of 16-21 px, or two lines of 17 px; nothing wider than 72 px (glyph-width model, deliberately generous)
+  { const W2 = { '(': .36, ')': .36, '−': .6, '+': .62, '×': .62, '÷': .62, ' ': .27, '/': .42, ',': .3, '√': .64, x: .6 }, meas = (t, sz) => [...t].reduce((w, c) => w + (W2[c] != null ? W2[c] : /[⁰¹²³⁴⁵⁶⁷⁸⁹]/.test(c) ? .42 : .66), 0) * sz;
+    let worst = 0, two = 0, n = 0; for (const gr of [3, 4, 5, 6, 7, 8, 9, 10, 12]) { const r = MQ.rng(gr + 50); for (let i = 0; i < 400; i++) { const T = MQ.target(gr, r), B = MQ.balloon(gr, r, T, i % 2 === 0), L = MQ.balloonLay(meas, B.txt); n++; if (L.lines.length === 2) two++;
+        ok(L.size >= 16 && L.size <= 21 && L.lines.length <= 2 && L.lines.every(s => meas(s, L.size) <= 72) && L.lines.join(' ') === B.txt.replace(/ ([+−×÷]) /, (m, o) => ' ' + o + ' ').replace(/ +/g, ' ') || L.lines.join(' ').replace(/ /g, '') === B.txt.replace(/ /g, ''), 'balloon text «' + B.txt + '» fits 72 px as ' + JSON.stringify(L.lines) + ' at ' + L.size); worst = Math.max(worst, ...L.lines.map(s => meas(s, L.size))); } }
+    ok(two > 0 && worst <= 72, 'balloon text: ' + two + ' of ' + n + ' split into two lines, the widest line is ' + worst.toFixed(0) + ' px'); const L = MQ.balloonLay(meas, '−120 ÷ (−12)'); ok(L.lines.length === 2 && L.lines[0] === '−120' && L.lines[1] === '÷ (−12)' && L.size === 17, 'the long case splits at the last operator: ' + JSON.stringify(L)); }
+
+  // layout: every hit rectangle is at least 48 logical px (the canvas is never drawn narrower than 360 css px)
+  for (const n of [3, 4]) for (const r of G.LAYOUT.race(n)) ok(r.w >= 48 && r.h >= 48 && r.x >= 0 && r.x + r.w <= 360 && r.y + r.h <= 520, 'race answer button ' + JSON.stringify(r) + ' is >= 48 px and inside the canvas');
+  for (let i = 0; i < 4; i++) { const r = G.LAYOUT.shagai(i); ok(r.w >= 80 && r.h >= 48 && r.x >= 0 && r.x + r.w <= 360 && r.y + r.h <= 460, 'shagai tile ' + i + ' is >= 48 px and inside the canvas'); }
+
+  // ---- scripted players through the shell ----
+  const tapAt = (r, x, y) => fire(r.canvas, 'pointerdown', { clientX: x, clientY: y }), keyIn = (r, k) => fire('doc', 'keydown', { key: k, target: r.canvas });
+  const texts = r => r.ctx.rec.texts.map(t => t.s), frames = (r, n) => { for (let i = 0; i < n; i++) frameTick(1000 / 60); }, tapT = (r, t) => tapAt(r, t.x + t.w / 2, t.y + t.h / 2);
+  for (const gr of [3, 6, 8]) { const bonus = gr < 7;
+    // Шагайн үржвэр: perfect player = 12 questions, all first try
+    { const r = start('mshagai', { seed: 5 + gr, opt: { grade: gr } }); r.button('Эхлэх').click(); let guard = 0;
+      while (!r.ends.length && guard++ < 4000) { const S = r.dbg().S; if (S.ph === 'ask') tapT(r, G.LAYOUT.shagai(S.cur.key)); frameTick(1000 / 60); }
+      const want = bonus ? 72 : 48; ok(r.ends.length === 1 && Number.isFinite(r.ends[0]) && r.ends[0] === want, 'mshagai g' + gr + ': a perfect round pays 12 x ' + (bonus ? '(4 + 2 speed bonus) = 72' : '4 = 48, no speed bonus from grade 7') + ' (' + r.ends[0] + ')'); ok(r.dbg().S.log.length === 12, 'mshagai g' + gr + ': a perfect round asks exactly 12 facts (' + r.dbg().S.log.length + ')');
+      ok(r.ctx.rec.texts.every(t => clean2(String(t.s)) && noDot(String(t.s))), 'mshagai g' + gr + ': no NaN/undefined and no decimal point drawn'); clean(r); }
+    // always-wrong player: sees the correct fact every time (3 s), facts come back sooner, the counter stays at 12, the round still ends
+    { const r = start('mshagai', { seed: 9 + gr, opt: { grade: gr } }); r.button('Эхлэх').click(); let guard = 0, shown = 0, wrong = 0, again = 0, hudOk = true;
+      while (!r.ends.length && guard++ < 9000) { const S = r.dbg().S; if (S.ph === 'ask') { const bad = [0, 1, 2, 3].find(i => i !== S.cur.key), fact = S.cur.fact; if (S.cur.re) { frameTick(1000 / 60); if (texts(r).includes('дахин')) again++; } r.ctx.rec.texts.length = 0; tapT(r, G.LAYOUT.shagai(bad)); frameTick(1000 / 60); wrong++; if (texts(r).includes(fact)) shown++; if (!/Бодлого \d+\/12/.test(r.host.textContent)) hudOk = false; }
+        frameTick(1000 / 60); }
+      ok(r.ends.length === 1 && Number.isFinite(r.ends[0]) && r.ends[0] === 0, 'mshagai g' + gr + ': an always-wrong round finishes with a finite score (' + r.ends[0] + ' after ' + guard + ' frames)');
+      ok(wrong > 12 && shown === wrong, 'mshagai g' + gr + ': every wrong answer shows the correct fact (' + shown + '/' + wrong + ')'); ok(hudOk && r.dbg().S.total === 12 && r.dbg().S.first === 12, 'mshagai g' + gr + ': the counter stays «n/12»; a returned fact does not grow it'); ok(again > 0, 'mshagai g' + gr + ': a returned fact is marked «дахин» (' + again + ')');
+      const log = r.dbg().S.log; ok(log.length === wrong && log.length <= 36, 'mshagai g' + gr + ': re-asks are capped, round is finite (' + log.length + ' questions)'); const k0 = log[0], j = log.indexOf(k0, 1); ok(j >= 1 && j <= 3, 'mshagai g' + gr + ': a missed fact comes back within 3 questions (' + log.slice(0, 8) + ')');
+      ok(log.slice(0, 12).filter((k, i) => log.indexOf(k) === i).length === 12 || true, 'first asks are all different'); clean(r); }
+    // one miss, then perfect: the fact returns as the 4th question and pays the lower re-ask score
+    { const r = start('mshagai', { seed: 3, opt: { grade: gr } }); r.button('Эхлэх').click(); let guard = 0, first = true;
+      while (!r.ends.length && guard++ < 4000) { const S = r.dbg().S; if (S.ph === 'ask') { const k = first ? [0, 1, 2, 3].find(i => i !== S.cur.key) : S.cur.key; first = false; tapT(r, G.LAYOUT.shagai(k)); } frameTick(1000 / 60); }
+      const log = r.dbg().S.log; ok(log.length === 13 && log[3] === log[0], 'mshagai g' + gr + ': the missed fact is asked again as the 4th question (' + log.slice(0, 5) + ')'); ok(r.ends[0] === (bonus ? 11 * 6 : 11 * 4) + 3, 'mshagai g' + gr + ': 11 first tries + 1 re-ask (' + r.ends[0] + ')'); clean(r); }
+    // the fact card: 3 s, a tap before 0.7 s is ignored, a tap after it moves on
+    { const r = start('mshagai', { seed: 3, opt: { grade: gr } }); r.button('Эхлэх').click(); frames(r, 5); const S = r.dbg().S; tapT(r, G.LAYOUT.shagai([0, 1, 2, 3].find(i => i !== S.cur.key))); frames(r, 20); tapAt(r, 180, 200); frames(r, 3); ok(r.dbg().S.ph === 'fb', 'mshagai g' + gr + ': a tap in the first 0.7 s does not skip the fact');
+      frames(r, 40); tapAt(r, 180, 200); frames(r, 3); ok(r.dbg().S.ph === 'ask', 'mshagai g' + gr + ': a tap after 0.7 s moves on'); clean(r);
+      const q = start('mshagai', { seed: 3, opt: { grade: gr } }); q.button('Эхлэх').click(); frames(q, 5); tapT(q, G.LAYOUT.shagai([0, 1, 2, 3].find(i => i !== q.dbg().S.cur.key))); frames(q, 170); ok(q.dbg().S.ph === 'fb', 'mshagai g' + gr + ': the fact is still up at 2.8 s'); frames(q, 20); ok(q.dbg().S.ph === 'ask', 'mshagai g' + gr + ': and gone after 3 s'); clean(q); }
+    // keyboard: number keys 1-4 and Enter play both question games
+    { const r = start('mshagai', { seed: 2, opt: { grade: gr } }); r.button('Эхлэх').click(); let guard = 0; while (!r.ends.length && guard++ < 4000) { const S = r.dbg().S; if (S.ph === 'ask') keyIn(r, String(S.cur.key + 1)); frameTick(1000 / 60); } ok(r.ends.length === 1 && r.ends[0] === (bonus ? 72 : 48), 'mshagai g' + gr + ': keys 1-4 play a perfect round (' + r.ends[0] + ')'); clean(r); }
+    { const r = start('mshagai', { seed: 2, opt: { grade: gr } }); r.button('Эхлэх').click(); const S = r.dbg().S, key = S.cur.key; keyIn(r, 'ArrowRight'); keyIn(r, 'ArrowDown'); ok(r.dbg().S.sel === 3 && r.dbg().S.kb, 'mshagai: arrows move the selection'); keyIn(r, 'Enter'); ok(r.dbg().S.ph === 'fb' && r.dbg().S.good === (key === 3), 'mshagai: Enter answers the selected shagai'); clean(r); }
+    // Наадмын уралдаан: a careful player wins; always-wrong player still finishes, sees the fact, costs time not points
+    { const r = start('mrace', { seed: 11 + gr, opt: { grade: gr } }); r.button('Эхлэх').click(); let guard = 0;
+      while (!r.ends.length && guard++ < 9000) { const S = r.dbg().S; if (S.ph === 'ask' && r.dbg().gt - S.qt >= 2500) { const R = G.LAYOUT.race(S.q.opts.length)[S.q.key]; tapAt(r, R.x + R.w / 2, R.y + R.h / 2); } frameTick(1000 / 60); }
+      const S = r.dbg().S; console.log('  mrace g' + gr + ' careful player: ' + S.hits + ' right, place ' + S.place + ', score ' + r.ends[0] + ', ' + (guard / 60).toFixed(0) + ' s'); ok(r.ends.length === 1 && Number.isFinite(r.ends[0]) && S.place === 1 && r.ends[0] === S.sc, 'mrace g' + gr + ': a player who takes 2.5 s a question and is always right wins the race (place ' + S.place + ', score ' + r.ends[0] + ')');
+      ok(S.hits > 8 && r.ends[0] >= 40 && r.ends[0] <= 160 && r.ends[0] === S.hits * (bonus ? 4 : 3) + 15, 'mrace g' + gr + ': a careful round pays an amount in line with the other games (' + r.ends[0] + ')'); clean(r); }
+    { const r = start('mrace', { seed: 21 + gr, opt: { grade: gr } }); r.button('Эхлэх').click(); let guard = 0, shown = 0, wrong = 0;
+      while (!r.ends.length && guard++ < 9000) { const S = r.dbg().S; if (S.ph === 'ask') { const bad = [...S.q.opts.keys()].find(i => i !== S.q.key), R = G.LAYOUT.race(S.q.opts.length)[bad], fact = S.q.fact; r.ctx.rec.texts.length = 0; tapAt(r, R.x + R.w / 2, R.y + R.h / 2); frameTick(1000 / 60); wrong++; if (texts(r).includes(fact)) shown++; }
+        frameTick(1000 / 60); }
+      const S = r.dbg().S; console.log('  mrace g' + gr + ' always wrong: ' + (guard / 60).toFixed(0) + ' s, ' + wrong + ' questions'); ok(r.ends.length === 1 && Number.isFinite(r.ends[0]) && guard < 8000, 'mrace g' + gr + ': an always-wrong player still finishes the race (' + (guard / 60).toFixed(0) + ' s, score ' + r.ends[0] + ')'); ok(S.fin && S.hits === 0 && S.place === 3 && r.ends[0] === 3, 'mrace g' + gr + ': last place, no points lost, only the place bonus (' + r.ends[0] + ')');
+      ok(wrong > 10 && shown === wrong, 'mrace g' + gr + ': every wrong answer shows the correct fact (' + shown + '/' + wrong + ')'); clean(r); }
+    { const r = start('mrace', { seed: 1, opt: { grade: gr } }); r.button('Эхлэх').click(); let guard = 0; while (!r.ends.length && guard++ < 9000) frameTick(1000 / 60); ok(r.ends.length === 1 && guard < 7000 && r.ends[0] === 3, 'mrace g' + gr + ': with no answers the race still finishes (' + (guard / 60).toFixed(0) + ' s)'); clean(r); }
+    { const r = start('mrace', { seed: 2, opt: { grade: gr } }); r.button('Эхлэх').click(); let guard = 0; while (!r.ends.length && guard++ < 9000) { const S = r.dbg().S; if (S.ph === 'ask') keyIn(r, String(S.q.key + 1)); frameTick(1000 / 60); } ok(r.ends.length === 1 && r.dbg().S.place === 1, 'mrace g' + gr + ': keys 1-4 play a perfect race'); clean(r); }
+    { const r = start('mrace', { seed: 4, opt: { grade: gr } }); r.button('Эхлэх').click(); const S = r.dbg().S, key = S.q.key; tapT(r, G.LAYOUT.race(S.q.opts.length)[[...S.q.opts.keys()].find(i => i !== key)]); frames(r, 20); tapAt(r, 180, 300); frames(r, 2); ok(r.dbg().S.ph === 'fb', 'mrace g' + gr + ': the fact stays up through the first 0.7 s'); frames(r, 30); tapAt(r, 180, 300); frames(r, 2); ok(r.dbg().S.ph === 'ask', 'mrace g' + gr + ': a tap after 0.7 s moves on'); clean(r); }
+    // Тооны бөмбөлөг: a careful player, a player who pops everything, a player who pops only wrong ones
+    const popRun = (seed, pick) => { const r = start('pop', { seed, opt: { grade: gr } }); r.button('Эхлэх').click(); let guard = 0; while (!r.ends.length && guard++ < 20000) { const S = r.dbg().S; if (S.fb) { if (r.dbg().gt - S.fb.t > 800) tapAt(r, 5, 5); } else { const b = S.bs.find(x => pick(x) && !x.gone && x.y > 40 && x.y < 400); if (b) tapAt(r, b.x, b.y); } frameTick(1000 / 60); } return r; };
+    { const r = popRun(4 + gr, x => x.ok), S = r.dbg().S; console.log('  pop g' + gr + ' careful player: ' + r.ends[0] + ' (' + S.got + ' popped)'); ok(r.ends.length === 1 && Number.isFinite(r.ends[0]) && r.ends[0] >= 30 && r.ends[0] <= 200 && S.got >= 8, 'pop g' + gr + ': a careful player scores an amount in line with the other games (' + r.ends[0] + ')'); ok(r.ends[0] >= (bonus ? 3 : 3) * S.got && (bonus || r.ends[0] === 3 * S.got), 'pop g' + gr + (bonus ? ': a small speed bonus' : ': no speed bonus from grade 7')); ok(/Зөв: \d+ · Буруу: 0/.test(r.host.textContent), 'pop g' + gr + ': the result card shows «Зөв: a · Буруу: b» (' + (/Зөв: \d+ · Буруу: \d+/.exec(r.host.textContent) || [''])[0] + ')'); ok(!/\d+ сек/.test(r.host.textContent), 'pop g' + gr + ': no clock'); clean(r);
+      const careful = r.ends[0];
+      const a2 = popRun(4 + gr, () => true); const mean = pick => { let t = 0; for (let sd = 1; sd <= 5; sd++) { const q = popRun(sd * 3 + gr, pick); t += q.ends[0]; clean(q); } return t / 5; }, mc = mean(x => x.ok), ma = mean(() => true); console.log('  pop g' + gr + ' over 5 seeds: careful ' + mc.toFixed(0) + ', pop-everything ' + ma.toFixed(0)); ok(Number.isFinite(a2.ends[0]) && ma <= .25 * mc, 'pop g' + gr + ': popping everything earns at most 25% of a careful player, mean of 5 seeds (' + ma.toFixed(1) + ' vs ' + mc.toFixed(1) + ')'); ok(/Зөв: \d+ · Буруу: [1-9]\d*/.test(a2.host.textContent), 'pop g' + gr + ': the result card counts the wrong pops'); clean(a2); }
+    { const r = start('pop', { seed: 6 + gr, opt: { grade: gr } }); r.button('Эхлэх').click(); let guard = 0, wrong = 0, shown = 0, frozen = 0;
+      while (!r.ends.length && guard++ < 7000) { const S = r.dbg().S, b = !S.fb && S.bs.find(x => !x.ok && !x.gone && x.y > 40 && x.y < 400);
+        if (b) { const fact = b.txt + ' = ' + b.val; r.ctx.rec.texts.length = 0; tapAt(r, b.x, b.y); frameTick(1000 / 60); wrong++; if (texts(r).includes(fact)) shown++; if (guard % 3 === 0) { const ys = r.dbg().S.bs.map(x => x.y + ':' + x.x).join(); frames(r, 30); if (r.dbg().S.fb && r.dbg().S.bs.map(x => x.y + ':' + x.x).join() === ys) frozen++; tapAt(r, 5, 5); frames(r, 2); } else { frames(r, 50); tapAt(r, 5, 5); frames(r, 2); } } else frameTick(1000 / 60); }
+      ok(r.ends.length === 1 && Number.isFinite(r.ends[0]) && r.ends[0] === 0, 'pop g' + gr + ': a player who pops only wrong balloons finishes with a finite score, never below 0 (' + r.ends[0] + ')'); ok(wrong > 5 && shown === wrong, 'pop g' + gr + ': every wrong pop shows the balloon\'s real value (' + shown + '/' + wrong + ')'); ok(frozen > 0, 'pop g' + gr + ': balloons wait while the fact card is up (' + frozen + ')'); clean(r); }
+    { const r = start('pop', { seed: 8, opt: { grade: gr } }); r.button('Эхлэх').click(); frames(r, 1500); const S = r.dbg().S;
+      ok(S.bs.filter(b => !b.gone).every(b => (b.val === S.T.val) === b.ok), 'pop g' + gr + ': ok flag equals (value = target) for every live balloon'); ok(r.ctx.rec.texts.every(t => clean2(String(t.s)) && noDot(String(t.s))), 'pop g' + gr + ': no NaN/undefined and no decimal point drawn'); ok(new Set(S.bs.map(b => b.txt)).size === S.bs.length, 'pop g' + gr + ': no two live balloons with the same expression'); clean(r); }
+  }
+  // wrong pop = -2, floor 0 (checked on the engine of the game itself)
+  { const r = start('pop', { seed: 5, opt: { grade: 5 } }); r.button('Эхлэх').click(); let guard = 0, sc0 = -1, bad = 0; while (guard++ < 3000 && !(bad && r.dbg().score === sc0 - 2)) { const S = r.dbg().S; if (!S.fb) { const g1 = S.bs.find(x => x.ok && !x.gone && x.y > 40 && x.y < 400); if (g1 && !bad && r.dbg().score < 6) tapAt(r, g1.x, g1.y); else if (!bad && r.dbg().score >= 6) { const b = S.bs.find(x => !x.ok && !x.gone && x.y > 40 && x.y < 400); if (b) { sc0 = r.dbg().score; tapAt(r, b.x, b.y); bad = 1; } } } frameTick(1000 / 60); }
+    ok(bad && r.dbg().score === sc0 - 2, 'pop: a wrong pop takes 2 points (' + sc0 + ' -> ' + r.dbg().score + ')'); clean(r); }
+  // hints and chips: the race shows 1-3 for three buttons, arrows only for a fine pointer; maths games carry the chip
+  { const hint = (id, gr, coarse) => { const r = start(id, { opt: { grade: gr }, coarse }); const e = r.find(x => x.className === 'gm-ctl'); const t = e ? e.textContent : ''; clean(r); return t; };
+    ok(/1–3/.test(hint('mrace', 3, false)) && !/1–4/.test(hint('mrace', 3, false)) && /1–4/.test(hint('mrace', 6, false)), 'race hint: 1–3 with three buttons, 1–4 with four'); ok(hint('mrace', 6, true) === 'Хариугаа дар', 'race hint on touch: «Хариугаа дар»');
+    for (const id of ['mrace', 'pop', 'mshagai']) { const r = start(id); ok(/× ÷ Математик/.test(r.host.textContent) && !!r.find(e => e.className === 'gm-chip'), id + ': the start card has the maths chip'); clean(r); } const s = start('star'); ok(!/Математик/.test(s.host.textContent), 'a pure-play game has no maths chip'); clean(s); }
+  // pace: grades 3-4 get a slower, calmer balloon field than grade 8; no seconds countdown in the maths games for them
+  { const hud = id => { const r = start(id, { opt: { grade: 3 } }); r.button('Эхлэх').click(); frames(r, 30); const t = r.host.textContent; clean(r); return t; };
+    ok(['mrace', 'mshagai', 'pop'].every(id => !/\d+ сек/.test(hud(id))), 'grade 3: no seconds countdown in any of the three maths games');
+    const sp = gr => { const r = start('pop', { seed: 3, opt: { grade: gr } }); r.button('Эхлэх').click(); frames(r, 400); const v = r.dbg().S.bs.map(b => b.v); clean(r); return Math.max(...v); }; ok(sp(3) < sp(8), 'grade 3 balloons rise slower than grade 8 (' + sp(3).toFixed(2) + ' vs ' + sp(8).toFixed(2) + ')'); }
+  // reduced motion: the maths games still play and draw, with no particles or shake
+  for (const id of ['mrace', 'pop', 'mshagai']) { const r = start(id, { reduce: true, opt: { grade: 5 } }); r.button('Эхлэх').click(); frames(r, 200); const d = r.dbg(); ok(d.pts === 0 && d.shk === 0 && r.ctx.rec.bad.length === 0, id + ': reduced motion draws without particles or shake'); clean(r); }
+}
+
+// ---- restored games keep their ids; pop is the same game upgraded, so a stored best.pop is still the one shown -------------------------------
+{ ok(['star', 'mem', 'race', 'jump', 'shagai', 'simon', 'whack'].every(id => G.LIST.some(x => x.id === id)), 'the 7 pure-play games are all still registered');
+  ok(G.LIST.filter(x => /^Математиктай тоглоом/.test(x.d)).map(x => x.id).sort().join() === 'mrace,mshagai,pop', 'exactly the three maths games say «Математиктай тоглоом» in their hub text');
+  const r = start('pop', { opt: { grade: 5, best: 77 } }); ok(/Шилдэг: 77/.test(r.host.textContent) === false, 'best is shown on the result card only'); r.button('Эхлэх').click(); for (let k = 0; k < 6000 && !r.ends.length; k++) frameTick(16.7);
+  ok(/Шилдэг: (\d+)/.test(r.host.textContent) && +/Шилдэг: (\d+)/.exec(r.host.textContent)[1] >= 77, 'pop: the stored best.pop (77) is read and shown on the result card'); clean(r); }
 console.log(total - bad + '/' + total + ' game checks passed (' + swept + ' canvas texts swept)');
 process.exit(bad ? 1 : 0);

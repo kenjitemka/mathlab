@@ -69,17 +69,17 @@ for (const gr of [7, 9, 12]) { const pr = prof(gr); solve(pr, at(0, 10), 30, fal
 
 /* 5. Play economy */
 { const pr = prof(4); pr.pts = 1000; const GL = Object.keys(E.GAMEKIND);
-  ok(GL.length === 8 && GL.every(k => E.GAMEKIND[k] === 'play'), 'all 8 games are pure-play for now, kind is set in a table'); ok(E.gameCost(pr, 'star') === 80 && E.gamesOn(pr), 'grades 3-6: pure-play game costs 80');
+  ok(GL.length === 10 && GL.filter(k => E.GAMEKIND[k] === 'maths').sort().join() === 'mrace,mshagai,pop' && GL.filter(k => E.GAMEKIND[k] === 'play').length === 7, 'of the 10 games exactly the three maths games are kind maths, kind is set in a table'); ok(E.gameCost(pr, 'star') === 80 && E.gamesOn(pr), 'grades 3-6: pure-play game costs 80');
   clock.t = at(0, 10); for (let i = 0; i < 3; i++) { const c = E.gamePay(pr, GL[i]); ok(c.ok && c.cost === 80, 'play ' + (i + 1) + ' is paid'); }
   ok(pr.pts === 760 && pr.ptsAll === undefined || pr.pts === 760, 'three plays cost 240'); const capd = E.gameCheck(pr, 'star'); ok(!capd.ok && capd.why === 'cap' && E.gamePay(pr, 'star').why === 'cap' && pr.pts === 760, 'a 4th pure-play game is refused at the cap and costs nothing');
-  E.GAMEKIND.pop = 'maths'; ok(E.gameKind('pop') === 'maths' && E.gameCost(pr, 'pop') === 40 && E.gameCheck(pr, 'pop').ok, 'maths game: 40 points, not capped'); const p0 = pr.pts; for (let i = 0; i < 5; i++) E.gamePay(pr, 'pop'); ok(pr.pts === p0 - 200 && E.gamesToday(pr) === 3, 'five maths games in a row: all paid, the pure-play counter stays 3'); E.GAMEKIND.pop = 'play';
+  ok(E.gameKind('pop') === 'maths' && E.gameCost(pr, 'pop') === 40 && E.gameCheck(pr, 'pop').ok, 'maths game: 40 points, not capped'); const p0 = pr.pts; for (let i = 0; i < 5; i++) E.gamePay(pr, ['pop', 'mrace', 'mshagai'][i % 3]); ok(pr.pts === p0 - 200 && E.gamesToday(pr) === 3, 'five maths games in a row: all paid, the pure-play counter stays 3');
   clock.t = at(1, 0, 1); ok(E.gamesToday(pr) === 0 && E.gameCheck(pr, 'star').ok, 'the cap resets at midnight Ulaanbaatar');
   const poor = prof(5); poor.pts = 79; ok(E.gameCheck(poor, 'star').why === 'pts', 'not enough points'); poor.pts = 80; ok(E.gameCheck(poor, 'star').ok, '80 points is enough');
   pr.goff = true; ok(!E.gamesOn(pr) && E.gameCheck(pr, 'star').why === 'off', 'a parent / teacher switch turns games off'); }
 { const pr = prof(8); pr.pts = 1000; clock.t = at(2, 10); ok(!E.gamesOn(pr) && E.gameCheck(pr, 'star').why === 'off', 'grades 7-12: games hidden by default');
   pr.gon = true; ok(E.gamesOn(pr) && E.gameCost(pr, 'star') === 100 && E.gamePay(pr, 'star').ok && pr.pts === 900, 'opt in: every game costs 100');
-  E.GAMEKIND.pop = 'maths'; ok(E.gameCost(pr, 'pop') === 100, 'grades 7-12: even a maths game costs 100'); E.GAMEKIND.pop = 'play';
-  E.gamePay(pr, 'mem'); E.gamePay(pr, 'race'); ok(E.gameCheck(pr, 'jump').why === 'cap', 'grades 7-12: at most 3 plays a day');
+  ok(E.gameCost(pr, 'pop') === 100, 'grades 7-12: even a maths game costs 100');
+  E.gamePay(pr, 'mem'); E.gamePay(pr, 'simon'); ok(E.gameCheck(pr, 'jump').why === 'cap', 'grades 7-12: at most 3 plays a day');
   pr.goff = true; ok(!E.gamesOn(pr), 'a parent switch beats the student opt-in'); }
 
 /* 6. Hostile stored values */
@@ -215,7 +215,7 @@ clock = H.installDeterminism(5, H.NOW); H.installStorage(); delete globalThis.MP
 // export keeps today's plays
 { const pr = prof(4); pr.pts = 500; clock.t = at(1, 10); E.gamePay(pr, 'star'); E.gamePay(pr, 'mem'); const st = E.fresh(); st.profs[pr.id] = pr; const ex = JSON.parse(JSON.stringify(E.exportData(st))); const exp = ex.profs[pr.id];
   ok(exp && exp.act && exp.act.w[E.ubWeek(clock.t)].pl[E.ubWd(clock.t)] === 2 && !JSON.stringify(ex).includes('"g":['), 'export / backup keep the daily play count (field pl, not g)');
-  const imp = E.normProf(JSON.parse(JSON.stringify(exp)), pr.id, { n: 0 }); E.normProf(imp, 'x', { n: 0 }); ok(E.gamesToday(imp) === 2, 'after import the play count is still 2'); E.gamePay(imp, 'race'); ok(E.gameCheck(imp, 'jump').why === 'cap', 'the cap still holds after an import'); }
+  const imp = E.normProf(JSON.parse(JSON.stringify(exp)), pr.id, { n: 0 }); E.normProf(imp, 'x', { n: 0 }); ok(E.gamesToday(imp) === 2, 'after import the play count is still 2'); E.gamePay(imp, 'simon'); ok(E.gameCheck(imp, 'jump').why === 'cap', 'the cap still holds after an import'); }
 // the Аялал calendar uses Ulaanbaatar days, even on a device in another timezone
 { const old = process.env.TZ; process.env.TZ = 'Pacific/Honolulu'; try { const c = boot(withAct('p1x', 0), S('p1x'), '#month'); const h = render(c, 'month');
     ok(new Date(H.NOW).getDate() === 13 && /today" title="14:/.test(h), 'on a Honolulu device (Sunday 13th locally) the calendar marks Monday 14th, Ulaanbaatar time'); } finally { process.env.TZ = old; } }

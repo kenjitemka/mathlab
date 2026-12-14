@@ -831,8 +831,8 @@ E.weekAct = function (pr, off) {
 E.activeList = pr => (isObj(pr && pr.act) && isObj(pr.act.w) ? Object.keys(pr.act.w).filter(k => recCredited(pr.act.w[k])).map(Number).sort((a, b) => b - a) : []);
 E.minPct = pr => Math.min(1, E.weekAct(pr).min / E.wkGoal(pr));
 E.activeWeeks = pr => { const A = pr && pr.act; if (!isObj(A)) return 0; let n = fin(A.o) ? A.o : 0; if (isObj(A.w)) Object.keys(A.w).forEach(k => { if (recCredited(A.w[k])) n++; }); return n; };
-// Play economy. Every game has a kind; the next step marks the maths ones here (js/games.js stays untouched).
-E.GAMEKIND = { star: 'play', mem: 'play', race: 'play', jump: 'play', pop: 'play', shagai: 'play', simon: 'play', whack: 'play' };
+// Play economy. Every game has a kind: 'maths' games (js/games.js: pop, mrace, mshagai) cost less and are not capped.
+E.GAMEKIND = { star: 'play', mem: 'play', race: 'play', jump: 'play', shagai: 'play', simon: 'play', whack: 'play', pop: 'maths', mrace: 'maths', mshagai: 'maths' }; // maths games cost 40 and are not counted in the daily pure-play cap
 E.gameKind = id => (own(E.GAMEKIND, id) && E.GAMEKIND[id] === 'maths' ? 'maths' : 'play');
 E.gamesOn = pr => !!pr && pr.goff !== true && (pr.gr <= 6 || pr.gon === true); // grades 7-12 opt in; a parent or teacher can switch games off
 E.gameCost = (pr, id) => (pr.gr >= 7 ? E.RULES.teen : E.gameKind(id) === 'maths' ? E.RULES.maths : E.RULES.play);

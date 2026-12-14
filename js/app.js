@@ -380,22 +380,22 @@ function goalInfo(p) {
   return { n: w.min, T, pct: E.minPct(p), unit: ' мин', head: 'Энэ долоо хоногийн минут', done, aria: 'Энэ долоо хоногт ' + fmtN(w.min) + ' / ' + fmtN(T) + ' минут',
     txt: done ? 'Энэ долоо хоногийн минутын зорилгодоо хүрлээ.' : 'Энэ долоо хоногт ' + fmtN(w.min) + ' минут бодлоо. Зорилго ' + fmtN(T) + ' минут.' };
 }
-function goalRing(g) { const R = 52, C = 2 * Math.PI * R; return '<svg class="ring" viewBox="0 0 130 130" role="img" aria-label="' + g.aria + '"><circle cx="65" cy="65" r="' + R + '" class="rg-b"/><circle cx="65" cy="65" r="' + R + '" class="rg-f" stroke-dasharray="' + C * g.pct + ' ' + C + '" transform="rotate(-90 65 65)"/><text x="65" y="62" text-anchor="middle" class="rg-n">' + fmtN(g.n) + '</text><text x="65" y="82" text-anchor="middle" class="rg-t">/ ' + fmtN(g.T) + g.unit + '</text></svg>'; }
+function goalRing(g) { const R = 52, C = 2 * Math.PI * R; return '<svg class="ring" viewBox="0 0 130 130" role="img" aria-label="' + esc(g.aria) + '"><circle cx="65" cy="65" r="' + num(R) + '" class="rg-b"/><circle cx="65" cy="65" r="' + num(R) + '" class="rg-f" stroke-dasharray="' + C * g.pct + ' ' + num(C) + '" transform="rotate(-90 65 65)"/><text x="65" y="62" text-anchor="middle" class="rg-n">' + fmtN(g.n) + '</text><text x="65" y="82" text-anchor="middle" class="rg-t">/ ' + fmtN(g.T) + esc(g.unit) + '</text></svg>'; }
 // Count of active weeks and the rule, said once and plainly (the week's own progress is shown only on the journey screen).
-function weekLine(p) { return 'Идэвхтэй долоо хоногууд: <b>' + fmtN(E.activeWeeks(p)) + '</b>. Идэвхтэй долоо хоног: ' + fmtN(E.RULES.awDays) + ' өдөр бодож, ' + fmtN(E.RULES.awUps) + ' сэдэвт ахисан долоо хоног.'; }function goalCard(p) { const g = goalInfo(p); return '<a class="card month-c" href="#month">' + goalRing(g) + '<div><h3>' + g.head + '</h3><p>' + g.txt + '</p><p class="sm mut">' + weekLine(p) + '</p></div></a>'; }
+function weekLine(p) { return 'Идэвхтэй долоо хоногууд: <b>' + fmtN(E.activeWeeks(p)) + '</b>. Идэвхтэй долоо хоног: ' + fmtN(E.RULES.awDays) + ' өдөр бодож, ' + fmtN(E.RULES.awUps) + ' сэдэвт ахисан долоо хоног.'; }function goalCard(p) { const g = goalInfo(p); return '<a class="card month-c" href="#month">' + goalRing(g) + '<div><h3>' + esc(g.head) + '</h3><p>' + esc(g.txt) + '</p><p class="sm mut">' + weekLine(p) + '</p></div></a>'; }
 // Teacher board cell: today's line (3-6) or weekly minutes (7-12), plus the active-week count.
 function goalCell(p) { const g = goalInfo(p); return fmtN(g.n) + ' <span class="sm mut">/ ' + fmtN(g.T) + (g.unit ? ' мин энэ 7 хоног' : ' өнөөдөр') + '</span><br><span class="sm mut">идэвхтэй ' + fmtN(E.activeWeeks(p)) + ' долоо хоног</span>'; }
 // Grades 7-12 choose their own weekly minutes and whether games exist for them; a parent or teacher can switch games off (p.goff).
 function setCard(p) {
   if (young(p)) return '';
   const off = p.goff === true; return '<div class="card"><h3>Миний тохиргоо</h3><p class="sm" id="wglab">Долоо хоногт хэдэн минут бодох вэ? Хүссэн үедээ өөрчилж болно.</p><div class="row" role="group" aria-labelledby="wglab">'
-    + E.wkOpts(p).map(m => '<button class="chip" data-a="wg" data-m="' + m + '" aria-pressed="' + (E.wkGoal(p) === m) + '">' + m + ' мин</button>').join('') + '</div>'
+    + E.wkOpts(p).map(m => '<button class="chip" data-a="wg" data-m="' + num(m) + '" aria-pressed="' + (E.wkGoal(p) === m) + '">' + num(m) + ' мин</button>').join('') + '</div>'
     + (off ? '<p class="sm mut" style="margin-top:12px">Тоглоомыг эцэг эх эсвэл багш хаасан байна.</p>' : '<p class="sm" style="margin-top:12px">Тоглоом: хүсвэл асааж болно. Нэг тоглоом ★ ' + fmtN(E.RULES.teen) + '.</p><button class="chip" data-a="gon" aria-pressed="' + (p.gon === true) + '">' + (p.gon === true ? 'Тоглоом асаалттай' : 'Тоглоом унтраалттай') + '</button>') + '</div>';
 }
 // Kind message when a game cannot start (never a warning, always a next step).
 function gameMsg(why) { return why === 'cap' ? 'Өнөөдөр ' + E.RULES.playCap + ' тоглоом тоглолоо. Маргааш дахин тоглоно, эсвэл дасгал хийж болно.' : why === 'pts' ? 'Тоглоомд зориулсан оноо нэмэгдэхээр дахин тоглоно.' : 'Тоглоом одоогоор хаалттай байна.'; }
 // Parent / teacher switch: games off for this child.
-function gamesCard(p) { const off = p.goff === true; return '<div class="card"><h3>Тоглоом</h3><p class="sm">' + (off ? esc(p.name) + ' одоогоор тоглоом харахгүй.' : young(p) ? 'Тамагочийн өрөөнд оноогоор тоглодог тоглоомууд.' : 'Сурагч өөрөө асаавал л харагдана.') + '</p><button class="btn o" data-a="gsw" aria-pressed="' + off + '">' + (off ? 'Тоглоомыг нээх' : 'Тоглоомыг хаах') + '</button></div>'; }
+function gamesCard(p) { const off = p.goff === true; return '<div class="card"><h3>Тоглоом</h3><p class="sm">' + (off ? esc(p.name) + ' одоогоор тоглоом харахгүй.' : young(p) ? 'Тамагочийн өрөөнд оноогоор тоглодог тоглоомууд.' : 'Сурагч өөрөө асаавал л харагдана.') + '</p><button class="btn o" data-a="gsw" aria-pressed="' + (off ? 'true' : 'false') + '">' + (off ? 'Тоглоомыг нээх' : 'Тоглоомыг хаах') + '</button></div>'; }
 function studentHome() {
   const p = pr(), r = p.diags[p.diags.length - 1], steps = r ? E.nextSteps(p, 3) : [], due = E.due(p), sig = E.signals(p);
   const why = k => { const i = p.interests.find(x => INT[x]); return i ? `<p class="sm">Энэ хаана хэрэгтэй вэ: ${INT[i][1][MP.dOf(k.s)]} (${INT[i][0].toLowerCase()}).</p>` : ''; };
@@ -407,7 +407,7 @@ function studentHome() {
       ${steps.length > 1 ? `<p class="sm" style="margin:16px 0 6px">Эсвэл өөрөө сонго:</p><div class="row">${steps.slice(1).map(k => `<button class="chip" data-a="learn" data-id="${k.id}">${SHORT[MP.dOf(k.s)]}: ${k.t}</button>`).join('')}</div>` : ''}</div>`
     : `<div class="card g"><h2>Ангийнхаа бүх сэдвийг эзэмшлээ!</h2><p>Давтлага, сорилтын бодлого хийх эсвэл дараагийн ангийн сэдвийг «Хөтөлбөр»-аас сонгоорой.</p><div class="row"><button class="btn" data-a="go" data-h="challenge">Сорилт</button>${due.length ? `<button class="btn o" data-a="go" data-h="review">Давтлага (${due.length})</button>` : ''}</div></div>`;
   const Yp = MP.Year.plan(p.gr), gp = E.gradeProg(p);
-  const yc = `<a class="card yr-c" href="#path"><p class="sm mut" style="margin:0">${num(p.gr)}-р ангийн хөтөлбөр · ${Yp.cur >= 0 ? 'ангид одоо: <b>' + Yp.L[Yp.cur].t + '</b>' : 'хичээлийн жил эхлээгүй'}</p>${yearLine(p, Yp)}<p class="sm" style="margin:0">${Yp.L.length} сэдвээс <b>${Yp.cur + 1}</b> нь ангид үзэгдсэн. Ахиц <b>${num(gp.pct)}%</b>: Чадварлаг ${num(gp.prof)}, Эзэмшсэн ${num(gp.mast)}${gp.dp ? ', оношилгоогоор ' + num(gp.dp) : ''}.</p></a>`;
+  const yc = `<a class="card yr-c" href="#path"><p class="sm mut" style="margin:0">${num(p.gr)}-р ангийн хөтөлбөр · ${Yp.cur >= 0 ? 'ангид одоо: <b>' + esc(Yp.L[Yp.cur].t) + '</b>' : 'хичээлийн жил эхлээгүй'}</p>${yearLine(p, Yp)}<p class="sm" style="margin:0">${Yp.L.length} сэдвээс <b>${Yp.cur + 1}</b> нь ангид үзэгдсэн. Ахиц <b>${num(gp.pct)}%</b>: Чадварлаг ${num(gp.prof)}, Эзэмшсэн ${num(gp.mast)}${gp.dp ? ', оношилгоогоор ' + num(gp.dp) : ''}.</p></a>`;
   const buddy = (p.pet ? (Pet.fix(p.pet), `<a class="card buddy" href="#buddy"><div class="scene">${Pet.scene(p.pet.bg)}<div class="pet-wrap">${Pet.view(p.pet, { state: Pet.mood(p.pet, p.last), grade: p.gr, context: 'hero' })}</div></div><div class="row sp"><b>${esc(p.pet.name)}</b><span class="tag l">${Pet.stageName(p.pet)}</span>${PT(p.pts)}<span class="sm">${num(p.pet.food) ? `<b>${num(p.pet.food)}</b> ${/* sink-ok: pet kind table */ Pet.KINDS[p.pet.kind].food} хүлээж байна` : 'Бодлого бодоод амттан цуглуул'}</span></div></a>`)
       : `<a class="card buddy adopt" href="#buddy"><div class="pets sm4">${['robot', 'hiimori', 'botgo', 'irves'].map(k => Pet.view(k, { stage: 2, context: 'list' })).join('')}</div><h3>Өөрийн тамагочиг сонго!</h3><p class="sm">Робот, хийморийн хүлэг, ботго, унага, хурга, ирвэс. Зөв бодсон бодлого бүр түүнийг өсгөнө.</p></a>`)
     + (!young(p) ? `<a class="card buddy sky" href="#stars"><div class="fig stars-box" id="sbox"></div><div class="row sp"><b>${Stars.title(Object.values(p.sk).filter(s => s.st === 'mast').length)}</b><span class="sm">${Object.values(p.sk).filter(s => s.st === 'mast').length} од асчээ</span></div></a>` : '');
@@ -433,20 +433,21 @@ const PAD_T = ['Тоон самбар гаргах', 'Самбар нуух, г�
 const attr = s => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 function padHTML(p) {
   const sp = MP.padSpec(p), on = padOn(), off = '<span class="apk off" aria-hidden="true"></span>';
-  const K = (k, txt, aria, cls) => '<button type="button" class="apk' + (cls ? ' ' + cls : '') + '" data-pk="' + k + '" aria-label="' + aria + '" tabindex="-1">' + txt + '</button>';
-  const D = n => K(String(n), String(n), 'Тоо ' + n);
+  const keyBtn = (k, txt, aria, cls) => '<button type="button" class="apk' + (cls ? ' ' + esc(cls) : '') + '" data-pk="' + esc(k) + '" aria-label="' + esc(aria) + '" tabindex="-1">' + esc(txt) + '</button>';
+  const D = n => keyBtn(String(n), String(n), 'Тоо ' + n);
+  const keys = [D(7), D(8), D(9), keyBtn('back', 'Арилгах', 'Арилгах', 'fn tx'),
+    D(4), D(5), D(6), sp.neg ? keyBtn('neg', '−', 'Хасах (−) тэмдэг: тэмдэг солих', 'fn') : off,
+    D(1), D(2), D(3), sp.dec ? keyBtn('dec', '.', 'Аравтын цэг .', 'fn') : off,
+    D(0), sp.slash ? keyBtn('slash', '/', 'Бутархайн зураас /', 'fn') : off, sp.space ? keyBtn('sp', 'Зай', 'Зай: холимог бутархайн бүхэл ба бутархай хэсгийг ялгана', 'fn tx') : off,
+    keyBtn('go', sp.n > 1 ? 'Дараах' : 'Шалгах', sp.n > 1 ? 'Дараагийн нүд' : 'Хариултыг шалгах', 'go tx')];
   return '<div class="apad" role="group" aria-label="Тооны самбар"' + (on ? '' : ' hidden') + '>'
-    + D(7) + D(8) + D(9) + K('back', 'Арилгах', 'Арилгах', 'fn tx')
-    + D(4) + D(5) + D(6) + (sp.neg ? K('neg', '−', 'Хасах (−) тэмдэг: тэмдэг солих', 'fn') : off)
-    + D(1) + D(2) + D(3) + (sp.dec ? K('dec', '.', 'Аравтын цэг .', 'fn') : off)
-    + D(0) + (sp.slash ? K('slash', '/', 'Бутархайн зураас /', 'fn') : off) + (sp.space ? K('sp', 'Зай', 'Зай: холимог бутархайн бүхэл ба бутархай хэсгийг ялгана', 'fn tx') : off)
-    + K('go', sp.n > 1 ? 'Дараах' : 'Шалгах', sp.n > 1 ? 'Дараагийн нүд' : 'Хариултыг шалгах', 'go tx') + '</div>'
-    + '<button type="button" class="lnk apad-t" data-pk="tg">' + PAD_T[on ? 1 : 0] + '</button>';
+    + keys.join('') + '</div>'
+    + '<button type="button" class="lnk apad-t" data-pk="tg">' + esc(PAD_T[on ? 1 : 0]) + '</button>';
 }
 function ansHTML(p) {
-  const fr = p.type === 'frac', unit = p.unit ? '<span class="u">' + attr(p.unit) + '</span>' : '';
-  const inp = (lab, ph, i) => '<input class="in"' + (i === undefined ? '' : ' data-i="' + i + '"') + ' inputmode="text" pattern="[0-9−+.,/ \\-]*" enterkeyhint="done" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="' + attr(lab) + '"' + (ph ? ' placeholder="' + ph + '"' : '') + '>';
-  if (p.type === 'fields') return '<div class="ans">' + p.fs.map((f, i) => '<label class="fl"><span>' + (f.l || '') + ' =</span>' + inp(MP.strip(f.l || 'хариу'), '', i) + '</label>').join('') + unit + '</div>' + padHTML(p);
+  const fr = p.type === 'frac', unit = p.unit ? '<span class="u">' + esc(p.unit) + '</span>' : '';
+  const inp = (lab, ph, i) => '<input class="in"' + (i === undefined ? '' : ' data-i="' + num(i) + '"') + ' inputmode="text" pattern="[0-9−+.,/ \\-]*" enterkeyhint="done" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="' + esc(lab) + '"' + (ph ? ' placeholder="' + esc(ph) + '"' : '') + '>';
+  if (p.type === 'fields') return '<div class="ans">' + p.fs.map((f, i) => '<label class="fl"><span>' + /* sink-ok: f.l is generator-authored markup, never stored data */ (f.l || '') + ' =</span>' + inp(MP.strip(f.l || 'хариу'), '', i) + '</label>').join('') + unit + '</div>' + padHTML(p);
   return '<div class="ans">' + inp('Хариу', fr ? '3/4 эсвэл 1 1/2' : 'Хариу') + unit + '</div>' + (fr ? '<p class="sm mut hint-in">Бутархайг 3/4, холимог бутархайг 1 1/2 гэж бичнэ.</p>' : '') + padHTML(p);
 }
 let padFld = null;
@@ -609,11 +610,11 @@ function practice(mode) {
     if (['ok', 'levelup', 'mastered'].includes(a.act)) { hop(a.pts); goalMoments(p, before, a); }
     if (a.act === 'ok') return finish(['ok', `<b>${OKS[Math.floor(Math.random() * OKS.length)]}</b>${note}${a.proven ? ` <b>«${esc(sk.t)}» сэдэв Эзэмшсэн боллоо!</b> Өдрийн дараа ч санаж байна.` : a.more ? ' Эзэмшсэн болохын тулд өөр төрлийн ' + num(a.more) + ' бодлого үлдлээ.' : ''}` + stuckTxt + `${a.review ? ` Дараагийн давтлага ${E.RULES.gaps[s.box]} хоногийн дараа.` : ''}${a.challenge ? ' Сорилтын бодлогыг даван туллаа!' : ''}`]);
     if (a.act === 'levelup') return finish(['ok', `<b>Зөв! Дараагийн шат: ${MP.LV[a.lv]} түвшин.</b>${note} Бодлого жаахан хүндрэнэ.`]);
-    if (a.act === 'mastered' && a.again) return finish(['ok', '<b>«' + sk.t + '» сэдвийг дахин бодлоо.</b> ' + (a.kept === 'mast' ? 'Эзэмшсэн' : 'Чадварлаг') + ' хэвээр.' + note]);
+    if (a.act === 'mastered' && a.again) return finish(['ok', '<b>«' + esc(sk.t) + '» сэдвийг дахин бодлоо.</b> ' + (a.kept === 'mast' ? 'Эзэмшсэн' : 'Чадварлаг') + ' хэвээр.' + note]);
     if (a.act === 'mastered') return finish(['ok', `<b>«${sk.t}» сэдвээр ${a.relearned ? 'дахин ' : ''}Чадварлаг боллоо!</b>${note} Маргааш богино давтлага гарна: тэнд зөв бодвол Эзэмшсэн болно.${a.back ? ` Одоо «${T(a.back)}» руугаа буцъя: суурь нь бэхжсэн.` : ''}`]);
     const mis = a.err && a.err.mis, kt = a.k && a.k !== 'unk' ? ` <span class="tag">${MP.K[a.k]}</span>` : '';
     const clear = () => { mem.sel = null; app.querySelectorAll('.opt').forEach(x => x.setAttribute('aria-pressed', false)); const g = app.querySelector('input.in'); g && g.select(); };
-    if (a.act === 'hint') { const opener = it.idk ? '<b>Хамтдаа харъя.</b> ' : '<b>Энэ удаад таарсангүй.</b> '; fb('no', opener + (mis || `Зөвлөгөө: ${sk.tip}`) + kt + (a.fast ? '<p>Яарах хэрэггүй: бодлогоо дахин уншаарай.</p>' : '') + `<p>Дахин оролдоорой.${a.left === 1 ? ' <span class="sm mut">Дахиад нэг бодлого алдвал арай хялбар бодлогоор бэхжүүлнэ.</span>' : ''}</p>`); clear(); return; }
+    if (a.act === 'hint') { const opener = it.idk ? '<b>Хамтдаа харъя.</b> ' : '<b>Энэ удаад таарсангүй.</b> '; fb('no', opener + /* sink-ok: a.err.mis is generator-authored hint markup */ (mis || `Зөвлөгөө: ${sk.tip}`) + kt + (a.fast ? '<p>Яарах хэрэггүй: бодлогоо дахин уншаарай.</p>' : '') + `<p>Дахин оролдоорой.${a.left === 1 ? ' <span class="sm mut">Дахиад нэг бодлого алдвал арай хялбар бодлогоор бэхжүүлнэ.</span>' : ''}</p>`); clear(); return; }
     if (a.act === 'example') { fb('ex', `<b>Ижил төрлийн жишээг хамт харъя.</b>${mis ? `<p>${mis}</p>` : ''}<div class="ex-box">${itemHTML(a.ex, { noAns: true })}${sv(a.ex, sk, false)}</div><p><b>Одоо өөрийн бодлогоо дахин оролдоорой.</b></p>`); clear(); return; }
     if (a.act === 'reset') {
       // Step 8: the drop is one level (or, at Easy, a prerequisite). The words name the level the child goes to.
@@ -806,12 +807,12 @@ V.month = function () {
   const dc = p.dc || {}, first = (new Date(Date.UTC(y, mo, 1)).getUTCDay() + 6) % 7, dim = new Date(Date.UTC(y, mo + 1, 0)).getUTCDate(), ln = E.line(p), full = ln ? ln.T : 8, days = []; // Ulaanbaatar calendar days
   for (let d = 1; d <= dim; d++) days.push([d, num(dc[E.mKey(Date.now()) + '-' + String(d).padStart(2, '0')])]);
   const list = E.activeList(p).slice(0, 12);
-  app.innerHTML = '<div class="row sp"><div><h1>Аялал' + (isP ? ': ' + esc(p.name) : '') + '</h1><p class="lead">' + g.txt + '</p></div>' + goalRing(g) + '</div>'
+  app.innerHTML = '<div class="row sp"><div><h1>Аялал' + (isP ? ': ' + esc(p.name) : '') + '</h1><p class="lead">' + esc(g.txt) + '</p></div>' + goalRing(g) + '</div>'
     + '<div class="cards3"><div class="card"><h3>Энэ долоо хоног</h3><p>Энэ долоо хоногт ' + fmtN(w.days) + ' өдөр бодлоо, ' + fmtN(w.ups) + ' сэдэв ахисан.</p>'
     + '<p class="sm mut">Идэвхтэй долоо хоног: ' + fmtN(E.RULES.awDays) + ' өдөр бодож (өдөр бүр ' + fmtN(E.RULES.sessMin) + '+ бодлого), ' + fmtN(E.RULES.awUps) + ' сэдэвт ахисан (шат ахисан эсвэл Чадварлаг, Эзэмшсэн болсон) долоо хоног.</p>' + (w.credited ? '<p class="sm">Энэ долоо хоног идэвхтэй боллоо.</p>' : '') + '</div>'
-    + '<div class="card"><h3>Идэвхтэй долоо хоногууд: ' + fmtN(E.activeWeeks(p)) + '</h3>' + (list.length ? '<ul class="nice">' + list.map(k => '<li>' + wkLabel(k) + '</li>').join('') + '</ul>' : '<p class="sm">Долоо хоног бүр шинээр эхэлнэ.</p>') + '</div>'
-    + '<div class="card"><h3>' + MON[mo] + 'ын өдрүүд</h3><div class="cal"><span>Да</span><span>Мя</span><span>Лх</span><span>Пү</span><span>Ба</span><span>Бя</span><span>Ня</span>' + '<i></i>'.repeat(first)
-    + days.map(([d, n]) => '<b class="' + (n >= full ? 'l3' : n >= full / 2 ? 'l2' : n > 0 ? 'l1' : '') + (d === now.getUTCDate() ? ' today' : '') + '" title="' + d + ': ' + fmtN(n) + ' бодлого">' + d + '</b>').join('') + '</div>'
+    + '<div class="card"><h3>Идэвхтэй долоо хоногууд: ' + fmtN(E.activeWeeks(p)) + '</h3>' + (list.length ? '<ul class="nice">' + list.map(k => '<li>' + esc(wkLabel(k)) + '</li>').join('') + '</ul>' : '<p class="sm">Долоо хоног бүр шинээр эхэлнэ.</p>') + '</div>'
+    + '<div class="card"><h3>' + esc(MON[mo]) + 'ын өдрүүд</h3><div class="cal"><span>Да</span><span>Мя</span><span>Лх</span><span>Пү</span><span>Ба</span><span>Бя</span><span>Ня</span>' + '<i></i>'.repeat(first)
+    + days.map(([d, n]) => '<b class="' + (n >= full ? 'l3' : n >= full / 2 ? 'l2' : n > 0 ? 'l1' : '') + (d === now.getUTCDate() ? ' today' : '') + '" title="' + num(d) + ': ' + fmtN(n) + ' бодлого">' + num(d) + '</b>').join('') + '</div>'
     + '<p class="sm mut">Өнгө тод байх тусам тухайн өдөр олон бодсон.</p></div></div>'
     + '<div class="card" style="margin-top:18px"><h3>' + (isP ? 'Эцэг эхэд' : 'Санамж') + '</h3><p>' + (isP ? 'Тоо нь зорилго биш, хүүхдийн хичээл зүтгэлийн толь. Долоо хоног бүр шинээр эхэлнэ. Хамтдаа бага зэрэг бодохыг санал болгоорой.' : 'Зөвхөн зөв бодсон бодлого тоологдоно: таамаглаж яарахаас илүү бодож бодох нь хурдан урагшлуулна. Долоо хоног бүр шинээр эхэлнэ.') + '</p></div>';
 };

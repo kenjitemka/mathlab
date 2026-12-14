@@ -73,7 +73,7 @@ const sup = (b, e) => `${b}<sup>${e}</sup>`;
 function term(c, x, p, first) {
   if (c === 0) return '';
   const neg = c < 0, a = Math.abs(c);
-  const vv = p === 0 ? '' : (p === 1 ? v(x) : v(x) + `<sup>${p}</sup>`);
+  const vv = p === 0 ? '' : (p === 1 ? v(x) : /* sink-ok: v() wraps a variable-name constant in <i> */ v(x) + `<sup>${p}</sup>`);
   const cf = (a === 1 && p !== 0) ? '' : fmt(a);
   return first ? (neg ? '−' : '') + cf + vv : (neg ? ' − ' : ' + ') + cf + vv;
 }

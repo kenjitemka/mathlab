@@ -109,8 +109,8 @@ function lintProblem(sk, lv, p, i, add) {
     const ok = MP.check(p, MP.ansPlain(p)); if (!ok.ok) A('check-key', 'canonical answer rejected ' + JSON.stringify(MP.ansPlain(p)).slice(0, 60));
     const wrong = [];
     if (p.type === 'mc') p.opts.forEach((o, k) => { if (!o.ok) wrong.push(k); });
-    else if (p.type === 'num') { const t = Math.max(p.tol !== undefined ? p.tol : p.dp !== undefined ? 0.5 * Math.pow(10, -p.dp) : 1e-9 * Math.max(1, Math.abs(p.ans)), 0); for (const w of [p.ans + 1 + 2 * t, p.ans - 1 - 2 * t, p.ans === 0 ? 7 : p.ans * 2, -p.ans]) if (Math.abs(w - p.ans) > 2 * t + 1e-6) wrong.push(String(w)); }
-    else if (p.type === 'frac') { const [n, d] = p.ans; wrong.push((n + 1) + '/' + d, n + '/' + (d + 1)); }
+    else if (p.type === 'num') { const t = Math.max(p.tol !== undefined ? p.tol : p.dp !== undefined ? 0.5 * Math.pow(10, -p.dp) : 1e-9 * Math.max(1, Math.abs(p.ans)), 0); for (const w of [p.ans + 1 + 2 * t, p.ans - 1 - 2 * t, p.ans === 0 ? 7 : p.ans * 2, -p.ans]) if (Math.abs(w - p.ans) > 2 * t + 1e-6 && !(p.alt || []).some(x => Math.abs(w - x) <= t + 1e-9)) wrong.push(String(w)); } // p.alt: the calculator-π answer is also correct
+    else if (p.type === 'frac') { const [n, d] = p.ans; wrong.push((n + 1) + '/' + d); if (n !== 0) wrong.push(n + '/' + (d + 1)); } // 0/(d+1) equals a zero key (an equal unreduced fraction is correct since Step 7)
     else if (p.type === 'fields') p.fs.forEach((f, k) => { const a = MP.ansPlain(p).slice(); a[k] = String(f.a + 1 + 2 * (f.tol || (f.dp !== undefined ? 0.5 * Math.pow(10, -f.dp) : 0))); wrong.push(a); });
     for (const w of wrong) { const r = MP.check(p, w); if (r.ok) A('check-wrong', 'wrong answer accepted: ' + JSON.stringify(w)); }
   } catch (e) { A('check-throw', e.message); }

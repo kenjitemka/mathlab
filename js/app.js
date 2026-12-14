@@ -399,11 +399,55 @@ function studentHome() {
 }
 
 /* ---------- бодлого зурах, хариу унших, алхамтай бодолт ---------- */
+/* ---------- answer pad (Step 7) ----------
+   iPhone's decimal keypad has no «−» and no «/», so numeric items show an on-screen pad on touch devices (and on request
+   elsewhere). Keys come from MP.padSpec(item), edits from MP.padPress(text, key). The input stays a normal text field
+   (inputmode text + pattern) so a hardware or system keyboard always works; only padSync() sets inputmode none, and only
+   while the pad is visible. Markup is built by concatenation of constants and numbers: no stored or typed text reaches it. */
+const padOn = () => { if (mem.pad === undefined) { let c = false; try { c = !!matchMedia('(pointer: coarse)').matches; } catch (e) { } mem.pad = c; } return mem.pad; };
+const PAD_T = ['Тоон самбар гаргах', 'Самбар нуух, гараар бичих'];
+const attr = s => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+function padHTML(p) {
+  const sp = MP.padSpec(p), on = padOn(), off = '<span class="apk off" aria-hidden="true"></span>';
+  const K = (k, txt, aria, cls) => '<button type="button" class="apk' + (cls ? ' ' + cls : '') + '" data-pk="' + k + '" aria-label="' + aria + '" tabindex="-1">' + txt + '</button>';
+  const D = n => K(String(n), String(n), 'Тоо ' + n);
+  return '<div class="apad" role="group" aria-label="Тооны самбар"' + (on ? '' : ' hidden') + '>'
+    + D(7) + D(8) + D(9) + K('back', 'Арилгах', 'Арилгах', 'fn tx')
+    + D(4) + D(5) + D(6) + (sp.neg ? K('neg', '−', 'Хасах (−) тэмдэг: тэмдэг солих', 'fn') : off)
+    + D(1) + D(2) + D(3) + (sp.dec ? K('dec', '.', 'Аравтын цэг .', 'fn') : off)
+    + D(0) + (sp.slash ? K('slash', '/', 'Бутархайн зураас /', 'fn') : off) + (sp.space ? K('sp', 'Зай', 'Зай: холимог бутархайн бүхэл ба бутархай хэсгийг ялгана', 'fn tx') : off)
+    + K('go', sp.n > 1 ? 'Дараах' : 'Шалгах', sp.n > 1 ? 'Дараагийн нүд' : 'Хариултыг шалгах', 'go tx') + '</div>'
+    + '<button type="button" class="lnk apad-t" data-pk="tg">' + PAD_T[on ? 1 : 0] + '</button>';
+}
+function ansHTML(p) {
+  const fr = p.type === 'frac', unit = p.unit ? '<span class="u">' + attr(p.unit) + '</span>' : '';
+  const inp = (lab, ph, i) => '<input class="in"' + (i === undefined ? '' : ' data-i="' + i + '"') + ' inputmode="text" pattern="[0-9−+.,/ \\-]*" enterkeyhint="done" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="' + attr(lab) + '"' + (ph ? ' placeholder="' + ph + '"' : '') + '>';
+  if (p.type === 'fields') return '<div class="ans">' + p.fs.map((f, i) => '<label class="fl"><span>' + (f.l || '') + ' =</span>' + inp(MP.strip(f.l || 'хариу'), '', i) + '</label>').join('') + unit + '</div>' + padHTML(p);
+  return '<div class="ans">' + inp('Хариу', fr ? '3/4 эсвэл 1 1/2' : 'Хариу') + unit + '</div>' + (fr ? '<p class="sm mut hint-in">Бутархайг 3/4, холимог бутархайг 1 1/2 гэж бичнэ.</p>' : '') + padHTML(p);
+}
+let padFld = null;
+function padLabel() { const b = app.querySelector('[data-pk="go"]'); if (!b) return; const ins = [...app.querySelectorAll('input.in')], last = ins.length < 2 || ins.indexOf(padFld) === ins.length - 1; b.textContent = last ? 'Шалгах' : 'Дараах'; b.setAttribute('aria-label', last ? 'Хариултыг шалгах' : 'Дараагийн нүд'); }
+function padSync() { // after a render: pad visibility and the on-screen keyboard follow the same switch
+  const on = padOn(); app.querySelectorAll('input.in').forEach(x => x.setAttribute('inputmode', on ? 'none' : 'text'));
+  const pd = app.querySelector('.apad'); if (pd) pd.hidden = !on; const tg = app.querySelector('.apad-t'); if (tg) tg.textContent = PAD_T[on ? 1 : 0]; padFld = null; padLabel();
+}
+// A slip about one box (an empty or unreadable field) moves the cursor to that box.
+function badFocus(res) { if (res.focus === undefined) return; const f = app.querySelectorAll('input.in')[res.focus]; if (f) f.focus({ preventScroll: true }); }
+function padKey(k) {
+  if (k === 'tg') { mem.pad = !padOn(); padSync(); const f = app.querySelector('input.in'); if (f) f.focus({ preventScroll: true }); return; }
+  const ins = [...app.querySelectorAll('input.in')]; if (!ins.length) return;
+  let i = ins.indexOf(padFld); if (i < 0) i = 0; const cur = ins[i]; if (cur.disabled) return;
+  if (k === 'go') { if (i < ins.length - 1) ins[i + 1].focus({ preventScroll: true }); else { const s = act.submit || act.gsub; if (s) s(); } return; }
+  const v = cur.value, whole = v.length && cur.selectionStart === 0 && cur.selectionEnd === v.length; // a selected answer is replaced, like native typing
+  cur.value = MP.padPress(whole ? '' : v, k); cur.focus({ preventScroll: true }); try { cur.setSelectionRange(cur.value.length, cur.value.length); } catch (e) { }
+}
+app.addEventListener('click', e => { const b = e.target.closest('[data-pk]'); if (b) { e.preventDefault(); padKey(b.dataset.pk); } });
+app.addEventListener('mousedown', e => { if (e.target.closest('[data-pk]')) e.preventDefault(); }); // keep focus in the field
+app.addEventListener('focusin', e => { if (e.target.matches && e.target.matches('input.in')) { padFld = e.target; padLabel(); } });
 function itemHTML(p, o) {
   o = o || {}; let a = '';
   if (p.type === 'mc') a = `<div class="opts" role="group" aria-label="Хариултын сонголт">${p.opts.map((x, i) => `<button class="opt" data-a="sel" data-i="${i}" aria-pressed="false"><span class="ol">${'АБВГД'[i]}</span><span>${x.h}</span></button>`).join('')}</div>`;
-  else if (p.type === 'fields') a = `<div class="ans">${p.fs.map((f, i) => `<label class="fl"><span>${f.l || ''} =</span><input class="in" data-i="${i}" inputmode="decimal" autocomplete="off" aria-label="${MP.strip(f.l || 'хариу')}"></label>`).join('')}${p.unit ? `<span class="u">${/* sink-ok: generated problem markup */ p.unit}</span>` : ''}</div>`;
-  else a = `<div class="ans"><input class="in" inputmode="${p.type === 'frac' ? 'text' : 'decimal'}" autocomplete="off" aria-label="Хариу" placeholder="${p.type === 'frac' ? '3/4 эсвэл 1 1/2' : 'Хариу'}">${p.unit ? `<span class="u">${/* sink-ok: generated problem markup */ p.unit}</span>` : ''}</div>${p.type === 'frac' ? '<p class="sm mut hint-in">Бутархайг 3/4, холимог бутархайг 1 1/2 гэж бичнэ.</p>' : ''}`;
+  else a = ansHTML(p);
   return `<div class="q">${/* sink-ok: generated problem markup */ p.q}</div>${p.fig ? `<div class="fig">${/* sink-ok: generated problem markup */ p.fig}</div>` : ''}${o.noAns ? '' : a}`;
 }
 function readIn(p) { if (p.type === 'mc') return mem.sel; const ins = [...app.querySelectorAll('input.in')]; return p.type === 'fields' ? ins.map(x => x.value) : (ins[0] ? ins[0].value : ''); }
@@ -420,7 +464,7 @@ function bindSv() {
   const show = (b, all) => { const d = document.getElementById(b.dataset.s); if (!d) return; const L = [...d.querySelectorAll('.steps li')]; let n = +d.dataset.n; n = all ? L.length : n + 1; d.dataset.n = n; L.forEach((li, i) => { if (i < n) li.hidden = false; }); if (n >= L.length) { d.querySelector('.ph.last').hidden = false; const bb = d.querySelector('.sv-b'); bb && bb.remove(); } };
   act.svn = b => show(b, false); act.sva = b => show(b, true);
 }
-function selAct() { act.sel = b => { mem.sel = +b.dataset.i; app.querySelectorAll('.opt').forEach(x => x.setAttribute('aria-pressed', x === b)); }; }
+function selAct() { act.sel = b => { mem.sel = +b.dataset.i; app.querySelectorAll('.opt').forEach(x => x.setAttribute('aria-pressed', x === b)); }; padSync(); }
 
 /* ================= ОНОШИЛГОО ================= */
 V.diag = function () {
@@ -452,7 +496,7 @@ V.diag = function () {
   selAct(); const f = app.querySelector('input.in'); f && f.focus({ preventScroll: true });
   act.say = () => Tu.speak(Tu.plain(it.q));
   const next = res => { E.diagAnswer(p, it, res, Date.now() - t0); save(); mem.dItem = null; MP.Snd.pop(); V.diag(); };
-  act.submit = () => { const res = MP.check(it, readIn(it)); if (res.bad) { $('#fb').innerHTML = `<p class="fb">${res.msg}</p>`; return; } next(res); };
+  act.submit = () => { const res = MP.check(it, readIn(it)); if (res.bad) { $('#fb').innerHTML = `<p class="fb">${res.msg}</p>`; badFocus(res); return; } next(res); };
   act.idk = () => next({ ok: false, idk: true });
 };
 
@@ -546,7 +590,7 @@ function practice(mode) {
     if (a.act === 'reveal') { let extra = ''; if (a.relearn) extra = '<p>Энэ сэдвийг Хялбар түвшнээс дахин бэхжүүлье: «Хөтөлбөр»-д нэмэгдлээ.</p>'; if (a.challenge) extra = '<p>Сорилт хүнд байх ёстой. Бодолтоос нь суралцаад дахин оролдоорой.</p>';
       return finish(['ex', `<b>Энэ бодлогын бодолтыг хамт харъя.</b>${mis ? `<p>Анхаарах: ${mis}</p>` : ''}${sv(q, sk, true)}${extra}<p class="sm mut">${SUPPORT[Math.floor(Math.random() * SUPPORT.length)]}</p>`], true); }
   };
-  act.submit = () => { if (it.done) return; const v = readIn(q); const res = MP.check(q, v); if (res.bad) { fb('', res.msg); return; } it.idk = false; it.last = Array.isArray(v) ? v.join(', ') : q.type === 'mc' && v != null ? MP.strip(q.opts[v].h) : String(v); const before = E.month(p, st.set.month).n; handle(E.answer(p, it, res), before); Tu.changed(); };
+  act.submit = () => { if (it.done) return; const v = readIn(q); const res = MP.check(q, v); if (res.bad) { fb('', res.msg); badFocus(res); return; } it.idk = false; it.last = Array.isArray(v) ? v.join(', ') : q.type === 'mc' && v != null ? MP.strip(q.opts[v].h) : String(v); const before = E.month(p, st.set.month).n; handle(E.answer(p, it, res), before); if (res.ok && res.nudge) { const fbx = $('#fb'), n = document.createElement('p'); n.className = 'sm mut'; n.textContent = res.nudge; if (fbx) fbx.append(n); } Tu.changed(); };
   act.idk = () => { if (it.done) return; it.idk = true; it.last = 'Мэдэхгүй'; const before = E.month(p, st.set.month).n; handle(E.answer(p, it, { ok: false, idk: true }), before); Tu.changed(); };
 }
 /* «Хагас бодсон» жишээ: онолын хичээлийн дараах эхний 2 бодлогод эхний алхмуудыг үзүүлнэ (faded worked examples) */
@@ -580,7 +624,7 @@ function lessonView(mode) {
   act.ls = b => { step = +b.dataset.n; draw(); }; act.lend = end; act.lsay = () => Tu.speak(Tu.plain(sk.tip));
   act.lai = () => Tu.ask(`«${Tu.plain(sk.t)}» сэдвийн гол санааг 3–4 богино өгүүлбэрээр, ${num(p.gr)}-р ангийн хүүхдэд ойлгомжтой энгийн жишээгээр тайлбарлаад өгөөч. ${k && MP.K[k] ? 'Миний гаргадаг алдаа: ' + MP.K[k] + '.' : ''}`);
   act.gmore = () => { shown = Math.min((ex2.sol || []).length, shown + 1); const keep = readIn(ex2); draw(); const i = app.querySelector('input.in'); if (i && typeof keep === 'string') i.value = keep; };
-  act.gsub = () => { const res = MP.check(ex2, readIn(ex2)); const fbx = $('#fb'); if (res.bad) { fbx.innerHTML = `<p class="fb">${res.msg}</p>`; return; }
+  act.gsub = () => { const res = MP.check(ex2, readIn(ex2)); const fbx = $('#fb'); if (res.bad) { fbx.innerHTML = `<p class="fb">${res.msg}</p>`; badFocus(res); return; }
     if (res.ok) { MP.Snd.ok(); fbx.innerHTML = `<div class="fb ok pop"><b>Зөв! Чи чадаж байна.</b> Одоо Хялбар түвшний бодлогыг өөрөө бодъё.</div>`; $('#lbtn').innerHTML = '<button class="btn big-b" data-a="lend" id="lgo">Өөрөө бодох</button>'; $('#lgo').focus(); return; }
     MP.Snd.bad(); if (shown < (ex2.sol || []).length) { shown++; const keep = readIn(ex2); draw(); const i = app.querySelector('input.in'); if (i && typeof keep === 'string') i.value = keep; $('#fb').innerHTML = '<div class="fb no pop">Таарсангүй. Нэг алхам нэмж харуулъя: түүнийг ашиглаад дахин оролдоорой.</div>'; }
     else { fbx.innerHTML = `<div class="fb ex pop"><b>Хариу:</b> ${MP.ansText(ex2)}. Алхмуудыг дахин нэг хараад, өөрөө шинэ бодлого бодъё.</div>`; $('#lbtn').innerHTML = '<button class="btn" data-a="lend">Өөрөө бодох</button>'; } };

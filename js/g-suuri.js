@@ -8,7 +8,8 @@ const X = v('x'), Y = v('y');
 const NM = ['Бат', 'Сараа', 'Тэмүүлэн', 'Номин', 'Анар', 'Болд', 'Солонго', 'Мөнх', 'Ану', 'Тулга', 'Хулан', 'Есүй'];
 const BOX = '<span class="box"></span>';
 const r2 = x => M.round(x, 2), r1 = x => M.round(x, 1);
-const PI = (k, dp) => ({ ans: M.round(k * 3.14, dp), dp, tol: Math.abs(k * Math.PI - k * 3.14) + 0.6 * Math.pow(10, -dp) });
+// Two answers are correct: the one with π = 3.14 (the key) and the one with the calculator's π; each within 0.6 of the last place.
+const PI = (k, dp) => ({ ans: M.round(k * 3.14, dp), dp, tol: 0.6 * Math.pow(10, -dp), alt: [M.round(k * Math.PI, dp)] });
 const sgnBox = (a, b) => (a < b ? '&lt;' : a > b ? '&gt;' : '=');
 const cmpMC = (R, q, a, b, why, pre) => { const s = sgnBox(a, b); return [s, ['&lt;', '&gt;', '='].filter(z => z !== s).map(z => [z, why, pre, 'con'])]; };
 

@@ -127,52 +127,296 @@ const P = {
 MP.P = P;
 
 /* ---------- хариу шалгах ---------- */
-function parse(s) {
-  s = String(s == null ? '' : s).trim().replace(/[−–—]/g, '-').replace(/,/g, '.').replace(/ | /g, ' ');
-  let m = s.match(/^(-?)\s*(\d+)\s+(\d+)\s*\/\s*(\d+)$/);
-  if (m) { const w = +m[2], n = +m[3], d = +m[4]; if (!d) return null; return { n: (m[1] ? -1 : 1) * (w * d + n), d, frac: true, mixed: true }; }
-  s = s.replace(/\s+/g, '');
-  m = s.match(/^(-?\d+(?:\.\d+)?)\/(-?\d+(?:\.\d+)?)$/);
-  if (m) { const n = +m[1], d = +m[2]; if (!d) return null; if (Number.isInteger(n) && Number.isInteger(d)) return { n, d, frac: true }; return { v: n / d }; }
-  if (/^[-+]?(\d+\.?\d*|\.\d+)$/.test(s)) return { v: +s };
+/* Step 7: answer normalisation (MP.normAns), per-item-type equivalence and the answer pad's model (MP.padSpec, MP.padPress).
+   A FORMAT slip (the text cannot be read as the expected kind, or it is the right value in a form the skill forbids) returns
+   { bad: true, fmt: true, msg }: the app shows msg, keeps the input and never calls E.answer, so no error is recorded and
+   no try is used. Only a different value is { ok: false }. This block avoids template literals on purpose (sink ratchet). */
+const MINUS = '−';
+const nfkc = s => { try { return String(s).normalize('NFKC'); } catch (e) { return String(s); } };
+const tidyNum = x => { if (x.indexOf('.') >= 0) x = x.replace(/0+$/, '').replace(/\.$/, ''); return x.charAt(0) === '.' ? '0' + x : x; };
+/* One function for every spelling a child may type. Returns { s, alt, unit }:
+   s     canonical text: «−» for every minus-like dash, no leading «+», no thousands separators, decimal point, no trailing
+         zeros or point, fractions as n/d or "w n/d" (full-width digits, NBSP and thin spaces are folded by NFKC);
+   alt   a second reading when one text is ambiguous: «216,000» is 216000 (thousands comma) or 216 (decimal comma), s is
+         the decimal reading and the checker accepts either;
+   unit  true when a trailing unit equal to the item's unit was removed. A leading label such as «x =» is dropped.
+   dec   decimals as typed, before trailing zeros are dropped («0.190» has 3): the precision a child wrote;
+   dot   «216.000»: the thousands reading of a single dotted group (the checker only uses it to name a slip). A superscript
+         digit («10³») is never folded into the number: it makes the text unreadable. */
+function normAns(raw, unit) {
+  const rawS = raw == null ? '' : String(raw), unSup = !!unit && /[\u00b2\u00b3\u00b9\u2070\u2074-\u2079]/.test(String(unit));
+  let s = nfkc(unSup ? rawS : rawS.replace(/[\u00b2\u00b3\u00b9\u2070\u2074-\u2079]/g, '\ue000')).replace(/[​-‍﻿]/g, '').replace(/[⁄∕]/g, '/').replace(/[‐-―−⁃﹘﹣－-]/g, MINUS).replace(/\s+/g, ' ').trim();
+  s = s.replace(/^[A-Za-zͰ-ϿЀ-ӿ][A-Za-z0-9₀-₉′']{0,3}\s*=\s*(?=\S)/, '');
+  let hadUnit = false;
+  const un = unit ? nfkc(String(unit).replace(/<[^>]+>/g, '')).replace(/\s+/g, '').toLowerCase() : '';
+  if (un) { const m = s.replace(/[.\s]+$/, ''); if (m.length > un.length && m.toLowerCase().endsWith(un) && /[\d\s.]$/.test(m.slice(0, m.length - un.length))) { s = m.slice(0, m.length - un.length).replace(/\s+$/, ''); hadUnit = true; } }
+  s = s.replace(/^\+\s*/, '');
+  let neg = false; if (s.charAt(0) === MINUS) { neg = true; s = s.slice(1).replace(/^\s+/, ''); }
+  let alt = '', dec = 0, dot = '';
+  if (s.indexOf('/') >= 0) s = s.replace(/\s*\/\s*/g, '/').replace(/,/g, '.');
+  else if (/^[\d ,.'’]+$/.test(s)) {
+    let t = s.replace(/’/g, "'");
+    if (/^\d+( \d{3})+([.,]\d+)?$/.test(t)) t = t.replace(/ /g, '');
+    else if (/^\d+('\d{3})+([.,]\d+)?$/.test(t)) t = t.replace(/'/g, '');
+    else if (/^\d{1,3}(\.\d{3}){2,}$/.test(t)) t = t.replace(/\./g, '');
+    else if (/^[1-9]\d{0,2}\.\d{3}$/.test(t)) dot = t.replace('.', '');
+    else if (/^\d{1,3}(,\d{3}){2,}(\.\d+)?$/.test(t)) t = t.replace(/,/g, '');
+    else if (/^\d{1,3}(,\d{3})+\.\d+$/.test(t)) t = t.replace(/,/g, '');
+    else if (/^\d{1,3}(\.\d{3})+,\d+$/.test(t)) t = t.replace(/\./g, '');
+    else if (/^[1-9]\d{0,2},\d{3}$/.test(t)) alt = tidyNum(t.replace(',', ''));
+    t = t.replace(',', '.'); dec = t.indexOf('.') >= 0 ? t.length - t.indexOf('.') - 1 : 0; s = tidyNum(t);
+  }
+  const sg = neg && s !== '0' ? MINUS : '';
+  return { s: sg + s, alt: alt ? sg + alt : '', unit: hadUnit, dec, dot: dot ? sg + dot : '' };
+}
+MP.normAns = normAns;
+// One canonical text -> { v, dec } (number; dec = digits after the point) | { n, d, frac, mixed } | null.
+function readCanon(c) {
+  const t = c.replace(/−/g, '-'); let m;
+  if ((m = /^(-?)(\d+) (\d+)\/(\d+)$/.exec(t))) { const w = +m[2], n = +m[3], d = +m[4]; if (!d) return null; return { n: (m[1] ? -1 : 1) * (w * d + n), d, frac: true, mixed: true, pn: n, pd: d }; }
+  if ((m = /^(-?\d+(?:\.\d+)?)\/(-?\d+(?:\.\d+)?)$/.exec(t))) { const n = +m[1], d = +m[2]; if (!d) return null; if (Number.isInteger(n) && Number.isInteger(d)) return { n, d, frac: true }; return { v: n / d, dec: 9 }; }
+  if ((m = /^-?\d+(?:\.(\d+))?$/.exec(t))) return { v: +t, dec: m[1] ? m[1].length : 0 };
   return null;
 }
+// Every reading of a typed answer (usually one; two for «216,000»): [] when it cannot be read as a number or fraction.
+function readAns(raw, unit) { const n = normAns(raw, unit), out = []; for (const c of [n.s, n.alt]) { if (!c) continue; const r = readCanon(c); if (r) { r.dt = r.v !== undefined && c === n.s && r.dec < 9 ? Math.max(r.dec, n.dec) : r.dec; out.push(r); } } if (n.dot && out.length) out.dot = +n.dot.replace(/\u2212/g, '-'); return out; }
+function parse(s, unit) { return readAns(s, unit)[0] || null; }
 const pval = p => (p ? (p.v !== undefined ? p.v : p.n / p.d) : NaN);
 function tolOf(o, ans) { if (o.tol !== undefined) return o.tol; if (o.dp !== undefined) return 0.5 * Math.pow(10, -o.dp) + 1e-9; return 1e-9 * Math.max(1, Math.abs(ans)); }
 const close = (a, b, t) => Math.abs(a - b) <= t;
 function matchErr(errs, x, t) { if (!errs) return null; for (const e of errs) if (close(x, e[0], t)) return { mis: e[1], pre: e[2], k: e[3] }; return null; }
 MP.parse = parse; MP.pval = pval;
+
+/* Per-skill form rules. Equivalence is decided per item type and never loosens a skill whose point is the form:
+     dec      the answer is a decimal: a typed fraction is a format slip (also every item with a stated precision, p.dp,
+              and every number question that says «аравтын бутархайгаар»)
+     frac     the answer is a common fraction: a typed decimal is a format slip
+     simplest the question asks for lowest terms: an equal unreduced fraction is a format slip (everywhere else it is correct)
+     mixedNudge  the answer is shown as a mixed number: an equal improper fraction is correct with a nudge
+     surd     a√b with the smallest b: the same value with a larger b is a slip
+     lv       the rule applies to these levels only
+   Everything not listed accepts any equal value: decimals, fractions, unreduced fractions. A lowest-terms RATIO (fields,
+   «хамгийн энгийн хэлбэр») is recognised from the question text. Integer-key skills (rounding to tens, place value of whole
+   numbers) are not listed: there is no other form to guard. */
+const FORMS = {
+  g5_dec: { dec: 1, lv: [2], why: 'rounding a decimal to a stated place: the form is the skill (level 1 reads the value of a digit)' },
+  g6_round: { dec: 1, why: 'rounding to a stated place' },
+  g4_dec: { dec: 1, why: 'asks to write a fraction as a decimal' },
+  g4_dec_add: { dec: 1, why: 'decimal arithmetic: the operands are decimals' },
+  g5_dec_add: { dec: 1, why: 'decimal arithmetic: the operands are decimals' },
+  g5_dec10: { dec: 1, why: 'multiplying and dividing decimals by 10, 100, 1000' },
+  g6_dec_mul: { dec: 1, why: 'decimal arithmetic: the operands are decimals' },
+  g6_dec_order: { dec: 1, why: 'order of operations on decimals' },
+  g4_meas: { dec: 1, why: 'asks for the measure as a decimal' },
+  g5_mass: { dec: 1, why: 'asks for mixed units as a decimal' },
+  g7_pct_conv: { dec: 1, why: 'converting between percent, decimal and fraction: the target form is the skill' },
+  g9_sci: { dec: 1, why: 'standard form A × 10ⁿ: A is a decimal rounded to a stated place' },
+  g3_frac_id: { frac: 1, why: 'reading a fraction off a picture: a decimal does not show the parts' },
+  g3_frac_add: { frac: 1, why: 'fraction arithmetic is the skill' },
+  g4_mixed: { frac: 1, why: 'mixed number <-> improper fraction: the form (p.form) is the skill' },
+  g4_mixed_add: { frac: 1, mixedNudge: 1, why: 'mixed-number arithmetic is the skill' },
+  g5_frac_equiv: { frac: 1, simplest: 1, why: 'equivalent fractions and reducing: lowest terms is the skill' },
+  g5_frac_add: { frac: 1, why: 'fraction arithmetic is the skill' },
+  g6_frac_add: { frac: 1, simplest: 1, why: 'the question asks for the reduced form' },
+  g6_frac_mul: { frac: 1, why: 'fraction arithmetic is the skill' },
+  g6_dec_frac: { frac: 1, simplest: 1, lv: [1, 2], why: 'decimal -> reduced common fraction: the target form is the skill (level 3 goes the other way: fraction -> decimal, strict by its wording)' },
+  g7_frac_div: { frac: 1, why: 'fraction arithmetic is the skill' },
+  g11_rad: { frac: 1, lv: [1], why: 'k in kπ is read as a fraction of π' },
+  g9_surd: { surd: 1, why: 'a√b with the smallest b: the form is the skill' }
+};
+MP.FORMS = FORMS;
+const SIMPLEST_Q = /хураасан|хураа(?![а-яёөү])|хамгийн хялбар хэлбэр|хамгийн энгийн/i;
+const DEC_Q = /аравтын бутархайгаар/i;
+const plainOf = p => String(p.q).replace(/<[^>]+>/g, ' ');
+const formOf = p => { const f = FORMS[p.id]; return f && (!f.lv || f.lv.indexOf(p.lv) >= 0) ? f : {}; };
+const simplestOf = p => !p.anyForm && (p.simplest === true || !!formOf(p).simplest || SIMPLEST_Q.test(plainOf(p)));
+const gradeOf = p => { const k = p && MP.byId[p.id]; return k ? k.gr : 12; };
+// Hint texts. Grades 3-6 are short and warm; grades 7-12 use «бичнэ үү». A slip never says «Хариу зөв» (the value may be a copy of the question).
+const place = dp => (dp === 0 ? 'бүхэл тоо хүртэл' : dp === 1 ? 'аравны нэг хүртэл' : dp === 2 ? 'зууны нэг хүртэл' : dp === 3 ? 'мянганы нэг хүртэл' : dp + ' орон хүртэл');
+const placeBy = dp => (dp === 0 ? 'Бүхэл тоо хүртэл' : dp === 1 ? 'Аравны нэгээр' : dp === 2 ? 'Зууны нэгээр' : dp === 3 ? 'Мянганы нэгээр' : dp + ' оронтой болгон');
+const thousands = k => String(Math.abs(k)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+function words(p) {
+  const g = gradeOf(p), pri = g <= 6, plainKey = p.type === 'num' && !Number.isInteger(p.ans);
+  return {
+    num: pri ? 'Зөвхөн тоо бич. Жишээ нь ' + (plainKey ? '2.5' : '125') + '.' : 'Тоо бичнэ үү, жишээ нь −5 эсвэл 2.5.',
+    unit: 'Нэгж таарахгүй байна. Хариуг «' + p.unit + '» нэгжээр эсвэл нэгжгүй, зөвхөн тоогоор бич' + (pri ? '.' : 'нэ үү.'),
+    pct: 'Магадлалыг бутархай эсвэл аравтын бутархайгаар бичнэ үү (1/4 эсвэл 0.25).',
+    frac: g <= 3 ? 'Бутархайг 3/4 хэлбэрээр бич (хүртвэр/хуваарь).' : pri ? 'Бутархайг 3/4 эсвэл 1 1/2 хэлбэрээр бич.' : 'Бутархайг 3/4 эсвэл 1 1/2 гэж бичнэ үү.',
+    fields: pri ? 'Нүд бүрд тоо бич.' : 'Нүд бүрт нэг тоо бичнэ үү.',
+    fieldBad: l => (pri ? l + ' нүдэнд тоо бич.' : l + ' нүдэнд тоо бичнэ үү.'),
+    fieldEmpty: l => (pri ? 'Нүд бүрд тоо бич (' + l + ' хоосон байна).' : 'Нүд бүрт нэг тоо бичнэ үү (' + l + ' хоосон байна).'),
+    sup: 'Зөвхөн зэргийн илтгэгчийг бич (жишээ нь 3).',
+    simplest: pri ? 'Утга нь зөв. Гэхдээ бутархай бүр хураагдана. Хүртвэр, хуваарийг нэг тоогоор хуваагаад дахин бич.' : 'Утга зөв. Бутархайг хураагаад бичнэ үү.',
+    copy: pri ? 'Энэ бол анхны бутархай. Хүртвэр, хуваарийг нэг тоогоор хуваа.' : 'Энэ бол бодлогын бутархай. Хураагаад бичнэ үү.',
+    ratio: pri ? 'Утга нь зөв. Харьцааг хамгийн энгийн хэлбэрт хураагаад бич.' : 'Утга зөв. Харьцааг хураагаад бичнэ үү.',
+    surd: pri ? 'Утга нь зөв. Язгуураас дахин гарга.' : 'Утга зөв. Язгуураас дахин гаргана уу.',
+    fracOnly: pri ? 'Утга нь зөв. Энгийн бутархайгаар бич (жишээ нь 3/4).' : 'Утга зөв. Энгийн бутархайгаар бичнэ үү (жишээ нь 3/4).',
+    mixed: pri ? 'Утга нь зөв. Холимог бутархай болгож бич (жишээ нь 2 3/4).' : 'Утга зөв. Холимог тоогоор бичнэ үү (жишээ нь 2 3/4).',
+    improper: pri ? 'Утга нь зөв. Буруу бутархай болгож бич (жишээ нь 11/4).' : 'Утга зөв. Буруу бутархайгаар бичнэ үү (жишээ нь 11/4).',
+    mixedCopy: pri ? 'Энэ бол бодлогын бутархай. Холимог бутархай болгож бич (жишээ нь 2 3/4).' : 'Энэ бол бодлогын бутархай. Холимог тоогоор бичнэ үү (жишээ нь 2 3/4).',
+    part: pri ? 'Утга нь зөв. Бутархай хэсэг 1-ээс бага байх ёстой.' : 'Утга зөв. Бутархай хэсэг 1-ээс бага байх ёстой.',
+    dec: pri ? (Number.isInteger(p.ans) && p.type === 'num' ? 'Утга нь зөв. Бүхэл тоогоор бич.' : 'Утга нь зөв. Аравтын бутархайгаар бич (жишээ нь 0.75).') : 'Утга зөв. Аравтын бутархайгаар бичнэ үү (жишээ нь 0.75).',
+    nt: pri ? 'Бараг зөв. Бутархайгаар (жишээ нь 1/3) эсвэл дор хаяж 3 оронтой аравтын бутархайгаар (0.333) бич.' : 'Ойролцоо зөв, гэхдээ нарийвчлал хүрэхгүй. Бутархайгаар (1/3) эсвэл дор хаяж 3 оронтой аравтын бутархайгаар (0.333) бичнэ үү.',
+    finer: dp => (pri ? 'Тоймлоогүй байна. ' + place(dp).charAt(0).toUpperCase() + place(dp).slice(1) + ' тоймлоод бич.' : 'Тоймлоогүй байна. ' + placeBy(dp) + ' тоймлон бичнэ үү.'),
+    dp: dp => (dp === 0 ? (pri ? 'Бараг зөв. Бүхэл тоо болгож тоймлоод бич.' : 'Ойролцоо зөв. Бүхэл тоо хүртэл тоймлон бичнэ үү.') : pri ? 'Бараг зөв. Аравтын бутархайгаар бич: ' + place(dp) + ' тоймлоод таслалаас хойш ' + dp + ' цифртэй бич.' : 'Ойролцоо зөв. ' + placeBy(dp) + ' тоймлон бичнэ үү.'),
+    thousands: k => (pri ? 'Мянгатыг цэгээр биш, зайгаар ялгаж бич: ' + thousands(k) + '.' : 'Мянгатыг зайгаар ялгаж бичнэ үү: ' + thousands(k) + '.'),
+    nudge: pri ? 'Зөв! Хураавал ' : 'Зөв. Хураавал ',
+    mixedNudge: 'Холимог бутархайгаар: '
+  };
+}
+const V_OK = { k: 'ok' }, V_BAD = { k: 'wrong' };
+const slip = msg => ({ k: 'slip', msg });
+const statedPrec = o => o.dp !== undefined || (o.tol !== undefined && o.tol > 1e-5);
+// Does the exact value key have an infinite decimal expansion (1/3, 5/6, 5/3)? fr = [n, d] when the key is known as a fraction.
+function nonTerminating(key, fr) {
+  let n, d;
+  if (fr) { n = fr[0]; d = fr[1]; }
+  else { d = 0; for (let k = 1; k <= 1000; k++) { const m = Math.round(key * k); if (m !== 0 && Math.abs(key * k - m) <= k * 1e-9 + 1e-12) { n = m; d = k; break; } } if (!d) return false; }
+  d = d / (gcd(n, d) || 1); while (d % 2 === 0) d /= 2; while (d % 5 === 0) d /= 5; return d !== 1;
+}
+const trunc = (x, k) => { const m = Math.pow(10, k); return Math.sign(x) * Math.floor(Math.abs(x) * m + 1e-9) / m; };
+// One typed reading r against one numeric key under the item's options o ({ dp, tol }), form rules F and hint texts W.
+//   stated places (dp, no explicit tolerance): exactly the rounded key is correct; MORE places (an unrounded number) and FEWER
+//   places that equal the key rounded further are slips; any other value is an error.
+//   no stated precision, non-terminating key (5/6): >= 3 typed decimals within 10^-k pass (rounded or cut), 1-2 are a slip.
+function scalarVerdict(r, key, o, F, fr, W) {
+  const x = pval(r); if (!isFinite(x)) return V_BAD;
+  const dp = o.dp, hasTol = o.tol !== undefined && o.tol > 1e-5, strict = dp !== undefined && !hasTol, kk = strict ? round(key, dp) : key, t = tolOf(o, key);
+  const dpMsg = dp === undefined ? W.dec : W.dp(dp);
+  if (r.frac) {
+    const eq = close(x, kk, 1e-9);
+    if (F.dec) return eq || close(x, kk, strict ? 0.5 * Math.pow(10, -dp) + 1e-9 : t) ? slip(dpMsg) : V_BAD;
+    if (strict) return eq ? V_OK : close(x, kk, 0.5 * Math.pow(10, -dp) + 1e-9) ? slip(dpMsg) : V_BAD;
+    return close(x, key, t) ? V_OK : V_BAD;
+  }
+  if (strict) {
+    if (close(x, kk, 1e-9)) return V_OK;
+    const k = r.dec;
+    if (k > dp && close(x, kk, 0.5 * Math.pow(10, -dp) + 1e-9)) return slip(W.finer(dp));
+    if (k < dp && close(x, round(kk, k), 1e-9)) return slip(W.dp(dp));
+    return V_BAD;
+  }
+  if (close(x, key, t)) return V_OK;
+  if (!statedPrec(o) && nonTerminating(key, fr)) {
+    const k = r.dt;
+    if (k >= 3 && close(x, key, Math.pow(10, -k) - 1e-12)) return V_OK;
+    if (k >= 1 && k < 3 && (close(x, round(key, k), 1e-9) || close(x, trunc(key, k), 1e-9))) return slip(W.nt);
+  }
+  return V_BAD;
+}
+const pick = vs => vs.find(v => v.k === 'ok') || vs.find(v => v.k === 'slip') || V_BAD;
+// All readings of one typed field; «216.000» for an integer key >= 1000 is a slip (thousands dot), never an error.
+function verdictOf(rl, key, o, F, fr, W) {
+  const v = pick([key].concat(o.alt || []).reduce((acc, kk) => acc.concat(rl.map(r => scalarVerdict(r, kk, o, F, fr, W))), []));
+  if (v.k === 'wrong' && rl.dot !== undefined && Number.isInteger(key) && Math.abs(key) >= 1000 && close(rl.dot, key, 1e-9)) return slip(W.thousands(key));
+  return v;
+}
+const slipRes = (msg, focus) => (focus === undefined ? { bad: true, fmt: true, msg } : { bad: true, fmt: true, msg, focus });
+const lblOf = (p, i) => { const f = p.fs && p.fs[i]; const l = f && f.l ? strip(f.l).replace(/[<>&]/g, '') : ''; return l || 'Нүд ' + (i + 1); };
+// The fractions printed in the question («8/24»): copying one back is not an answer.
+function quoted(p) { const out = []; String(p.q).replace(/class="fr"><span>(-?\d+)<\/span><span>(\d+)<\/span>/g, (m, a, b) => { out.push([+a, +b]); return m; }); String(p.q).replace(/(\d+)\s*\/\s*(\d+)/g, (m, a, b) => { out.push([+a, +b]); return m; }); return out; }
+const isCopy = (p, r) => r.frac && quoted(p).some(c => c[0] === r.n && c[1] === r.d);
+const SUP = /[\u00b2\u00b3\u00b9\u2070\u2074-\u2079^\u00d7]/;
+const unitMiss = raw => /^[\s−+-]*[\d.,]+\s*[^\d\s.,/−+-]/.test(String(raw == null ? '' : raw));
 MP.check = function (p, inp) {
   if (p.type === 'mc') { const o = p.opts[inp]; if (!o) return { bad: true, msg: 'Нэг хариултыг сонгоно уу.' }; return o.ok ? { ok: true } : { ok: false, err: o.mis ? { mis: o.mis, pre: o.pre, k: o.k } : null }; }
+  const F0 = formOf(p), W = words(p);
   if (p.type === 'num') {
-    const x = pval(parse(inp)); if (!isFinite(x)) return { bad: true, msg: 'Хариултаа тоогоор бичнэ үү.' };
-    const t = tolOf(p, p.ans); if (close(x, p.ans, t)) return { ok: true };
-    return { ok: false, err: matchErr(p.errs, x, t) };
+    const F = DEC_Q.test(plainOf(p)) ? Object.assign({}, F0, { dec: 1 }) : F0;
+    const rs = readAns(inp, p.unit);
+    if (!rs.length) return slipRes(/%/.test(String(inp)) && !p.unit ? W.pct : p.unit && unitMiss(inp) ? W.unit : SUP.test(String(inp)) ? W.sup : W.num);
+    const v = verdictOf(rs, p.ans, p, F, null, W);
+    if (v.k === 'ok') return { ok: true };
+    if (v.k === 'slip') return slipRes(v.msg);
+    return { ok: false, err: matchErr(p.errs, pval(rs[0]), tolOf(p, p.ans)) };
   }
   if (p.type === 'frac') {
-    const q = parse(inp); const x = pval(q); if (!isFinite(x)) return { bad: true, msg: 'Бутархайг 3/4 эсвэл 1 1/2 хэлбэрээр бичнэ үү.' };
-    const [n, d] = p.ans, t = 1e-9;
-    if (close(x, n / d, t)) {
-      if (q.frac && gcd(q.n, q.d) !== 1 && !p.anyForm) return { ok: false, err: { mis: 'Хариу зөв утгатай ч бутархайг хураагаагүй байна. Хүртвэр, хуваарийг хамгийн их ерөнхий хуваагчид хуваана.', pre: p.simpPre || 'g5_frac_equiv', k: 'not' } };
-      if (q.v !== undefined && p.fracOnly) return { ok: false, err: { mis: 'Хариуг энгийн бутархайгаар бичнэ үү.', pre: null, k: 'not' } };
-      if (p.form === 'mixed' && q.frac && !q.mixed && Math.abs(q.n) > q.d) return { ok: false, err: { mis: 'Утга нь зөв ч холимог бутархай хэлбэрээр (жишээ нь 2 3/4) бичих ёстой.', pre: null, k: 'not' } };
-      if (p.form === 'improper' && q.mixed) return { ok: false, err: { mis: 'Утга нь зөв ч буруу бутархай хэлбэрээр (жишээ нь 11/4) бичих ёстой.', pre: null, k: 'not' } };
-      return { ok: true };
-    }
-    return { ok: false, err: matchErr(p.errs, x, 1e-6) };
+    const rs = readAns(inp, p.unit); if (!rs.length) return slipRes(/%/.test(String(inp)) ? W.pct : W.frac);
+    const n = p.ans[0], d = p.ans[1], key = n / d, simp = simplestOf(p), asFrac = !!(p.fracOnly || F0.frac) && !Number.isInteger(key), improperKey = !Number.isInteger(key) && Math.abs(n) > d;
+    const vs = rs.map(r => {
+      if (!r.frac) { // decimal or integer
+        const v = scalarVerdict(r, key, {}, {}, p.ans, W); if (v.k !== 'ok') return v;
+        if (p.form === 'mixed' && improperKey) return slip(W.mixed);
+        if (p.form === 'improper' && improperKey) return slip(W.improper);
+        return asFrac ? slip(W.fracOnly) : V_OK;
+      }
+      if (!close(pval(r), key, 1e-9)) return V_BAD;
+      if (r.mixed && r.pn >= r.pd) return slip(W.part);
+      if (p.form === 'mixed' && !r.mixed && Math.abs(r.n) > r.d) return slip(isCopy(p, r) ? W.mixedCopy : W.mixed);
+      if (p.form === 'improper' && r.mixed) return slip(W.improper);
+      if (gcd(r.n, r.d) !== 1) return simp ? slip(isCopy(p, r) ? W.copy : W.simplest) : p.anyForm ? V_OK : { k: 'ok', nudge: W.nudge + MP.ansPlain(p) + ' болно.' };
+      if (F0.mixedNudge && p.anyForm && !r.mixed && improperKey && Math.abs(r.n) > r.d) return { k: 'ok', nudge: W.mixedNudge + MP.ansPlain(p) };
+      return V_OK;
+    });
+    const v = pick(vs);
+    if (v.k === 'ok') return v.nudge ? { ok: true, nudge: v.nudge } : { ok: true };
+    if (v.k === 'slip') return slipRes(v.msg);
+    return { ok: false, err: matchErr(p.errs, pval(rs[0]), 1e-6) };
   }
   if (p.type === 'fields') {
-    const xs = inp.map(s => pval(parse(s)));
-    if (xs.some(x => !isFinite(x))) return { bad: true, msg: 'Бүх нүдийг тоогоор бөглөнө үү.' };
-    let ys = p.fs.map(f => f.a);
-    let a = xs.slice();
-    if (p.unordered) { a.sort((x, y) => x - y); ys = ys.slice().sort((x, y) => x - y); }
-    const ok = a.every((x, i) => close(x, ys[i], tolOf(p.fs[i] || p, ys[i])));
-    if (ok) return { ok: true };
+    const F = DEC_Q.test(plainOf(p)) ? Object.assign({}, F0, { dec: 1 }) : F0;
+    const rl = inp.map(s => readAns(s, p.unit));
+    const bad0 = rl.findIndex(a => !a.length);
+    if (bad0 >= 0) return slipRes(SUP.test(String(inp[bad0])) ? W.sup : String(inp[bad0] == null ? '' : inp[bad0]).trim() === '' ? W.fieldEmpty(lblOf(p, bad0)) : W.fieldBad(lblOf(p, bad0)), bad0);
+    const xs = rl.map(a => pval(a[0]));
+    let ord = xs.map((x, i) => i), keys = p.fs.map((f, i) => i);
+    if (p.unordered) { ord = ord.sort((i, j) => xs[i] - xs[j]); keys = keys.sort((i, j) => p.fs[i].a - p.fs[j].a); }
+    const vs = ord.map((i, k) => verdictOf(rl[i], p.fs[keys[k]].a, p.fs[keys[k]], F, null, W));
+    if (vs.every(v => v.k === 'ok')) return { ok: true };
+    if (!vs.some(v => v.k === 'wrong')) return slipRes(vs.find(v => v.k === 'slip').msg);
+    // the same ratio or the same surd in a form the question forbids is a slip, not an error
+    if (p.fs.length >= 2 && /хамгийн энгийн хэлбэр/i.test(plainOf(p)) && !p.unordered && p.fs.every(f => Number.isInteger(f.a))) {
+      const key = p.fs.map(f => f.a), t = xs.map(Math.round);
+      if (xs.every((x, i) => Math.abs(x - t[i]) < 1e-9) && t.every(x => x > 0) && key.every(x => x > 0) && t.some((x, i) => x !== key[i]) && t.every((x, i) => x * key[0] === t[0] * key[i]) && gcd(t[0], t[1]) > 1) return slipRes(W.ratio);
+    }
+    if (F.surd && p.fs.length === 2) { const a = p.fs[0].a, b = p.fs[1].a, ta = Math.round(xs[0]), tb = Math.round(xs[1]); if (Math.abs(xs[0] - ta) < 1e-9 && Math.abs(xs[1] - tb) < 1e-9 && ta > 0 && tb > b && ta * ta * tb === a * a * b) return slipRes(W.surd); }
     let err = null; if (p.errs) for (const e of p.errs) { if (e[0].every((y, i) => close(xs[i], y, 1e-6))) { err = { mis: e[1], pre: e[2], k: e[3] }; break; } }
     return { ok: false, err };
   }
   return { bad: true };
+};
+
+/* ---------- answer pad model (Step 7) ---------- */
+/* The keys of a skill-level are decided from STATIC metadata and never from one item's key (that would leak the answer): a
+   generated sample of the level (cached), the skill's grade and the form table. Every item of a skill-level therefore gets
+   the same pad. Grades 3-6 offer only what the level can need («−» if a key can be negative, «.» if a key can be a decimal,
+   «/» on fraction levels, «Зай» in mixed-number skills); grades 7-12 offer «−» and «.» always, «/» except where a fraction is a
+   slip. */
+const MIXED = ['g4_mixed', 'g4_mixed_add', 'g5_frac_add', 'g6_frac_add', 'g6_frac_mul'];
+const LEVELS = Object.create(null);
+function levelInfo(id, lv) {
+  const k = id + ':' + lv; if (LEVELS[k]) return LEVELS[k];
+  const sk = MP.byId[id], o = { frac: false, neg: false, dec: false, dp: false, decQ: false, n: 1 };
+  for (let i = 0; i < 150; i++) {
+    let p; try { p = sk.g(new R(hash(id + '|' + lv + '|pad|' + i)), lv); } catch (e) { continue; }
+    if (!p || p.type === 'mc') continue;
+    if (p.type !== 'frac' && DEC_Q.test(plainOf(p))) o.decQ = true;
+    if (p.type === 'fields') { o.n = p.fs.length; for (const f of p.fs) { if (f.a < 0) o.neg = true; if (!Number.isInteger(f.a) || f.dp > 0) o.dec = true; if (f.dp !== undefined) o.dp = true; } }
+    else if (p.type === 'frac') { o.frac = true; if (p.ans[0] < 0) o.neg = true; }
+    else { if (p.ans < 0) o.neg = true; if (!Number.isInteger(p.ans) || p.dp > 0) o.dec = true; if (p.dp !== undefined) o.dp = true; }
+  }
+  return (LEVELS[k] = o);
+}
+MP.padSpec = function (p) {
+  if (p.type === 'mc') return { n: 0, neg: false, dec: false, slash: false, space: false };
+  const n = p.type === 'fields' ? p.fs.length : 1, sk = p.id && MP.byId[p.id];
+  if (!sk || !p.lv) { const fr = p.type === 'frac'; return { n, neg: true, dec: !fr, slash: fr, space: fr }; } // an item outside the catalogue
+  const F = formOf(p), L = levelInfo(p.id, p.lv);
+  if (sk.gr <= 6) return { n, neg: L.neg, dec: L.dec, slash: L.frac, space: L.frac && MIXED.indexOf(p.id) >= 0 };
+  return { n, neg: true, dec: !F.frac, slash: !F.dec && (L.frac || (!L.dp && !L.decQ)), space: L.frac };
+};
+// Pressing a pad key on the current text of a field: 0-9, dec, neg (toggles the sign), slash, sp, back.
+MP.padPress = function (value, key) {
+  const v = String(value == null ? '' : value).replace(/-/g, MINUS);
+  if (key === 'back') return v.slice(0, -1);
+  if (key === 'neg') return v.charAt(0) === MINUS ? v.slice(1) : MINUS + v;
+  if (v.length >= 14) return v;
+  const seg = v.split(/[ \/]/).pop();
+  if (/^\d$/.test(key)) return v + key;
+  if (key === 'dec') return seg.indexOf('.') >= 0 ? v : v + (seg === '' || seg === MINUS ? '0.' : '.');
+  if (key === 'slash') return /\d$/.test(v) && v.indexOf('/') < 0 ? v + '/' : v;
+  if (key === 'sp') return /\d$/.test(v) && v.indexOf(' ') < 0 && v.indexOf('/') < 0 ? v + ' ' : v;
+  return v;
 };
 MP.ansText = function (p) {
   if (p.show) return p.show;

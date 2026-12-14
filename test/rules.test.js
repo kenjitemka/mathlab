@@ -82,7 +82,7 @@ const pass2 = (pr, t) => [review(pr, t, CLEAN, 0, 3), review(pr, t + 60000, CLEA
 { // failed delayed review: Medium, one box back, then 3 clean Medium items -> Чадварлаг again (not the whole ladder)
   const { pr, s } = toProf(UB(2026, 9, 14, 10)); pass2(pr, UB(2026, 9, 15, 10)); review(pr, UB(2026, 9, 18, 10), CLEAN); const box = s.box;
   ok(E.isMast(pr, ID) && box === 2, 'proof then one more clean review: Эзэмшсэн, box 2');
-  const f = review(pr, UB(2026, 9, 25, 10), [W, W]); ok(f.act === 'reveal' && f.relearn && s.st === 'learn' && s.lv === 2 && s.rl === 3 && s.box === box - 1 && E.mpct(pr, ID) === 27, 'failed review -> practice at Medium, one box back, progress 27% (not 0)');
+  const f = review(pr, UB(2026, 9, 25, 10), [W, W]); ok(f.act === 'reveal' && f.relearn && s.st === 'learn' && s.lv === 2 && s.rl === 3 && s.box === box - 1 && E.mpct(pr, ID) === 53 && E.mlabel(pr, ID) === 'Сэргээж байна', 'failed review -> practice at Medium, one box back, shown 53% «Сэргээж байна» (not 0)');
   pr.cur = ID; let a, n = 0; do { a = item(pr, 'c'); n++; } while (a.act !== 'mastered' && n < 30);
   ok(a.act === 'mastered' && a.relearned && n === 3 && s.lv === 3 && E.isProf(pr, ID) && !E.isMast(pr, ID), 'regained after exactly 3 clean Medium items: Чадварлаг again (n=' + n + ')'); }
 { // re-practising a skill that is already Эзэмшсэн / legacy (path «Давтах») never lowers it (CTO #1)
@@ -110,7 +110,7 @@ const pass2 = (pr, t) => [review(pr, t, CLEAN, 0, 3), review(pr, t + 60000, CLEA
   const q = at(2); let b = null; for (let i = 0; i < 39; i++) { const r = i % 2 ? play(q, CLEAN) : play(q, [IDK, R]); if (r.open) b = r; } ok(!b, 'a learner who gains a new best level is never stopped by the 40-item rule before item 40'); }
 { // normSk: rv from the future or absurd is no proof (CTO #3)
   const mk = rv => { const p = P(7); p.sk[ID] = { st: 'mast', lv: 3, run: 0, err: 0, n: 9, ok: 9, fails: 0, box: 0, due: Date.now() + DAY, k: {}, mast: Date.now() - DAY, pk: 0.9, nl: 0, rv }; E.normProf(p, p.id); return p; };
-  ok(!E.isMast(mk(1e300), ID) && mk(1e300).sk[ID].rv === 0, 'rv = 1e300 -> 0, not Эзэмшсэн'); ok(!E.isMast(mk(Date.now() + 3 * DAY), ID), 'rv three days ahead -> not Эзэмшсэн');
+  ok(!E.isMast(mk(1e300), ID) && mk(1e300).sk[ID].rv === 1e300, 'rv = 1e300 is not Эзэмшсэн (checked on read, nothing written on load)'); ok(!E.isMast(mk(Date.now() + 3 * DAY), ID), 'rv three days ahead -> not Эзэмшсэн');
   ok(E.isMast(mk(Date.now() - 1000), ID), 'a real rv just before now stays'); }
 { // diagnosed skills: one lighter review item, 0.8 until it passes; an older diagnosis keeps 100 %
   const pr = P(7); pr.sk.g7_lin = { st: 'dp', lv: 1, run: 0, err: 0, n: 0, ok: 0, fails: 0, box: 0, due: 0, k: {}, mast: 0, pk: 0.3, nl: 0, dv: 1 }; pr.sk.g7_pow = { st: 'dp', lv: 1, run: 0, err: 0, n: 0, ok: 0, fails: 0, box: 0, due: 0, k: {}, mast: 0, pk: 0.3, nl: 0 };
@@ -134,6 +134,34 @@ const pass2 = (pr, t) => [review(pr, t, CLEAN, 0, 3), review(pr, t + 60000, CLEA
   const big = []; for (let j = 0; j < 30; j++) { const pr = P(7); pr.logAgg = {}; for (let i = 0; i < 4000; i++) pr.logAgg[(UB(2025, 1, 1, 0) + i * DAY) + '|g7_x' + (i % 50) + '|l'] = [1, 1, 0, 0, 0, 0, 1, 1, 100, {}];
     MP.Year.list(7).forEach(k => { pr.sk[k.id] = { st: 'mast', lv: 3, run: 0, err: 0, n: 9, ok: 9, fails: 0, box: 0, due: 0, k: {}, mast: UB(2026, 1, 1, 0), pk: 0.9, nl: 0 }; }); big.push(pr); }
   const t = process.hrtime.bigint(); big.forEach(pr => E.gradePct(pr)); const ms = Number(process.hrtime.bigint() - t) / 1e6; ok(ms < 400, '30 profiles x 4000 compacted rows: grade % in ' + ms.toFixed(0) + ' ms'); }
+
+/* 4c. Follow-up (CTO re-review) */
+{ // #1 device clock set back: a saved proof survives loads at -400 days and +5 days
+  const { pr } = toProf(UB(2026, 9, 14, 10)); pass2(pr, UB(2026, 9, 15, 10)); const st = E.fresh(); st.profs[pr.id] = pr; st.cur = pr.id; E.save(st);
+  const T = clock.t; clock.t = T - 400 * DAY; let a = E.load(); ok(E.isMast(a.profs[pr.id], ID) && E.mpct(a.profs[pr.id], ID) === 100, 'clock 400 days back: still Эзэмшсэн'); E.save(a);
+  clock.t = T + 5 * DAY; a = E.load(); ok(E.isMast(a.profs[pr.id], ID) && E.mpct(a.profs[pr.id], ID) === 100, 'then 5 days ahead: still Эзэмшсэн'); clock.t = T; }
+{ // #2 practising a diagnosed skill keeps its credit until it drops to Easy
+  const mk = dv => { const pr = P(7); pr.sk[ID] = Object.assign({ st: 'dp', lv: 1, run: 0, err: 0, n: 1, ok: 1, fails: 0, box: 0, due: Date.now() + DAY, k: {}, mast: 0, pk: 0.3, nl: 0 }, dv ? { dv: 1 } : {}); return pr; };
+  for (const dv of [1, 0]) { const pr = mk(dv), g0 = E.gradePct(pr), m0 = E.mpct(pr, ID); E.start(pr, ID); item(pr, 'c'); ok(E.gradePct(pr) === g0 && E.mpct(pr, ID) === m0 && pr.sk[ID].st === 'dp', `dp${dv ? ' (dv:1)' : ' (legacy)'}: E.start and practice keep ${m0}%`);
+    for (const c of 'mmm') item(pr, c); ok(pr.sk[ID].st === 'learn', `dp${dv ? ' (dv:1)' : ' (legacy)'}: 3 of 6 missed at Easy -> practice credit only`); }
+  const pr = mk(0); E.start(pr, ID); let a, n = 0; do { a = item(pr, 'c'); n++; } while (a.act !== 'mastered' && n < 20); ok(a.act === 'mastered' && E.mpct(pr, ID) === 100, 'legacy dp practised to Чадварлаг keeps 100%'); }
+{ // #3 + #6 a diagnosis: review due the next day, only the current grade's dp skills are queued
+  clock.t = UB(2026, 10, 5, 10); const pr = E.newProf('D', 4, []); let q = E.diagStart(pr), n = 0; while (q && n++ < 300) { E.diagAnswer(pr, q, { ok: true }, 20000); q = E.diagNext(pr); } E.diagFinish(pr);
+  const dps = Object.keys(pr.sk).filter(id => pr.sk[id].st === 'dp'), low = dps.filter(id => MP.byId[id].gr < 4), cur = dps.filter(id => MP.byId[id].gr === 4);
+  ok(dps.length && dps.every(id => pr.sk[id].dv === 1), 'every dp written by the diagnosis carries dv:1 (' + dps.length + ', lower grades ' + low.length + ')');
+  ok(E.due(pr).length === 0 && !E.item(pr, 'review'), 'no review on the diagnosis day');
+  clock.t += DAY; const due = E.dueAll(pr); ok(cur.length > 0 && (due.length && due.every(id => MP.byId[id].gr === 4)), 'next day: only grade-4 dp skills are due (' + due.length + ')');
+  if (cur.length) { const x = E.item(pr, 'review'), r = E.answer(pr, it(x), R); ok(r.proven && E.isMast(pr, x.id), 'next day: a clean review makes it Эзэмшсэн'); } }
+{ // #4 the stronger help flag is never overwritten
+  const pr = P(3), id = 'g3_place'; E.start(pr, id); E.S(pr, id).hi = 3; for (let i = 0; i < 46; i++) play(pr, [IDK, R]); const f = pr.flags.find(x => x.id === id && !x.done) || pr.flags.find(x => x.why === 'Тусламж хэрэгтэй');
+  ok(f && f.why === 'Тусламж хэрэгтэй', 'after 46 items the open flag still says «Тусламж хэрэгтэй» (' + (f && f.why) + ')'); }
+{ // lows: rolling 20-hour cap (no 12 reviews around midnight); rs.ok bounded; import cannot fake legacy
+  const t0 = UB(2026, 10, 1, 23, 0); clock.t = t0; const pr = P(7), ids = MP.Year.list(7).slice(0, 14).map(k => k.id);
+  ids.forEach(id => { pr.sk[id] = { st: 'mast', lv: 3, run: 0, err: 0, n: 9, ok: 9, fails: 0, box: 2, due: t0 - 3 * DAY, k: {}, mast: t0 - 40 * DAY, pk: 0.9, nl: 0, rv: t0 - 30 * DAY }; });
+  let n = 0, x; while ((x = E.item(pr, 'review')) && n < 20) { E.answer(pr, it(x), R); n++; } clock.t = t0 + 2 * HR; let m = 0; while ((x = E.item(pr, 'review')) && m < 20) { E.answer(pr, it(x), R); m++; }
+  ok(n === 6 && m === 0, 'review cap: 6 at 23:00, none at 01:00 the next calendar day (' + n + ', ' + m + ')'); clock.t = t0 + 21 * HR; ok(E.due(pr).length === 6, 'after 20 hours the next 6 come due');
+  const s = { st: 'mast', lv: 3, mast: E.RULES.s8 + DAY, box: 0, due: 0, k: {}, lg: 1 }, old = { st: 'mast', lv: 3, mast: E.RULES.s8 - 30 * DAY, box: 0, due: 0, k: {} }, p = { sk: { a: s, b: old } }; E.importSk(p);
+  ok(s.rv === 0 && !('lg' in s) && !('rv' in old), 'import: a post-Step-8 mast without rv / with lg is not legacy; a genuine legacy skill is untouched'); }
 
 /* 5. Saved data: legacy 'mast' -> Чадварлаг / Эзэмшсэн (lazy, byte for byte on load) */
 // Old-rule per-skill percentage (HEAD before Step 8), to show the re-labelling per fixture.

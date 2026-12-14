@@ -1,10 +1,10 @@
 /* Mathlab — хөдөлгүүр: оношилгоо, нөхөх замнал, шатлалтай тусламж, давтлага, сэдэл.
-   Босго (2 дараалсан зөв, 3 алдаа, 1/3/7/21 хоног, сард 2400 г.м.) нь туршиж батлах САНАЛ, баталгаажсан дүрэм биш. */
+   Босго (2 дараалсан зөв, 3 алдаа, 1/3/7/21 хоног, өдрийн шугам 20/30 г.м.) нь туршиж батлах САНАЛ, баталгаажсан дүрэм биш. */
 (function () {
 'use strict';
 const MP = globalThis.MP; const E = MP.E = {};
 const DAY = 864e5, now = () => Date.now();
-E.RULES = { runUp: 2, minLv: 3, pkUp: 0.95, errReset: 3, gaps: [1, 3, 7, 21, 60], stackMax: 4, fastMs: 3000, month: 2400,
+E.RULES = { runUp: 2, minLv: 3, pkUp: 0.95, errReset: 3, gaps: [1, 3, 7, 21, 60], stackMax: 4, fastMs: 3000,
   // Step 8 (round-table rule set). Level drop: errReset (3) missed items among the last `win` (6) items at the current level
   // drop exactly one level; a miss is an item with at least one wrong, non-format answer («Мэдэхгүй» and hints never count).
   // Progress weights: Эзэмшсэн 1, Чадварлаг wProf, diagnosed (dp, «оношилгоогоор») wDp, in practice (lv - 1) / 3 * wProf.
@@ -15,7 +15,17 @@ E.RULES = { runUp: 2, minLv: 3, pkUp: 0.95, errReset: 3, gaps: [1, 3, 7, 21, 60]
   // clean solve -> teacher flag + lesson offer; stuckN items on one skill with no level gain -> worked example opens,
   // prerequisite, «Тусламж хэрэгтэй» flag; autoEx: up to this grade the worked example opens by itself after a drop.
   win: 6, wMast: 1, wProf: 0.8, wDp: 0.8, wLegacy: 1, tzMin: 480,
-  proof: [[4, 2, 2], [9, 2, 2], [12, 2, 3]], revCap: 6, revWin: 20 * 36e5, s8: Date.UTC(2026, 11, 14), relearn: 3, ncMax: 6, stuckN: 40, autoEx: 4 };
+  proof: [[4, 2, 2], [9, 2, 2], [12, 2, 3]], revCap: 6, revWin: 20 * 36e5, s8: Date.UTC(2026, 11, 14), relearn: 3, ncMax: 6, stuckN: 40, autoEx: 4,
+  // Step 9 (goals and play economy; the 2400-a-month goal is retired). line: [highest grade, problems] daily finish line for
+  // grades 3-6 (counts correctly solved items, Asia/Ulaanbaatar days). wkChoices/wkDef: weekly minutes a grade 7-12 student
+  // may pick and the default. idleCap: at most this many ms count per answer (idle gaps are capped, not summed).
+  // sessMin: solved items that make a day a practice session; awDays / awUps: practice days and skills moved that make a
+  // week active; awKeep: weeks of detail kept (older active weeks fold into one counter). wkMore: extra weekly-minutes choice for
+  // grades 11-12. A week is only CREDITED (counted, celebrated once) when it is active, its number is above act.b (the last credited
+  // week), it holds >= awMs of active answer time and >= awGap passed since the previous credit on the monotonic answer clock act.t. Games cost play / maths points
+  // in grades 3-6 and teen points in grades 7-12; playCap capped plays a day.
+  line: [[4, 20], [6, 30]], wkChoices: [30, 60, 90, 120], wkDef: 60, idleCap: 180000, sessMin: 3, awDays: 3, awUps: 1, awKeep: 104, wkMore: 150, awMs: 180000, awGap: 2 * DAY,
+  play: 80, maths: 40, teen: 100, playCap: 3 };
 /* Эзэмшлийн тооцоо (Bayesian Knowledge Tracing): түвшин бүрт «мэддэг болсон магадлал» pk-г хариулт бүрээр шинэчилнэ.
    Түвшин ахих нөхцөл: pk ≥ 0.95, тусламжгүй дараалсан 2+ зөв, тухайн түвшинд 3+ цэвэр зөв. Таах магадлал нь бодлогын төрлөөс хамаарна. */
 const BK = { p0: 0.3, pReset: 0.15, T: 0.12, slip: 0.1 };
@@ -52,6 +62,7 @@ E.example = function (pr, id, lv, notIx) { const b = E.bank(id, lv); if (!b.leng
 const KEY = 'mathchin.v1', BAK = KEY + '.bak-', BAK_MAX = 3;
 E.KEY = KEY; E.BAK = BAK;
 E.SV = 1; // current schema revision; E.MIGR[i] upgrades sv i -> i+1
+// set.month (the retired 2400-a-month goal) stays stored so older builds can still read the data; nothing reads it any more.
 E.fresh = () => ({ v: 1, profs: {}, cur: null, auth: { admin: null, teachers: [], salt: Math.random().toString(36).slice(2) }, set: { month: 2400, yr: {} }, sess: null, sv: E.SV });
 E.set = { month: 2400, yr: {} };
 // I/O health shared with the UI: fail = null | 'quota' | 'denied' | 'error' | 'stale' | 'locked'; last = last string read or written.
@@ -135,9 +146,27 @@ E.normProf = function (p, key, fx) {
   if ('fade' in p && p.fade !== null && !isObj(p.fade)) { p.fade = null; fx.n++; }
   if ('logAgg' in p) { if (!isObj(p.logAgg)) { delete p.logAgg; fx.n++; } else { scrub(p.logAgg, fx); Object.keys(p.logAgg).forEach(k => { const r = p.logAgg[k];
     if (!Array.isArray(r) || r.length !== 10 || !r.slice(0, 9).every(fin) || !isObj(r[9])) { delete p.logAgg[k]; fx.n++; } }); } }
+  if ('act' in p) normAct(p, fx);
+  if ('wg' in p) { const v = Number(p.wg), g = fin(v) ? Math.min(p.gr >= 11 ? E.RULES.wkMore : 120, Math.max(30, Math.round(v / 30) * 30)) : E.RULES.wkDef; if (g !== p.wg) { p.wg = g; fx.n++; } }
+  boolOpt(p, 'gon', fx); boolOpt(p, 'goff', fx);
   skIds(p, fx);
   return p;
 };
+// Step 9 activity record (pr.act), present only after the first answer: { w: { "<Ulaanbaatar week>": { n: [7], pl: [7], u, ms, s, c } }, o, b, t, l }; pl = plays a day (not `g`: E.strip drops keys named g), c = week credited.
+// Hostile or malformed values are clamped; at most awKeep weeks stay (older active weeks are folded into `o`).
+const WKEY = /^(0|[1-9]\d{0,5})$/;
+function sevenF(r, f, max, fx) {
+  const a = Array.isArray(r[f]) ? r[f] : null, out = [0, 1, 2, 3, 4, 5, 6].map(i => { const v = a ? a[i] : 0, n = fin(v) ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : 0; return isFinite(n) ? Math.min(max, Math.max(0, Math.floor(n))) : 0; });
+  if (!a || a.length !== 7 || out.some((x, i) => x !== a[i])) { r[f] = out; fx.n++; }
+}
+function normAct(p, fx) {
+  const A = p.act; if (!isObj(A)) { delete p.act; fx.n++; return; } scrub(A, fx);
+  numOpt(A, 'o', 0, 0, 10000, fx); ['b', 't', 'l'].forEach(k => numOpt(A, k, 0, 0, 8.64e15, fx)); const cur = ubWeek(now()); if (!isObj(A.w)) { if ('w' in A) fx.n++; A.w = {}; } scrub(A.w, fx);
+  Object.keys(A.w).forEach(k => { const r = A.w[k]; if (!WKEY.test(k) || !isObj(r) || +k > cur + 1) { delete A.w[k]; fx.n++; return; } scrub(r, fx);
+    sevenF(r, 'n', 5000, fx); sevenF(r, 'pl', 50, fx); numF(r, 'c', 0, 0, 1, fx); r.c = r.c >= 1 ? 1 : 0; numF(r, 'u', 0, 0, 1000, fx); numF(r, 'ms', 0, 0, 7 * DAY, fx); if ('s' in r) strF(r, 's', '', 40, fx); });
+  const ks = Object.keys(A.w).sort((a, b) => a - b).filter(k => +k < cur); // the current week is never folded or evicted
+  if (Object.keys(A.w).length > E.RULES.awKeep) { ks.slice(0, Object.keys(A.w).length - E.RULES.awKeep).forEach(k => { if (recCredited(A.w[k])) A.o = Math.min(10000, (fin(A.o) ? A.o : 0) + 1); delete A.w[k]; }); fx.n++; }
+}
 // One stored skill state: type repairs in place; false when it is not an object at all (the caller drops it).
 function normSk(s, fx) {
   if (!isObj(s)) return false; scrub(s, fx);
@@ -601,16 +630,14 @@ E.PTS = { clean: 10, ok: 5, review: 8, challenge: 15, levelup: 15, mastered: 40,
    Inside one item: 1st wrong -> hint, 2nd -> worked example, 3rd -> full solution (item ends).
    A level-3 pass makes the skill Чадварлаг (st 'mast', rv 0, review due in a day); a clean review on a later day makes it
    Эзэмшсэн (rv). A failed review sends it back to practice one level down (Medium) and one review box back. */
-const mKey = t => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); };
+// Month and day keys use Asia/Ulaanbaatar calendar days like every other day boundary (identical to local time on a Mongolian device).
+const ubDate = t => new Date(t + E.RULES.tzMin * 60000);
+const mKey = t => { const d = ubDate(t); return d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0'); };
 E.mKey = mKey;
-const dKey = t => { const d = new Date(t); return mKey(t) + '-' + String(d.getDate()).padStart(2, '0'); };
+const dKey = t => mKey(t) + '-' + String(ubDate(t).getUTCDate()).padStart(2, '0');
 E.dKey = dKey;
 function solved(pr) { const k = mKey(now()); pr.cnt = pr.cnt || {}; pr.cnt[k] = (pr.cnt[k] || 0) + 1; pr.tot = (pr.tot || 0) + 1; pr.dc = pr.dc || {}; const d = dKey(now()); pr.dc[d] = (pr.dc[d] || 0) + 1;
   const ks = Object.keys(pr.dc); if (ks.length > 400) ks.sort().slice(0, ks.length - 400).forEach(x => delete pr.dc[x]); if (pr.pet) pr.pet.food = (pr.pet.food || 0) + 1; }
-E.month = function (pr, target) {
-  const d = new Date(now()), n = (pr.cnt || {})[mKey(d)] || 0, T = target || E.RULES.month, dim = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate(), day = d.getDate(), left = dim - day + 1;
-  return { n, T, dim, day, left, pace: Math.max(0, Math.ceil((T - n) / left)), plan: Math.round(T * day / dim), pct: Math.min(1, n / T) };
-};
 E.start = function (pr, id) { if (!liveId(id)) return null; if (pr.cur !== id) pr.stack = []; pr.cur = id; const s = S(pr, id); if (s.st === 'new' || s.st === 'gap') { s.st = 'learn'; s.lv = 1; } /* 'dp' stays 'dp' (and keeps its credit) while practised */ s.err = s.err || 0; pr.probe = null; return E.item(pr); };
 E.challengeItem = function (pr) {
   const g = Math.min(12, pr.gr + 1); let c = MP.skills.filter(k => !k.el && k.gr === g && k.gr > pr.gr && E.ready(pr, k));
@@ -652,7 +679,7 @@ function stuckCheck(pr, id, s, cleanSolve, err) {
   if (s.nc >= R.ncMax) { s.nc = 0; flag(pr, id, 'Тусламжтайгаар л бодож байна'); return { offer: id, nc: true }; }
   return {};
 }
-E.answer = function (pr, it, res) {
+const answerCore = function (pr, it, res) {
   const p = it.p, id = p.id, s = S(pr, id), ms = now() - it.t0, R = E.RULES; pr.last = now();
   if (p.mode === 'review' && s.st === 'mast') settleRv(pr, id, s); // read the legacy proof before this answer is logged
   if (res.ok) {
@@ -726,6 +753,8 @@ E.answer = function (pr, it, res) {
   if (it.tries === 2) return { act: 'example', err, k, ex: E.example(pr, id, p.lv, p.ix), left };
   logFail(pr, p, k, it, ms); s.n++; s.run = 0; return Object.assign({ act: 'reveal', err, k }, stuckCheck(pr, id, s, false, err));
 };
+// Every answer also feeds the Step 9 activity record (finish line, weekly minutes, active week).
+E.answer = function (pr, it, res) { const a = answerCore(pr, it, res); if (track(pr, it, res, a)) a.weekActive = true; return a; }; // weekActive: this answer made the week active, once
 function pickPre(pr, id, err) {
   const sk = MP.sk(id); const cand = []; if (!sk) return null;
   if (err && err.pre && MP.byId[err.pre] && MP.byId[err.pre].gr <= sk.gr) cand.push(err.pre);
@@ -761,6 +790,60 @@ E.week = function (pr, off) {
 };
 E.errProfile = function (pr) { const c = {}; pr.log.filter(l => !l.ok && l.k).slice(-200).forEach(l => { c[l.k] = (c[l.k] || 0) + 1; }); return Object.entries(c).sort((a, b) => b[1] - a[1]); };
 E.retention = function (pr) { const L = pr.log.filter(l => l.m === 'r'); let n = L.length, ok = L.filter(l => l.ok && !l.try).length; E.aggRows(pr).forEach(r => { if (r.m === 'r') { n += r.c; ok += r.nt; } }); return { n, ok }; };
+
+/* ---------- Step 9: finish line, weekly minutes, active weeks, play economy ----------
+   Stored additively in pr.act (see normAct). A "day" is an Asia/Ulaanbaatar calendar day (UTC+8), a week runs Monday-Sunday.
+   Minutes: each answer adds the time since the item was shown (or since the previous answer on the same item), at most
+   RULES.idleCap per answer, so a phone left open adds one capped segment, never the whole gap; reading feedback between items,
+   lessons and the diagnostic add nothing. A week is active with >= awDays days of >= sessMin solved items AND >= awUps skills moved. */
+const ubWeek = t => Math.floor((ubDay(t) + 3) / 7), ubWd = t => (ubDay(t) + 3) % 7; // 1970-01-01 was a Thursday
+E.ubWeek = ubWeek; E.ubWd = ubWd;
+function recCredited(r) { return recActive(r) && r.c === 1; }
+function recActive(r) { const R = E.RULES; return isObj(r) && Array.isArray(r.n) && r.n.filter(x => fin(x) && x >= R.sessMin).length >= R.awDays && fin(r.u) && r.u >= R.awUps; }
+function wrec(pr, wk, make) {
+  if (!isObj(pr.act)) { if (!make) return null; pr.act = { w: {}, o: 0 }; }
+  const A = pr.act; if (!isObj(A.w)) { if (!make) return null; A.w = {}; }
+  let r = A.w[wk]; if (isObj(r) && Array.isArray(r.n) && r.n.length === 7 && Array.isArray(r.pl) && r.pl.length === 7) return r;
+  if (!make) return null; r = A.w[wk] = { n: [0, 0, 0, 0, 0, 0, 0], pl: [0, 0, 0, 0, 0, 0, 0], u: 0, ms: 0, c: 0 };
+  const ks = Object.keys(A.w).filter(k => +k !== +wk); if (ks.length + 1 > E.RULES.awKeep) ks.sort((a, b) => a - b).slice(0, ks.length + 1 - E.RULES.awKeep).forEach(k => { if (recCredited(A.w[k])) A.o = (fin(A.o) ? A.o : 0) + 1; delete A.w[k]; });
+  return r;
+}
+function track(pr, it, res, a) {
+  const R = E.RULES, t = now(), r = wrec(pr, ubWeek(t), true), ms = t - it.t0, add = Math.max(0, Math.min(R.idleCap, ms - (fin(it.mc) ? it.mc : 0)));
+  it.mc = Math.max(ms, fin(it.mc) ? it.mc : 0); r.ms = Math.min(7 * DAY, r.ms + add);
+  if (res.ok) r.n[ubWd(t)] = Math.min(5000, r.n[ubWd(t)] + 1);
+  if (a.act === 'levelup' || (a.act === 'mastered' && !a.again) || (a.act === 'ok' && a.proven)) { r.u = Math.min(1000, r.u + 1); r.s = String(it.p.id).slice(0, 40); }
+  // Credit a week once: act.b only ever grows, act.t is the highest answer time seen (a clock moved back cannot reopen an old week).
+  const A = pr.act, wk = ubWeek(t), T = Math.max(t, fin(A.t) ? A.t : 0); A.t = T;
+  if (r.c !== 1 && recActive(r) && r.ms >= R.awMs && wk > (fin(A.b) ? A.b : -1) && (!fin(A.l) || !A.l || T - A.l >= R.awGap)) { r.c = 1; A.b = wk; A.l = T; return true; }
+  return false;
+}
+// Daily finish line for grades 3-6: null for grades 7-12 (no daily problem count there).
+E.dayN = pr => { const r = wrec(pr, ubWeek(now()), false); return r ? r.n[ubWd(now())] : 0; };
+E.line = pr => { if (!pr || pr.gr > 6) return null; const T = (E.RULES.line.find(x => pr.gr <= x[0]) || E.RULES.line[E.RULES.line.length - 1])[1], n = E.dayN(pr); return { n, T, done: n >= T, left: Math.max(0, T - n), pct: Math.min(1, n / T) }; };
+// Weekly minutes goal of a grade 7-12 student (one of RULES.wkChoices).
+E.wkOpts = pr => (pr && pr.gr >= 11 ? E.RULES.wkChoices.concat(E.RULES.wkMore) : E.RULES.wkChoices); // 150 is offered to grades 11-12 only
+E.wkGoal = pr => (pr && E.wkOpts(pr).includes(pr.wg) ? pr.wg : E.RULES.wkDef);
+E.weekAct = function (pr, off) {
+  const R = E.RULES, wk = ubWeek(now()) - (off || 0), r = wrec(pr, wk, false), n = r ? r.n : [], days = n.filter(x => x >= R.sessMin).length, ups = r ? r.u : 0, ms = r ? r.ms : 0;
+  return { wk, days, ups, ms, min: Math.floor(ms / 60000), solved: n.reduce((x, y) => x + y, 0), active: days >= R.awDays && ups >= R.awUps, credited: !!r && r.c === 1, skill: r && typeof r.s === 'string' && liveId(r.s) ? r.s : null };
+};
+E.activeList = pr => (isObj(pr && pr.act) && isObj(pr.act.w) ? Object.keys(pr.act.w).filter(k => recCredited(pr.act.w[k])).map(Number).sort((a, b) => b - a) : []);
+E.minPct = pr => Math.min(1, E.weekAct(pr).min / E.wkGoal(pr));
+E.activeWeeks = pr => { const A = pr && pr.act; if (!isObj(A)) return 0; let n = fin(A.o) ? A.o : 0; if (isObj(A.w)) Object.keys(A.w).forEach(k => { if (recCredited(A.w[k])) n++; }); return n; };
+// Play economy. Every game has a kind; the next step marks the maths ones here (js/games.js stays untouched).
+E.GAMEKIND = { star: 'play', mem: 'play', race: 'play', jump: 'play', pop: 'play', shagai: 'play', simon: 'play', whack: 'play' };
+E.gameKind = id => (own(E.GAMEKIND, id) && E.GAMEKIND[id] === 'maths' ? 'maths' : 'play');
+E.gamesOn = pr => !!pr && pr.goff !== true && (pr.gr <= 6 || pr.gon === true); // grades 7-12 opt in; a parent or teacher can switch games off
+E.gameCost = (pr, id) => (pr.gr >= 7 ? E.RULES.teen : E.gameKind(id) === 'maths' ? E.RULES.maths : E.RULES.play);
+E.gameCapped = (pr, id) => pr.gr >= 7 || E.gameKind(id) === 'play';
+E.gamesToday = pr => { const r = wrec(pr, ubWeek(now()), false); return r ? r.pl[ubWd(now())] : 0; };
+E.gameCheck = function (pr, id) {
+  const cost = E.gameCost(pr, id); if (!E.gamesOn(pr)) return { ok: false, why: 'off', cost };
+  if (E.gameCapped(pr, id) && E.gamesToday(pr) >= E.RULES.playCap) return { ok: false, why: 'cap', cost };
+  if ((pr.pts || 0) < cost) return { ok: false, why: 'pts', cost }; return { ok: true, cost };
+};
+E.gamePay = function (pr, id) { const c = E.gameCheck(pr, id); if (!c.ok) return c; pr.pts = (pr.pts || 0) - c.cost; if (E.gameCapped(pr, id)) { const r = wrec(pr, ubWeek(now()), true), d = ubWd(now()); r.pl[d] = Math.min(50, r.pl[d] + 1); } return c; };
 })();
 /* санг хадгалахгүйгээр тоолох (Сан хуудас) */
 MP.E.count = function (id, lv) { if (MP.skId(id) !== id) return 0; const sk = MP.byId[id], keys = new Set(); for (let i = 0; i < MP.PER * 6 && keys.size < MP.PER; i++) { let p; try { p = sk.g(new MP.R(MP.hash(id + '|' + lv + '|' + i)), lv); } catch (e) { continue; } if (p) keys.add(p.q + '|' + (p.fig || '') + (p.opts ? '|' + p.opts.map(o => o.h).sort().join('~') : '')); } return keys.size; };

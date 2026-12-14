@@ -32,8 +32,8 @@ const it = p => ({ p, tries: 0, help: 0, t0: Date.now() - 9000 });
 // 5. Дараалсан 2 зөв → түвшин ахина, сарын тоолуур
 { const p = P(); E.start(p, 'g7_eq'); let a = E.answer(p, it(E.item(p)), R); a = E.answer(p, it(E.item(p)), R);
   ok(a.act === 'ok', '2 цэвэр зөв хангалтгүй (эзэмшлийн магадлал + 3 зөв)'); a = E.answer(p, it(E.item(p)), R);
-  ok(a.act === 'levelup' && a.lv === 2, '3 цэвэр зөв, pk ≥ 0.95 → Дунд'); ok(E.month(p).n === 3 && p.tot === 3 && p.pts >= 30 + 15, 'сарын тоолуур 3, оноо ' + p.pts);
-  const m = E.month(p); ok(m.T === 2400 && m.pace > 0 && m.left >= 1, 'сарын зорилго 2400, өдрийн хурд ' + m.pace); }
+  ok(a.act === 'levelup' && a.lv === 2, '3 цэвэр зөв, pk ≥ 0.95 → Дунд'); ok(E.dayN(p) === 3 && p.tot === 3 && p.pts >= 30 + 15, 'өдрийн тоолуур 3, оноо ' + p.pts);
+  ok(E.line(p) === null && E.dayN(p) === 3 && E.month === undefined && !('month' in E.RULES), '7-р ангид өдрийн шугам байхгүй, сарын зорилго устсан'); }
 // 6. Сорилт: төлөвт нөлөөлөхгүй
 { const p = P(); const c = E.item(p, 'challenge'); ok(c && c.mode === 'challenge' && c.lv === 3, 'сорилтын бодлого Хүнд түвшин'); const a = E.answer(p, it(c), R); ok(a.challenge && p.tot === 1, 'сорилт тоологдоно'); }
 // 7. Хуучин өгөгдлийн шилжилт

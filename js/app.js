@@ -149,7 +149,7 @@ function route() {
   if (h === 'home' && r !== 'guest' && r !== 'student') h = HOMEOF[r];
   const a = Object.hasOwn(ALLOW, h) ? ALLOW[h] : null; if (a !== '*' && !(a || []).includes(r)) { h = HOMEOF[r]; history.replaceState(null, '', '#' + h); }
   E.set = st.set; const pp = pr(); { const pid = r === 'student' && pp ? pp.id : null; if (mem.sessPid !== pid) { mem.sessPid = pid; mem.sess = { n: 0 }; mem.meal = {}; mem.trial = null; } } /* a new child (or sign-out) starts a new session */ if (r === 'student' && h !== 'diag') hungerTouch(pp); MP.Snd.on = !(r === 'student' && pp && pp.snd === false);
-  mem.view = h; chrome(h); act = {}; Pet.live.leave(); /* the 3D pet never outlives its screen */ V[h](); Tu.show(r === 'student' && h !== 'diag' && h !== 'trial'); /* «Ур сорил» has no hints */ Tu.changed();
+  mem.view = h; chrome(h); document.body.removeAttribute('data-prac'); act = {}; Pet.live.leave(); /* the 3D pet never outlives its screen */ V[h](); Tu.show(r === 'student' && h !== 'diag' && h !== 'trial'); /* «Ур сорил» has no hints */ Tu.changed();
   if (r === 'student' && pp && Pet.night() && h !== 'diag' && (!mem.nightAt || Date.now() - mem.nightAt > 3600e3)) { mem.nightAt = Date.now(); setTimeout(bedtime, 400); }
 }
 function go(h) { if (location.hash === '#' + h) route(); else location.hash = h; }
@@ -485,8 +485,8 @@ function padHTML(p) {
   const D = n => keyBtn(String(n), String(n), 'Тоо ' + n);
   const keys = [D(7), D(8), D(9), keyBtn('back', 'Арилгах', 'Арилгах', 'fn tx'),
     D(4), D(5), D(6), sp.neg ? keyBtn('neg', '−', 'Хасах (−) тэмдэг: тэмдэг солих', 'fn') : off,
-    D(1), D(2), D(3), sp.dec ? keyBtn('dec', '.', 'Аравтын цэг .', 'fn') : off,
-    D(0), sp.slash ? keyBtn('slash', '/', 'Бутархайн зураас /', 'fn') : off, sp.space ? keyBtn('sp', 'Зай', 'Зай: холимог бутархайн бүхэл ба бутархай хэсгийг ялгана', 'fn tx') : off,
+    D(1), D(2), D(3), sp.dec ? keyBtn('dec', ',', 'Аравтын таслал', 'fn') : off,
+    D(0), sp.slash ? (p.type === 'frac' ? keyBtn('slash', 'Хуваарь ↓', 'Хуваарь руу шилжих: хүртвэрийн доорх нүд', 'fn tx') : keyBtn('slash', '/', 'Бутархайн зураас /', 'fn')) : off, sp.space ? keyBtn('sp', 'Зай', 'Зай: холимог бутархайн бүхэл ба бутархай хэсгийг ялгана', 'fn tx') : off,
     sp.n > 1 ? keyBtn('go', 'Дараах', 'Дараагийн нүд', 'go tx') : off]; // one field: the yellow «Шалгах» below is the only submit (Enter still submits)
   return '<div class="apad" role="group" aria-label="Тооны самбар"' + (on ? '' : ' hidden') + '>'
     + keys.join('') + '</div>'
@@ -494,16 +494,26 @@ function padHTML(p) {
 }
 function ansHTML(p) {
   const fr = p.type === 'frac', unit = p.unit ? '<span class="u">' + esc(p.unit) + '</span>' : '';
-  const inp = (lab, ph, i) => '<input class="in"' + (i === undefined ? '' : ' data-i="' + num(i) + '"') + ' inputmode="text" pattern="[0-9−+.,/ \\-]*" enterkeyhint="done" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="' + esc(lab) + '"' + (ph ? ' placeholder="' + esc(ph) + '"' : '') + '>';
+  const inp = (lab, ph, i, stk) => '<input class="in"' + (stk ? ' data-fr="1"' : '') + (i === undefined ? '' : ' data-i="' + num(i) + '"') + ' inputmode="text" pattern="[0-9−+.,/ \\-]*" enterkeyhint="done" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="' + esc(lab) + '"' + (ph ? ' placeholder="' + esc(ph) + '"' : '') + '>';
   if (p.type === 'fields') return '<div class="ans">' + p.fs.map((f, i) => '<label class="fl"><span>' + /* sink-ok: f.l is generator-authored markup, never stored data */ (f.l || '') + ' =</span>' + inp(MP.strip(f.l || 'хариу'), '', i) + '</label>').join('') + unit + '</div>' + padHTML(p);
+  if (fr) return '<div class="ans frs"><span class="frw">' + inp('Хариу: хүртвэр, хуваарь', '3/4 эсвэл 1 1/2', undefined, true) + '<span class="frv" aria-hidden="true"></span></span>' + unit + '</div><p class="sm mut hint-in">Бутархайг 3/4, холимог бутархайг 1 1/2 гэж бичнэ.</p>' + padHTML(p);
   return '<div class="ans">' + inp('Хариу', fr ? '3/4 эсвэл 1 1/2' : 'Хариу') + unit + '</div>' + (fr ? '<p class="sm mut hint-in">Бутархайг 3/4, холимог бутархайг 1 1/2 гэж бичнэ.</p>' : '') + padHTML(p);
 }
-let padFld = null;
+let padFld = null, padAt = 'n'; // padAt: which box of a stacked fraction the pad edits ('n' numerator, 'd' denominator)
+const fracSplit = v => { const i = v.indexOf('/'); return { left: i < 0 ? v : v.slice(0, i), den: i < 0 ? '' : v.slice(i + 1), has: i >= 0 }; };
+// The stacked view mirrors the text field (whole part, numerator over denominator); built with textContent only.
+function padShow() { app.querySelectorAll('.frw').forEach(w => { if (!w.querySelector) return; const fld = w.querySelector('input.in'), v = w.querySelector('.frv'); if (!fld || !v) return; const t = fracSplit(fld.value), parts = t.left.split(' '), mk = (c, x) => { const e = document.createElement('span'); e.className = c; e.textContent = x; return e; }, st = document.createElement('span'); st.className = 'frk'; const nu = mk(padAt === 'n' || !t.has ? 'on' : '', parts[parts.length - 1]); st.append(nu, document.createElement('i'), mk(padAt === 'd' && t.has ? 'on' : '', t.den)); v.textContent = ''; if (parts.length > 1) v.append(mk('frwh', parts[0])); v.append(st); }); }
+// Pad edit of a stacked fraction: digits go to the active box, «Хуваарь ↓» / «Хүртвэр ↑» moves between boxes, backspace on an empty denominator returns to the numerator.
+function fracPress(v, k) { const t = fracSplit(v); if (!t.has) padAt = 'n';
+  if (k === 'slash') { if (padAt === 'd') { padAt = 'n'; return v; } if (/\d$/.test(t.left)) { padAt = 'd'; return t.left + '/' + t.den; } return v; }
+  if (padAt === 'd' && t.has) { if (k === 'back') { if (t.den) return t.left + '/' + t.den.slice(0, -1); padAt = 'n'; return t.left; } return /^\d$/.test(k) && t.den.length < 4 ? t.left + '/' + t.den + k : v; }
+  return MP.padPress(t.left, k) + (t.has ? '/' + t.den : ''); }
 // Several fields: «Дараах» moves to the next box and disappears on the last one (the big «Шалгах» submits).
-function padLabel() { const b = app.querySelector('[data-pk="go"]'); if (!b) return; const ins = [...app.querySelectorAll('input.in')], last = ins.length < 2 || ins.indexOf(padFld) === ins.length - 1; b.classList.toggle('off', last); b.disabled = last; }
+function padLabel() { padFrLabel(); const b = app.querySelector('[data-pk="go"]'); if (!b) return; const ins = [...app.querySelectorAll('input.in')], last = ins.length < 2 || ins.indexOf(padFld) === ins.length - 1; b.classList.toggle('off', last); b.disabled = last; }
+function padFrLabel() { const k = app.querySelector('.apad [data-pk="slash"].tx'); if (k) k.textContent = padAt === 'd' ? 'Хүртвэр ↑' : 'Хуваарь ↓'; }
 function padSync() { // after a render: pad visibility and the on-screen keyboard follow the same switch
   const on = padOn(); app.querySelectorAll('input.in').forEach(x => x.setAttribute('inputmode', on ? 'none' : 'text'));
-  const pd = app.querySelector('.apad'); if (pd) pd.hidden = !on; const tg = app.querySelector('.apad-t'); if (tg) tg.textContent = PAD_T[on ? 1 : 0]; padFld = null; padLabel();
+  const pd = app.querySelector('.apad'); if (pd) pd.hidden = !on; const tg = app.querySelector('.apad-t'); if (tg) tg.textContent = PAD_T[on ? 1 : 0]; app.querySelectorAll('.frs').forEach(x => x.setAttribute('data-stk', on ? '1' : '0')); const hi = app.querySelector('.hint-in'); if (hi) hi.hidden = on; padFld = null; padAt = 'n'; padLabel(); padShow();
 }
 // A slip about one box (an empty or unreadable field) moves the cursor to that box.
 function badFocus(res) { if (res.focus === undefined) return; const f = app.querySelectorAll('input.in')[res.focus]; if (f) f.focus({ preventScroll: true }); }
@@ -513,10 +523,13 @@ function padKey(k) {
   let i = ins.indexOf(padFld); if (i < 0) i = 0; const cur = ins[i]; if (cur.disabled) return;
   if (k === 'go') { if (i < ins.length - 1) ins[i + 1].focus({ preventScroll: true }); else { const s = act.submit || act.gsub; if (s) s(); } return; }
   const v = cur.value, whole = v.length && cur.selectionStart === 0 && cur.selectionEnd === v.length; // a selected answer is replaced, like native typing
-  cur.value = MP.padPress(whole ? '' : v, k); cur.focus({ preventScroll: true }); try { cur.setSelectionRange(cur.value.length, cur.value.length); } catch (e) { }
+  if (whole) padAt = 'n';
+  // The pad shows a decimal comma; the checker reads «0,5» and «0.5» alike (normAns), so the text is edited with a point and shown with a comma.
+  const base = (whole ? '' : v).replace(/,/g, '.'); cur.value = (cur.dataset.fr ? fracPress(base, k) : MP.padPress(base, k)).replace(/\./g, ','); padLabel(); padShow(); cur.focus({ preventScroll: true }); try { cur.setSelectionRange(cur.value.length, cur.value.length); } catch (e) { }
 }
 app.addEventListener('click', e => { const b = e.target.closest('[data-pk]'); if (b) { e.preventDefault(); padKey(b.dataset.pk); } });
 app.addEventListener('mousedown', e => { if (e.target.closest('[data-pk]')) e.preventDefault(); }); // keep focus in the field
+app.addEventListener('input', e => { if (e.target.matches && e.target.matches('input.in[data-fr]')) { padAt = e.target.value.indexOf('/') >= 0 ? 'd' : 'n'; padLabel(); padShow(); } });
 app.addEventListener('focusin', e => { if (e.target.matches && e.target.matches('input.in')) { padFld = e.target; padLabel(); } });
 function itemHTML(p, o) {
   o = o || {}; let a = '';
@@ -609,7 +622,7 @@ function resultOld(p, r) {
 
 /* ================= ДАДЛАГА, ДАВТЛАГА, СОРИЛТ ================= */
 function practice(mode) {
-  freeRO(); const p = pr(); if (p.pet) Pet.fix(p.pet);
+  freeRO(); document.body.removeAttribute('data-prac'); const p = pr(); if (p.pet) Pet.fix(p.pet);
   if (mode === 'learn' && mem.lesson && (!mem.it || mem.it.done)) return lessonView(mode);
   if (mode === 'learn' && !p.diags.length && !p.cur) return go('diag');
   if (mode === 'learn' && !p.cur) { const ns = E.nextSteps(p, 1)[0]; if (!ns) { app.innerHTML = `<div class="card g prac"><h1 class="h2">Ангийнхаа замыг дуусгасан байна!</h1><p>Сорилтын бодлого эсвэл давтлага хийж болно.</p><div class="row"><a class="btn" href="#challenge">Сорилт</a><a class="btn o" href="#review">Давтлага</a></div></div>`; return; } E.start(p, ns.id); save(); }
@@ -622,29 +635,23 @@ function practice(mode) {
     mem.it = { p: item, tries: 0, help: 0, t0: Date.now(), done: false, mode, last: '' }; mem.sel = null;
   }
   const it = mem.it, q = it.p, sk = MP.byId[q.id], s = E.S(p, q.id);
-  // Practice bar: today's line (grades 3-6) or this week's minutes (7-12); once the line is reached it reads «биеллээ» and stays calm.
-  const barIn = () => { const g = goalInfo(p); return '<span class="sm">' + (g.unit ? 'Энэ долоо хоног <b class="mn">' + fmtN(g.n) + '</b> / ' + fmtN(g.T) + ' мин' : g.done ? 'Өнөөдрийн даалгавар биеллээ · <b class="mn">' + fmtN(g.n) + '</b> бодлого' : 'Өнөөдөр <b class="mn">' + fmtN(g.n) + '</b> / ' + fmtN(g.T)) + '</span><div class="prog"><i style="width:' + g.pct * 100 + '%"></i></div>'; };
   const crumb = q.mode === 'review' && mode !== 'review' ? '<p class="crumb">Давтлага: өмнө эзэмшсэн сэдэв. Мартаагүй эсэхийг шалгана.</p>' : p.stack.length && q.mode === 'learn' ? `<p class="crumb">Суурийг бэхжүүлж байна. Эзэмшмэгц «${T(p.stack[p.stack.length - 1])}» руу буцна.</p>` : '';
-  const lvH = () => q.mode === 'learn' ? `<ol class="lv-step" aria-label="Түвшин">${[1, 2, 3].map(i => `<li class="${i < s.lv ? 'done' : i === s.lv ? 'on' : ''}">${MP.LV[i]}</li>`).join('')}</ol><span class="mst-w"><span class="mst" aria-hidden="true"><i style="width:${num(E.mpct(p, q.id))}%"></i></span><span class="sm"><b>${num(E.mpct(p, q.id))}%</b> ахиц</span><span class="sr">. Ахиц: давсан шат бүр, Чадварлаг 80%, Эзэмшсэн 100%</span></span>${E.winMiss(s) ? `<span class="errs">Алдаа ${[0, 1, 2].map(i => `<i aria-hidden="true" class="${i < E.winMiss(s) ? 'x' : ''}"></i>`).join('')}<span class="sr">: ${num(E.winMiss(s))}. Энэ түвшний сүүлийн 6 бодлогоос 3-ыг алдвал нэг шат хялбар бодлогоор бэхжүүлнэ</span></span>` : ''}`
-    : q.mode === 'challenge' ? '<span class="tag l">Сорилт · Хүнд</span>' : '<span class="tag m">Давтлага</span>';
-  // One header: leave · title · pet, then level / points / sound on a wrapping meta row (fits 320 px without clipping).
-  app.innerHTML = `<div class="prac"><div class="ph-row"><a class="ibtn" href="#home" aria-label="Завсарлах: нүүр рүү">${ico('close')}</a><div class="ttl"><p class="eyebrow">${sk.gr}-р анги · ${sk.c} · ${SN[MP.dOf(sk.s)]}</p><h1 class="h2">${sk.t}</h1></div>${young(p) || p.gon === true ? `<button class="mini-pet" data-a="pet" aria-label="${p.pet ? esc(p.pet.name) + ': ' : ''}Тамагочи руугаа орох (бодлого чинь хадгалагдана)">${p.pet ? Pet.view(p.pet, { grade: p.gr, context: 'avatar' }) : `<span class="mp-i">${ico('buddy')}</span>`}</button>` : ''}</div>
-  <div class="ph-meta">${lvH()}${PT(p.pts)}<button class="snd-b" data-a="snd" aria-pressed="${MP.Snd.on}" aria-label="Дуу"><span class="i-on">${ico('speak')}</span><span class="i-off">${ico('mute')}</span></button></div>${crumb}
-  <div class="mbar">${barIn()}</div>
-  <div class="card qcard">${Tu.canSpeak() ? `<button class="btn lt sm say" data-a="say">${ico('speak')} Уншиж өгөх</button>` : ''}${itemHTML(q)}${fadeBox(q)}<div class="row act-row" id="btns"><button class="btn" data-a="submit">Шалгах</button><button class="btn o" data-a="hint">Зөвлөгөө</button><button class="btn lt" data-a="idk">Мэдэхгүй</button></div><div id="fb" aria-live="polite"></div></div>
-  <p class="lks"><a href="#path">Өөр сэдэв сонгох</a><a href="#home">Завсарлах</a><button class="lnk" data-a="ai">AI багшаас асуух</button></p></div>`;
+  // One quiet line: leave · skill name · session dots. Points, minutes, level and sound still accrue / live in the profile menu; they are only not shown here.
+  const di = mem.sess.n % 5, dots = [0, 1, 2, 3, 4].map(i => '<i class="' + (i < di ? 'on' : i === di ? 'now' : '') + '"></i>').join('');
+  document.body.setAttribute('data-prac', ''); // hides the floating tutor button; «Хамт бодъё» below opens the same panel
+  app.innerHTML = `<div class="prac p1"><div class="qbar"><a class="ibtn" href="#home" aria-label="Завсарлах: нүүр рүү">${ico('close')}</a><h1 class="ttl">${sk.t}</h1><div class="dots" role="img" aria-label="5 бодлогын ${num(di + 1)} дэх">${dots}</div></div>${crumb}
+  <div class="card qcard">${Tu.canSpeak() ? `<button class="btn lt sm say" data-a="say">${ico('speak')} Уншиж өгөх</button>` : ''}${itemHTML(q)}${fadeBox(q)}<div class="row act-row" id="btns"><button class="btn" data-a="submit">Шалгах</button></div><div class="quiet" id="qlk"><button class="lnk" data-a="hint">Зөвлөгөө</button><button class="lnk" data-a="idk">Мэдэхгүй</button><button class="lnk" data-a="ai">Хамт бодъё</button></div><div id="fb" aria-live="polite"></div></div></div>`;
   selAct(); bindSv(); const f = app.querySelector('input.in'); f && f.focus({ preventScroll: true });
   act.say = () => Tu.speak(Tu.plain(q.q)); act.ai = () => Tu.toggle(true);
-  act.pet = () => openPet(); act.snd = b => { p.snd = p.snd === false; MP.Snd.on = p.snd !== false; save(); b.setAttribute('aria-pressed', MP.Snd.on); MP.Snd.on && MP.Snd.pop(); };
+  
   const fb = (cls, html) => { $('#fb').innerHTML = `<div class="fb ${cls} pop">${html}</div>`; };
   let offerL = null; // Step 8: a lesson offered next to the result (second button «Жишээ үзье»)
-  const finish = (html, failed, label, alt) => { if (mem.lesson && mode === 'learn') { label = 'Жишээ үзье'; alt = ''; } else if (offerL && !alt) alt = 'Жишээ үзье'; it.done = true; mem.sess.n++; if (mode === 'review') mem.sess.rev = (mem.sess.rev || 0) + 1; $('#btns').innerHTML = `<button class="btn" data-a="next" id="nx">${label || 'Дараагийн бодлого'}</button>${alt ? `<button class="btn lt" data-a="alt">${esc(alt)}</button>` : ''}`; fb(html[0], html[1] + (failed ? signals() : '')); $('#nx').focus({ preventScroll: true }); app.querySelectorAll('input.in').forEach(x => x.disabled = true); Tu.changed(); };
+  const finish = (html, failed, label, alt) => { if (mem.lesson && mode === 'learn') { label = 'Жишээ үзье'; alt = ''; } else if (offerL && !alt) alt = 'Жишээ үзье'; it.done = true; mem.sess.n++; if (mode === 'review') mem.sess.rev = (mem.sess.rev || 0) + 1; $('#btns').innerHTML = `<button class="btn" data-a="next" id="nx">${label || 'Дараагийн бодлого'}</button>${alt ? `<button class="btn lt" data-a="alt">${esc(alt)}</button>` : ''}`; fb(html[0], html[1] + (failed ? signals() : '')); $('#nx').focus({ preventScroll: true }); app.querySelectorAll('input.in').forEach(x => x.disabled = true); const ql = $('#qlk'); if (ql) ql.hidden = true; Tu.changed(); };
   const signals = () => { if (mem.sess.n - (mem.sigAt || -9) < 5) return ''; const sg = E.signals(p); if (sg.length) mem.sigAt = mem.sess.n; let h = '';
     if (sg.includes('fast')) h += '<p class="fb no">Яарах хэрэггүй. Бодлогоо дахин уншаад, алхам алхмаар бодоорой.</p>';
     if (sg.includes('stuck')) h += '<p class="fb no">Хэд хэдэн бодлого хэцүү байлаа. Түр амрах уу, эсвэл өөр салбарын сэдэв сонгох уу? AI багш, багш, эцэг эхээсээ асуух нь ч зөв алхам. <a href="#path">Сэдэв сонгох</a></p>';
     if (sg.includes('idk')) h += '<p class="fb no">«Мэдэхгүй» гэж үнэнээр хэлсэн нь зөв. Хамгийн их тусалсан нь юу байсныг санаарай.</p>';
     return h; };
-  const hop = n => { const mp = app.querySelector('.mini-pet'); if (!mp) return; mp.classList.remove('hop'); void mp.offsetWidth; mp.classList.add('hop'); const f2 = document.createElement('span'); f2.className = 'plus1'; f2.textContent = n ? `+${n}★` : '+1'; mp.append(f2); setTimeout(() => f2.remove(), 1100); const pc = app.querySelector('.pts b'); if (pc) pc.textContent = fmtN(p.pts || 0); };
   act.next = () => { mem.it = null; if (mem.lesson && mode === 'learn') { lessonView(mode); Tu.changed(); return; } practice(mode); Tu.changed(); };
   act.hint = () => { if (it.done) return; it.help++; const ex = it.help > 1; fb('no', `<b>Зөвлөгөө:</b> ${sk.tip}${ex && q.sol && q.sol[0] ? `<p><b>Эхний алхам:</b> ${q.sol[0]}</p>` : ''}<p class="sm">Илүү тусламж хэрэгтэй бол <button class="lnk" data-a="ai">AI багшаас асуу</button>.</p>`); };
   const handle = (a, before) => {
@@ -653,13 +660,13 @@ function practice(mode) {
     const L0 = a.open || a.offer ? { id: a.open || a.offer, k: a.k, from: q.id } : null; offerL = null;
     if (L0 && (a.open || (a.act === 'reset' && a.auto))) mem.lesson = L0; else if (L0) { offerL = L0; act.alt = () => { mem.lesson = L0; act.next(); }; }
     const stuckTxt = a.open ? '<p><b>Энэ сэдэв дээр удаан ажиллалаа.</b> Жишээг хамт харъя' + (a.down ? ', дараа нь суурь сэдвийг бэхжүүлье.' : '.') + ' Багшид чинь мэдэгдлээ.</p>' : a.nc ? '<p>Жишээг хамт харвал илүү амар болно.</p>' : '';
-    save(); const lr = app.querySelector('.lvrow'); if (lr && a.act !== 'reset') lr.innerHTML = lvH(); const mb = app.querySelector('.mbar'); if (mb) mb.innerHTML = barIn();
+    save(); 
     const note = a.note === 'fix' ? ' Алдаагаа өөрөө олж засав. Энэ бол сайн стратеги.' : a.note === 'help' ? ' Зөвлөгөөг ашиглаж бодлоо. Тусламж хүсэх нь ухаалаг алхам.' : '';
     if (q.type === 'mc' && ['ok', 'levelup', 'mastered', 'reveal', 'reset'].includes(a.act)) app.querySelectorAll('.opt').forEach((x, i) => { if (q.opts[i].ok) x.classList.add('ok'); x.disabled = true; });
     const SFX = { ok: 'ok', levelup: 'level', mastered: 'mast', hint: 'bad', example: 'bad', reset: 'hint', reveal: 'hint' }; if (MP.Snd[SFX[a.act]]) MP.Snd[SFX[a.act]]();
     // Drops follow the engine's verdict, not the answer: a wrong or «Мэдэхгүй» answer can still make the week active.
     const dr = a.weekActive || a.proven ? dropsAfter(p, a) : null;
-    if (['ok', 'levelup', 'mastered'].includes(a.act)) { hop(a.pts); goalMoments(p, before, a, dr); earnBorts(p); }
+    if (['ok', 'levelup', 'mastered'].includes(a.act)) { goalMoments(p, before, a, dr); earnBorts(p); }
     if (a.act === 'ok') return finish(['ok', `<b>${OKS[Math.floor(Math.random() * OKS.length)]}</b>${note}${a.proven ? ` <b>«${esc(sk.t)}» сэдэв Эзэмшсэн боллоо!</b> Өдрийн дараа ч санаж байна.` : a.more ? ' Эзэмшсэн болохын тулд өөр төрлийн ' + num(a.more) + ' бодлого үлдлээ.' : ''}` + stuckTxt + `${a.review ? ` Дараагийн давтлага ${E.RULES.gaps[s.box]} хоногийн дараа.` : ''}${a.challenge ? ' Сорилтын бодлогыг даван туллаа!' : ''}`]);
     if (a.act === 'levelup') return finish(['ok', `<b>Зөв! Дараагийн шат: ${MP.LV[a.lv]} түвшин.</b>${note} Бодлого жаахан хүндрэнэ.`]);
     if (a.act === 'mastered' && a.again) return finish(['ok', '<b>«' + esc(sk.t) + '» сэдвийг дахин бодлоо.</b> ' + (a.kept === 'mast' ? 'Эзэмшсэн' : 'Чадварлаг') + ' хэвээр.' + note]);
@@ -686,7 +693,7 @@ const fadeBox = q => q.fade && q.sol && q.sol.length > 1 ? `<div class="fade"><b
 /* ---------- ОНОЛЫН ХИЧЭЭЛ: 3 алдааны дараа (гол санаа → алхамтай жишээ → хамтдаа бодох → өөрөө) ----------
    Тайлбар нь хүүхдийн алдааны төрөл, зарцуулсан хугацаанаас (E.insight) хамаарч өөрчлөгдөнө. */
 function lessonView(mode) {
-  freeRO(); const p = pr(), L = mem.lesson; if (!L || !MP.byId[L.id]) { mem.lesson = null; return practice(mode); }
+  freeRO(); document.body.removeAttribute('data-prac'); const p = pr(), L = mem.lesson; if (!L || !MP.byId[L.id]) { mem.lesson = null; return practice(mode); }
   const id = L.id, sk = MP.byId[id], ins = E.insight(p, id), k = L.k && L.k !== 'unk' ? L.k : (ins.k || L.k), t0 = Date.now(), o = Math.floor(Math.random() * 60);
   const ex1 = pickB(id, 1, o), ex2 = pickB(id, 1, o + 7); let step = 0, shown = Math.min(1, (ex2.sol || []).length - 1);
   const end = () => { E.logPush(p, { t: Date.now(), id, m: 't', ok: null, ms: Date.now() - t0 }); mem.lesson = null; save(); mem.it = null; practice(mode); Tu.changed(); };

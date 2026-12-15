@@ -358,7 +358,7 @@ const mk = (M2, id, lv, seed) => { const p = M2.byId[id].g(new M2.R(seed), lv); 
 }
 { // 4c. key presses reach the field; «Шалгах»/«Дараах» follow the field; a selected answer is replaced
   const b = boot(true, 'g7_int'); const item = mk(b.M, 'g7_int', 1, 3); b.render(item);
-  for (const k of ['neg', '1', '2', 'dec', '5']) b.pk(k); ok(b.inputs()[0].value === '−12.5', 'pad keys edit the focused field: ' + b.inputs()[0].value);
+  for (const k of ['neg', '1', '2', 'dec', '5']) b.pk(k); ok(b.inputs()[0].value === '−12,5', 'pad keys (the key shows a decimal comma) edit the focused field: ' + b.inputs()[0].value);
   b.pk('back'); b.pk('back'); ok(b.inputs()[0].value === '−12', 'backspace');
   b.inputs()[0].selectionStart = 0; b.inputs()[0].selectionEnd = b.inputs()[0].value.length; b.pk('7'); ok(b.inputs()[0].value === '7', 'a fully selected (previous wrong) answer is replaced by the next key');
   const f = mk(b.M, 'g9_quad', 3, 5); const html = b.next(f); ok((html.match(/class="in"/g) || []).length === 2 && /data-pk="go"[^>]*>Дараах</.test(html), 'two fields: the last key says «Дараах»');

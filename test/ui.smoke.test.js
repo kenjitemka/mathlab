@@ -156,7 +156,7 @@ for (const [fx, json] of fixtures.filter(f => f[0] !== 'hostile')) {
     const b = bandOf(fx, id); ok(b.band === want, `grade ${gr}: html data-band is "${want}" (got "${b.band}")`);
     ok(!b.html.includes('data-block="active-weeks"') && !/Идэвхтэй долоо хоног/.test(b.html), `grade ${gr}: no active-week text at all on the home screen`);
     if (want === 'young') ok(b.html.indexOf('class="btn pri') > 0 && b.html.indexOf('class="btn pri') < b.html.indexOf('href="#buddy"'), `grade ${gr}: the primary button comes before the pet row in DOM order`);
-    { const lv = render(b.c, 'learn'); const h = lv.html || ''; ok(want === 'young' ? /Өнөөдөр <b class="mn">|Өнөөдрийн даалгавар биеллээ/.test(h) && !/Энэ долоо хоног <b/.test(h) : /Энэ долоо хоног <b class="mn">/.test(h) && !/Өнөөдөр <b class="mn">/.test(h), `grade ${gr}: the practice bar shows ${want === 'young' ? "today's goal" : 'weekly minutes'} (${globalThis.location.hash})`); }
+    { const lv = render(b.c, 'learn'); const h = lv.html || ''; ok(!/class="mbar"|Энэ долоо хоног <b|Өнөөдөр <b class="mn">|class="pts"|snd-b|mini-pet|class="lv-step"|class="eyebrow"|class="prog"/.test(h), `grade ${gr}: the practice screen shows no points, minutes, sound, pet, level chips, meta line or percent bar`); }
     ok(!/\/ 3 өдөр|\/ 1 сэдэв/.test(b.html), `grade ${gr}: no "a / 3" week progress on home`);
     ok(b.html.includes(gr <= 6 ? 'Өнөөдрийн зорилго' : 'Энэ долоо хоногийн минут'), `grade ${gr}: home header shows ${gr <= 6 ? "today's goal" : 'weekly minutes'}`);
     ok((b.html.match(/class="btn pri/g) || []).length === 1, `grade ${gr}: exactly one primary (yellow) button on home`);

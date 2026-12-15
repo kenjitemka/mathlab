@@ -333,6 +333,19 @@ html[data-band=young] .btn.pri,html[data-band=young] .act-row .btn:first-child{m
 .act-row .btn.lt{border-width:2px}
 body[data-view=learn] .tu,body[data-view=review] .tu,body[data-view=challenge] .tu{bottom:calc(160px + env(safe-area-inset-bottom))}
 .qcard .say{margin:0 0 var(--s2)}
+.p1{max-width:520px}.p1 .qbar{display:flex;align-items:center;gap:var(--s3);min-height:var(--tap-l)}.p1 .qbar .ttl{flex:1;min-width:0;margin:0;font-size:var(--t-l);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dots{display:flex;gap:var(--s2);flex:none}.dots i{width:var(--s3);height:var(--s3);border-radius:var(--r-pill);border:var(--bw) solid var(--edge);box-sizing:border-box}.dots i.on{background:var(--ink);border-color:var(--ink)}.dots i.now{background:var(--yel);border-color:var(--ink)}
+.p1 .qcard{margin-top:var(--s2)}.p1 .q{margin-bottom:var(--s3)}
+.p1 .act-row{position:static;margin:var(--s3) 0 0;padding:0;background:none}.p1 .act-row .btn:first-child{flex:1 1 100%}
+.quiet{display:flex;flex-wrap:wrap;justify-content:center;gap:0 var(--s5)}.quiet .lnk{font-weight:800}
+.p1 .ans{flex-wrap:nowrap}.p1 .ans input{width:100%;min-height:calc(var(--tap) + var(--s4));font:800 var(--t-2xl) var(--font-head);text-align:center}.p1 .fl input{width:100%}
+.p1 .apad{max-width:none;gap:var(--s2);margin-top:var(--s3)}.p1 .apk{min-height:calc(var(--tap) + var(--s2))}.p1 .apk.tx{line-height:1.1;white-space:normal}
+.p1 .apk:focus-visible,.p1 .apad-t:focus-visible{outline:var(--bw) solid var(--focus);outline-offset:2px}
+.frw{position:relative;display:block;flex:1}.frs .frv{display:none}
+.frs[data-stk="1"] .frv{display:flex;align-items:center;justify-content:center;gap:var(--s3);min-height:calc(var(--tap) * 2);border:var(--bw) solid var(--ink);border-radius:var(--r-m);background:var(--paper);font:800 var(--t-2xl) var(--font-head)}
+.frs[data-stk="1"] .in{position:absolute;inset:0;width:100%;height:100%;opacity:0;min-height:0}.frs[data-stk="1"] .frw:focus-within .frv{outline:var(--bw) solid var(--focus);outline-offset:2px}
+.frk{display:inline-grid;justify-items:center;gap:var(--s1);line-height:1}.frk span{min-width:2ch;min-height:1.1em;padding:var(--s1) var(--s2);border-radius:var(--r-s);border:var(--bw) dashed var(--edge);text-align:center}.frk span.on{border-style:solid;border-color:var(--ink)}.frk i{display:block;width:100%;height:var(--bw);background:var(--ink)}
+body[data-prac] .tu-fab{display:none}
 .fb{border-radius:var(--r-m);padding:var(--s4)}
 .fb p:last-child{margin-bottom:0}
 /* tables: cards on phones, sticky first column on wide screens */

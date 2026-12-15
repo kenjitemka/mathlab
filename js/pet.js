@@ -303,7 +303,7 @@ function wearBody(K, A, W, L) {
     L.push({ parts: [sh('path', `d="${d}"`, BLUE), sh('circle', `cx="${f(x2)}" cy="${f(yT - bry * .22)}" r="5"`, YEL)], det: `<path d="M${f(x1 + 6)} ${f(by + bry * .42)}Q${f(bx)} ${f(by + bry * .08)} ${f(x2 - 6)} ${f(by + bry * .08)}" stroke="${YEL}" stroke-width="3" fill="none" stroke-linecap="round"/>` }); }
   if (W.includes('deel')) L.push(cloth('#2f6fd6', YEL, RED));
   if (W.includes('saddle') && A.kind !== 'robot') {
-    const k = bry / 26, sx = A.back[0], sy = A.back[1];
+    const k = A.backK || bry / 26, sx = A.back[0], sy = A.back[1];
     L.push({ parts: [sh('rect', rc(sx - 21 * k, sy - 3 * k, 42 * k, 22 * k, 7 * k), BLUE), ln(`M${f(sx)} ${f(sy + 6 * k)}V${f(sy + 30 * k)}`, 2.5, '#6b4423'), sh('rect', rc(sx - 5 * k, sy + 29 * k, 10 * k, 6 * k, 2.5), YEL),
       sh('path', `d="M${f(sx - 17 * k)} ${f(sy + 3 * k)}Q${f(sx - 20 * k)} ${f(sy - 15 * k)} ${f(sx - 11 * k)} ${f(sy - 13 * k)}Q${f(sx)} ${f(sy - 3 * k)} ${f(sx + 11 * k)} ${f(sy - 13 * k)}Q${f(sx + 20 * k)} ${f(sy - 15 * k)} ${f(sx + 17 * k)} ${f(sy + 3 * k)}Z"`, RED)],
       det: `<path d="M${f(sx - 17 * k)} ${f(sy + 14 * k)}h${f(34 * k)}" stroke="${YEL}" stroke-width="2" stroke-dasharray="4 3"/>` + [-9, 0, 9].map(d => `<circle cx="${f(sx + d * k)}" cy="${f(sy - (d ? 4 : 1) * k)}" r="${f(2.1 * k)}" fill="${YEL}"/>`).join('') });
@@ -325,10 +325,10 @@ function wearHead(K, A, W, L, skipHat) {
 const sealDet = (x, y, k) => `<circle cx="${f(x)}" cy="${f(y)}" r="${f(8 * k)}" fill="${GOLD}" stroke="${INK}" stroke-width="1.8"/>` + ulzii(f(x), f(y), f(.45 * k), INK, 2.6);
 /* ================= botgo: approved, plus the cute variant (o.cute) ================= */
 const BOT4 = [
-  { hx: 124, hy: 108, hr: 41, bx: 78, by: 148, brx: 36, bry: 23, hump: 12, lw: 13 },
-  { hx: 136, hy: 86, hr: 37, bx: 84, by: 131, brx: 45, bry: 27, hump: 16, lw: 13 },
-  { hx: 140, hy: 74, hr: 35.5, bx: 85, by: 124.5, brx: 48.5, bry: 29, hump: 18, lw: 13.5 },
-  { hx: 144, hy: 62, hr: 34, bx: 86, by: 118, brx: 52, bry: 31, hump: 20, lw: 14 }
+  { hx: 136, hy: 95.7, hr: 36.8, bx: 70, by: 131, brx: 39.8, bry: 22.2, hump: 8.2, lw: 10.0 },
+  { hx: 139, hy: 81.9, hr: 35.0, bx: 74, by: 122, brx: 45.2, bry: 24.1, hump: 11.8, lw: 10.4 },
+  { hx: 144, hy: 70.0, hr: 33.8, bx: 71, by: 115.6, brx: 50, bry: 23.5, hump: 16.4, lw: 10.8 },
+  { hx: 148, hy: 59.2, hr: 32.5, bx: 70, by: 108.5, brx: 54.5, bry: 24.5, hump: 20.0, lw: 11.2 }
 ];
 function botgoC(o) {
   const K = kitC(o.W || 4, o.key === false ? 0 : 5), { sh, ln, out } = K, c = o.c, m = o.mood, F = o.F, s = F === 0 ? 0 : F === 3 ? 2 : 1, G = 182, W = o.wear || [];
@@ -338,27 +338,36 @@ function botgoC(o) {
   if (o.cute && sleep) hx = Math.min(hx, 194 - hr);
   const dy = m === 'happy' ? -8 : 0, L = [];
   const legTop = by + bry * .35;
-  const leg = (x, col, tf) => { const p = [sh('rect', rc(x - lw / 2, legTop, lw, G - 4 - legTop, lw / 2), col), sh('rect', rc(x - lw / 2 - 2.5, G - 10, lw + 5, 10, 5), hoof)]; return tf ? { parts: p, tf } : { parts: p }; };
+  /* tapered leg: thigh lw wide, ankle .82 lw, then a wider hoof; its top hides behind the body */
+  const leg = (x, col, tf) => { const tp = lw * .09, p = [sh('path', `d="M${f(x - lw / 2)} ${f(legTop)}L${f(x - lw / 2 + tp)} ${G - 8}L${f(x + lw / 2 - tp)} ${G - 8}L${f(x + lw / 2)} ${f(legTop)}Z"`, col), sh('rect', rc(x - lw / 2 - 2, G - 10, lw + 4, 10, 5), hoof)]; return tf ? { parts: p, tf } : { parts: p }; };
   const fx1 = bx - brx * .52, fx2 = bx + brx * .56;
   L.push({ parts: [ln(`M${f(bx - brx * .9)} ${f(by - 4)}q${-14} ${2} ${-13} ${18}`, 5, c.dark), sh('ellipse', el(bx - brx * .9 - 13, by + 17, 5, 7), c.dark)] });
   const liftA = m === 'cheer' ? -24 : m === 'hungry' ? -14 : 0;
   if (!sleep) { L.push(leg(fx1 + 11, c.dark)); L.push(leg(fx2 + 11, c.dark, liftA ? `rotate(${liftA} ${f(fx2 + 11)} ${f(legTop + 4)})` : '')); }
-  const body = [sh('ellipse', el(bx - brx * .4, by - bry * .78, hump * 1.05, hump * 1.2), c.body), sh('ellipse', el(bx + brx * .2, by - bry * .86, hump * 1.05, hump * 1.2), c.body), sh('ellipse', el(bx, by, brx, bry), c.body)];
+  const humpD = (bx, by, brx, bry, h) => { const X = u => f(bx + brx * u), Y = v => f(by + v), T = by - bry;
+    return `M${X(-1)} ${Y(0)}C${X(-1)} ${Y(-bry * .72)} ${X(-.9)} ${Y(-bry * .92)} ${X(-.74)} ${f(T + bry * .06)}` +
+      `C${X(-.62)} ${f(T - h * .85)} ${X(-.5)} ${f(T - h)} ${X(-.36)} ${f(T - h)}` +
+      `C${X(-.22)} ${f(T - h)} ${X(-.16)} ${f(T - h * .3)} ${X(-.05)} ${f(T - h * .3)}` +
+      `C${X(.06)} ${f(T - h * .3)} ${X(.12)} ${f(T - h * .92)} ${X(.26)} ${f(T - h * .92)}` +
+      `C${X(.4)} ${f(T - h * .92)} ${X(.5)} ${f(T - h * .1)} ${X(.64)} ${f(T + bry * .1)}` +
+      `C${X(.88)} ${Y(-bry * .72)} ${X(1)} ${Y(-bry * .4)} ${X(1)} ${Y(0)}` +
+      `C${X(1)} ${Y(bry * .78)} ${X(.55)} ${Y(bry)} ${X(0)} ${Y(bry)}C${X(-.55)} ${Y(bry)} ${X(-1)} ${Y(bry * .78)} ${X(-1)} ${Y(0)}Z`; };
+  const body = [sh('path', `d="${humpD(bx, by, brx, bry, hump)}"`, c.body)];
   let bdet = `<ellipse ${el(bx - 2, by + bry * .5, brx * .78, bry * .42)} fill="${c.dark}" opacity=".28"/>` +
-    [[-.4, -.78], [.2, -.86]].map(([a, b]) => `<path d="M${f(bx + brx * a - hump * .5)} ${f(by + bry * b - hump * .75)}q${f(hump * .5)} ${f(-hump * .45)} ${f(hump)} 0" stroke="${c.light}" stroke-width="3" stroke-linecap="round" fill="none"/>`).join('');
+    [[-.36 - .1, 1], [.26 - .1, .92]].map(([a, b]) => `<path d="M${f(bx + brx * a - 3)} ${f(by - bry - hump * b + 5)}q${f(brx * .1)} ${f(-4)} ${f(brx * .2)} 0" stroke="${c.light}" stroke-width="3" stroke-linecap="round" fill="none"/>`).join('');
   bdet += markings('botgo', o.seed, { bx, by, brx, bry }, c) + dKheeOf(o, { bx, by, brx, bry }) + (o.polish ? sealDet(bx - brx * .55, by + bry * .05, bry / 30) : '');
-  L.push({ parts: body, det: bdet, cls: 'pe-body' });
-  const A = { kind: 'botgo', hx, hy, hr, top: hy - hr * .86, body: { bx, by, brx, bry }, back: [bx - brx * .1, by - bry * .98], nk: [hx - hr * .3, hy + hr * .8], foot: fx2, lw, held: [Math.max(16, bx - brx - 8), G - 2] };
-  wearBody(K, A, W, L); dropWear(K, A, o, L, 'body');
-  if (!sleep) { L.push(leg(fx1, c.body)); L.push(leg(fx2, c.body)); }
-  else L.push({ parts: [sh('ellipse', el(bx - brx * .5, G - 5, 13, 6), c.body), sh('ellipse', el(bx + brx * .3, G - 5, 13, 6), c.body)] });
-  if (s > 0 && !sleep) {
-    const nd = `M${f(bx + brx * .66)} ${f(by - bry * .1)}Q${f(bx + brx * 1.02)} ${f(by - bry * .5)} ${f(hx - 5)} ${f(hy + hr * .45)}`;
-    const np = [ln(nd, s === 2 ? 25 : 23, c.body)];
-    if (s === 2) [[.86, .28, 8], [1.02, -.06, 7.5], [1.1, -.42, 6.5]].forEach(([a, b, r]) => np.unshift(sh('circle', `cx="${f(bx + brx * a + 6)}" cy="${f(by + bry * b)}" r="${r}"`, c.dark)));
-    if (F === 2) [[.92, .12, 6], [1.06, -.24, 5.5]].forEach(([a, b, r]) => np.unshift(sh('circle', `cx="${f(bx + brx * a + 6)}" cy="${f(by + bry * b)}" r="${r}"`, c.dark)));
-    L.push({ parts: np });
+  if (!sleep) {
+    const n = Math.min(1, o.t / 3), B1 = [bx + brx * .3, by - bry * .7], B2 = [bx + brx * (.97 - .05 * n), by - bry * .3 * n], T2 = [hx - hr * (.1 + .06 * n), hy + hr * (.62 + .1 * n)], T1 = [hx - hr * .6, hy];
+    const C = [B2[0] + 6 + 16 * n, T2[1] + (B2[1] - T2[1]) * .62];
+    const nd = `M${f(B1[0])} ${f(B1[1])}L${f(T1[0])} ${f(T1[1])}L${f(T2[0])} ${f(T2[1])}Q${f(C[0])} ${f(C[1])} ${f(B2[0])} ${f(B2[1])}Z`;
+    const wool = F >= 2 ? [0, 1, 2].map(i => { const u = .25 + i * .25, x = T2[0] + (B2[0] - T2[0]) * u + 2 * n - 7, y = T2[1] + (B2[1] - T2[1]) * u; return `<path d="M${f(x)} ${f(y - 5)}q5 2 4 7" stroke="${c.dark}" stroke-width="3" fill="none" stroke-linecap="round" opacity=".6"/>`; }).join('') : '';
+    L.push({ parts: [sh('path', `d="${nd}"`, c.body)], det: wool });
   }
+  if (!sleep) { L.push(leg(fx1, c.body)); L.push(leg(fx2, c.body)); }
+  L.push({ parts: body, det: bdet, cls: 'pe-body' });
+  const A = { kind: 'botgo', hx, hy, hr, top: hy - hr * .86, body: { bx, by, brx, bry }, back: [bx - brx * .05, by - bry - hump * .3], backK: brx * .62 / 44, nk: [hx - hr * .3, hy + hr * .8], foot: fx2, lw, held: [Math.max(16, bx - brx - 8), G - 2] };
+  wearBody(K, A, W, L); dropWear(K, A, o, L, 'body');
+  if (sleep) L.push({ parts: [sh('ellipse', el(bx - brx * .5, G - 5, 13, 6), c.body), sh('ellipse', el(bx + brx * .3, G - 5, 13, 6), c.body)] });
   wearNeck(K, A, W, L); dropWear(K, A, o, L, 'neck');
   const tilt = m === 'cheer' ? `rotate(-7 ${hx} ${f(hy + hr * .6)})` : m === 'hungry' ? 'translate(0 -3)' : '';
   const hat = hasHeadwear(W) || dHasHat(o), top = hy - hr * .86;
@@ -416,33 +425,35 @@ function markings(kind, seed, B, c) {
 /* baby proportions in every form: big head (hr), short thick legs, small round body */
 const SP = {};
 SP.unaga = { T: [
-  { hx: 126, hy: 96, hr: 42, bx: 80, by: 145, brx: 33, bry: 21, lw: 14 },
-  { hx: 132, hy: 86, hr: 40, bx: 82, by: 139, brx: 38, bry: 23, lw: 14.5 },
-  { hx: 138, hy: 77, hr: 38, bx: 84, by: 133, brx: 43, bry: 25, lw: 15 },
-  { hx: 142, hy: 70, hr: 37, bx: 85, by: 129, brx: 47, bry: 27, lw: 15.5 }], horse: 1 };
+  { hx: 130, hy: 96, hr: 41, bx: 78, by: 142, brx: 34, bry: 24, lw: 12 },
+  { hx: 137, hy: 82, hr: 39, bx: 80, by: 131, brx: 40, bry: 27, lw: 13 },
+  { hx: 143, hy: 71, hr: 37.5, bx: 82, by: 122, brx: 46, bry: 29, lw: 13.5 },
+  { hx: 147, hy: 62, hr: 36, bx: 84, by: 115, brx: 50, bry: 31, lw: 14 }], horse: 1 };
 SP.hiimori = { T: [
-  { hx: 126, hy: 96, hr: 42, bx: 80, by: 145, brx: 33, bry: 21, lw: 13.5 },
-  { hx: 132, hy: 86, hr: 40, bx: 82, by: 139, brx: 38, bry: 23, lw: 14 },
-  { hx: 138, hy: 77, hr: 38, bx: 84, by: 133, brx: 43, bry: 25, lw: 14.5 },
-  { hx: 142, hy: 70, hr: 37, bx: 85, by: 129, brx: 47, bry: 27, lw: 15 }], horse: 1, wings: 1 };
+  { hx: 130, hy: 96, hr: 41, bx: 78, by: 142, brx: 34, bry: 24, lw: 11.5 },
+  { hx: 137, hy: 82, hr: 39, bx: 80, by: 131, brx: 40, bry: 27, lw: 12.5 },
+  { hx: 143, hy: 71, hr: 37.5, bx: 82, by: 122, brx: 46, bry: 29, lw: 13 },
+  { hx: 147, hy: 62, hr: 36, bx: 84, by: 115, brx: 50, bry: 31, lw: 13.5 }], horse: 1, wings: 1 };
 SP.hurga = { T: [
-  { hx: 124, hy: 112, hr: 40, bx: 78, by: 151, brx: 36, bry: 25, lw: 11 },
-  { hx: 130, hy: 104, hr: 39, bx: 81, by: 146, brx: 40, bry: 27, lw: 11.5 },
-  { hx: 135, hy: 97, hr: 38, bx: 83, by: 141, brx: 44, bry: 29, lw: 12 },
-  { hx: 139, hy: 91, hr: 37, bx: 85, by: 137, brx: 48, bry: 31, lw: 12.5 }] };
+  { hx: 132, hy: 98, hr: 38, bx: 80, by: 137, brx: 40, bry: 27, lw: 10.5 },
+  { hx: 138, hy: 90, hr: 37, bx: 82, by: 131, brx: 42, bry: 28.5, lw: 11 },
+  { hx: 143, hy: 82, hr: 36, bx: 84, by: 125, brx: 47, bry: 31.5, lw: 11.5 },
+  { hx: 147, hy: 74, hr: 35, bx: 87, by: 117, brx: 54, bry: 34, lw: 12 }] };
 SP.irves = { T: [
-  { hx: 124, hy: 113, hr: 44, bx: 76, by: 158, brx: 34, bry: 19, lw: 16 },
-  { hx: 130, hy: 105, hr: 42, bx: 80, by: 153, brx: 39, bry: 21, lw: 16.5 },
-  { hx: 135, hy: 98, hr: 40, bx: 83, by: 148, brx: 44, bry: 23, lw: 17 },
-  { hx: 139, hy: 92, hr: 39, bx: 85, by: 144, brx: 49, bry: 25, lw: 17.5 }] };
+  { hx: 136, hy: 101, hr: 41, bx: 82, by: 148, brx: 39, bry: 21, lw: 15 },
+  { hx: 142, hy: 92, hr: 39.5, bx: 85, by: 144, brx: 46, bry: 23, lw: 15.5 },
+  { hx: 147, hy: 83, hr: 38, bx: 88, by: 139.5, brx: 52, bry: 24.5, lw: 16 },
+  { hx: 151, hy: 75, hr: 37, bx: 91, by: 135, brx: 56, bry: 26, lw: 16.5 }] };
 
 function quadC(kind, o) {
   const K = kitC(o.W || 4, o.key === false ? 0 : 5), { sh, ln, out } = K, sp = SP[kind], c = o.c, m = o.mood, F = o.F, G = 182, W = o.wear || [], seed = o.seed || 0;
   const sleep = m === 'sleep', fly = !!o.fly && sp.wings && !sleep && m !== 'eat' && m !== 'hungry';
   let { hx, hy, hr, bx, by, brx, bry, lw } = tblN(sp.T, o.t);
   if (sleep) { by = G - bry + 1; hx = Math.min(194 - hr, bx + brx * .55 + hr * .72); hy = G - hr * .86; }
-  const dy = m === 'happy' ? -8 : fly ? -24 : 0, L = [], legTop = by + bry * .3, r = rng(seed || 1);
-  const fx1 = bx - brx * .5, fx2 = bx + brx * .5, off = lw * .8;
+  // The grown hiimori stands taller, so the flying lift shrinks with the room left above the head: a hat must stay inside the
+  // game sprite's 36 units of headroom.
+  const dy = m === 'happy' ? -8 : fly ? -Math.min(24, hy - hr - 5) : 0, L = [], legTop = by + bry * .3, r = rng(seed || 1);
+  const fx1 = bx - brx * .5, fx2 = bx + brx * .5, off = lw * (kind === 'hurga' ? 1.75 : .8);
   const dark2 = mixHex(c.body, c.dark, kind === 'hurga' ? .0 : .28);
   const polishHoof = o.polish > 1;
   /* legs: hooves (unaga, hiimori, hurga) or paws (irves) */
@@ -470,10 +481,10 @@ function quadC(kind, o) {
     if (sp.wings) { const P = [], pts = [[x0 - 4, y0 + 4, 7], [x0 - 12, y0 + 12, 8], [x0 - 14, y0 + 24, 9], [x0 - 8, y0 + 33, 7.5]]; pts.forEach(([x, y, rr], i) => P.push(sh('circle', `cx="${f(x)}" cy="${f(y)}" r="${f(rr * hr / 40)}"`, maneCols[i % maneCols.length]))); tailL = { parts: P, det: pts.map(([x, y, rr]) => `<path d="M${f(x - rr * .55)} ${f(y - rr * .1)}q${f(rr * .15)} ${f(-rr * .45)} ${f(rr * .55)} ${f(-rr * .5)}" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round" opacity=".85"/>`).join('') }; }
     else tailL = { parts: [ln(`M${f(x0)} ${f(y0)}q-15 2 -15 20`, 9, maneCols[0]), sh('ellipse', el(x0 - 16, y0 + 26, 8, 12, 12), maneCols[0])], det: W.includes('mane') ? `<path d="M${f(x0 - 16)} ${f(y0 + 18)}v14" stroke="${YEL}" stroke-width="3" stroke-linecap="round"/>` : '' };
   } else if (kind === 'hurga') {
-    tailL = { parts: [sh('ellipse', el(bx - brx * .95, by + bry * .1, bry * .42, bry * .5), c.body)], det: `<path d="M${f(bx - brx * .95)} ${f(by - bry * .2)}v${f(bry * .55)}" stroke="${mixHex(c.body, c.dark, .25)}" stroke-width="2" stroke-linecap="round"/>` };
+    tailL = { parts: [sh('ellipse', el(bx - brx * 1.04, by - bry * .08, bry * .4, bry * .44), c.body)], det: `<path d="M${f(bx - brx * .95)} ${f(by - bry * .2)}v${f(bry * .55)}" stroke="${mixHex(c.body, c.dark, .25)}" stroke-width="2" stroke-linecap="round"/>` };
   } else if (kind === 'irves') {
-    const tw = lw * 1.12;
-    const P0 = sleep ? [bx - brx * .9, by + bry * .1] : [bx - brx * .82, by - bry * .1], P1 = sleep ? [bx - brx * .5, G + 6] : [bx - brx * 1.6, by + bry * .1], P2 = sleep ? [bx + brx * .7, G - 7] : [bx - brx * 1.32, by - bry * 2.15];
+    const tw = lw * 1.15, sc = hr / 40;
+    const P0 = sleep ? [bx - brx * .9, by + bry * .1] : [bx - brx * .82, by - bry * .1], P1 = sleep ? [bx - brx * .5, G + 6] : [bx - brx - 26 * sc, by + bry * .1], P2 = sleep ? [bx + brx * .7, G - 7] : [bx - brx - 14 * sc, by - bry * 2];
     const q = (t, i) => (1 - t) * (1 - t) * P0[i] + 2 * (1 - t) * t * P1[i] + t * t * P2[i], dq = (t, i) => 2 * (1 - t) * (P1[i] - P0[i]) + 2 * t * (P2[i] - P1[i]);
     let det = ''; [.42, .62, .8].forEach(t => { const x = q(t, 0), y = q(t, 1), dx = dq(t, 0), dy2 = dq(t, 1), n = Math.hypot(dx, dy2), nx = -dy2 / n * tw * .42, ny = dx / n * tw * .42; det += `<path d="M${f(x - nx)} ${f(y - ny)}Q${f(x + dx / n * 3)} ${f(y + dy2 / n * 3)} ${f(x + nx)} ${f(y + ny)}" stroke="${c.dark}" stroke-width="3.2" fill="none" stroke-linecap="round"/>`; });
     tailL = { parts: [ln(`M${f(P0[0])} ${f(P0[1])}Q${f(P1[0])} ${f(P1[1])} ${f(P2[0])} ${f(P2[1])}`, tw, c.body), sh('circle', `cx="${f(P2[0])}" cy="${f(P2[1])}" r="${f(tw * .5)}"`, polishHoof ? GOLD : c.dark)], det, cls: 'pe-tail' };
@@ -482,24 +493,25 @@ function quadC(kind, o) {
   if (!sleep) { L.push(leg(fx1 + off, dark2, 0)); L.push(leg(fx2 + off, dark2, 1)); }
   /* --- body --- */
   const body = [], belly = kind === 'hurga' ? '' : `<ellipse ${el(bx - 1, by + bry * .5, brx * .74, bry * .38)} fill="${kind === 'irves' ? c.light : c.dark}" opacity="${kind === 'irves' ? .9 : .22}"/>`;
-  if (kind === 'hurga') { const n = 11; for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2 - Math.PI / 2, sn = Math.sin(a); if (sn > .72) continue; body.push(sh('circle', `cx="${f(bx + Math.cos(a) * brx * .86)}" cy="${f(by + sn * bry * .8)}" r="${f(bry * .38)}"`, c.body)); } }
+  if (kind === 'hurga') { const n = F >= 2 ? 14 : 12, rr = bry * (.38 + .04 * Math.min(1, o.t / 3)); for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2 - Math.PI / 2, sn = Math.sin(a); body.push(sh('circle', `cx="${f(bx + Math.cos(a) * brx * .86)}" cy="${f(by + sn * bry * (sn > 0 ? .58 : .8))}" r="${f(rr)}"`, c.body)); } }
   if (sp.horse) body.push(sh('ellipse', el(bx - brx * .45, by - bry * .08, brx * .58, bry * .96), c.body), sh('ellipse', el(bx + brx * .5, by - bry * .14, brx * .52, bry * .95), c.body));
-  if (kind === 'irves') body.push(sh('ellipse', el(bx + brx * .52, by - bry * .12, brx * .48, bry * .98), c.body));
-  body.push(sh('ellipse', el(bx, by, brx, bry), c.body));
+  if (kind === 'irves') body.push(sh('ellipse', el(bx + brx * .55, by - bry * .14, brx * .42, bry * 1.12), c.body), sh('ellipse', el(bx - brx * .58, by - bry * .04, brx * .4, bry * 1.06), c.body));
+  body.push(sh('ellipse', el(bx, by, brx, bry * (kind === 'irves' ? .84 : 1)), c.body));
   const bdet = belly + markings(kind, seed, B, c) + dKheeOf(o, B) + (o.polish ? sealDet(bx - brx * .5, by + bry * .02, bry / 28) : '') +
     (kind === 'hurga' ? [[-.45, .1], [.05, -.25], [.4, .2], [-.1, .35]].map(([a, b]) => `<path d="M${f(bx + brx * a - 4)} ${f(by + bry * b)}q4-5 8 0" stroke="${mixHex(c.body, c.dark, .25)}" stroke-width="2.2" fill="none" stroke-linecap="round"/>`).join('') + `<path d="M${f(bx - brx * .5)} ${f(by - bry * .62)}q${f(brx * .25)} ${f(-bry * .2)} ${f(brx * .5)} ${f(-bry * .1)}" stroke="#fff" stroke-width="3.5" stroke-linecap="round" fill="none"/>` : `<path d="M${f(bx - brx * .55)} ${f(by - bry * .7)}q${f(brx * .3)} ${f(-bry * .22)} ${f(brx * .6)} ${f(-bry * .2)}" stroke="${c.light}" stroke-width="3" stroke-linecap="round" fill="none" opacity=".9"/>`);
-  L.push({ parts: body, det: bdet, cls: 'pe-body' });
-  const A = { kind, hx, hy, hr, top: hy - hr * .84, body: B, back: [bx - brx * .05, by - bry * .95], nk: [hx - hr * .34, hy + hr * .78], foot: fx2, lw, held: [Math.max(16, bx - brx - 8), G - 2] };
-  wearBody(K, A, W, L); dropWear(K, A, o, L, 'body');
-  if (!sleep) { L.push(leg(fx1, c.body, 2)); L.push(leg(fx2, c.body, 3)); }
-  else L.push({ parts: [sh('ellipse', el(bx - brx * .45, G - 5, 12, 6), kind === 'hurga' ? c.dark : c.body), sh('ellipse', el(bx + brx * .35, G - 5, 12, 6), kind === 'hurga' ? c.dark : c.body)] });
-  if (kind === 'irves' && sleep) L.push(tailL);
-  /* --- neck and mane (horses) --- */
+  if (kind === 'hurga' && !sleep) { L.push(leg(fx1, c.body, 2)); L.push(leg(fx2, c.body, 3)); }
+  /* --- neck and mane (horses), behind the body so no seam crosses the chest --- */
   if (sp.horse && !sleep) {
     const nd = `M${f(bx + brx * .5)} ${f(by - bry * .35)}Q${f(hx - hr * .55)} ${f(by - bry * .8)} ${f(hx - hr * .15)} ${f(hy + hr * .4)}`;
     const P = [], n = 3 + F; for (let i = 0; i < n; i++) { const t = i / (n - 1), x = (hx - hr * .62) * (1 - t) + (bx + brx * .28) * t, y = (hy - hr * .2) * (1 - t) + (by - bry * .7) * t, rr = hr * (.27 - t * .08); P.push(sh('circle', `cx="${f(x)}" cy="${f(y)}" r="${f(rr)}"`, maneCols[i % maneCols.length])); }
     P.push(ln(nd, hr * .62, c.body)); L.push({ parts: P });
   }
+  L.push({ parts: body, det: bdet, cls: 'pe-body' });
+  const A = { kind, hx, hy, hr, top: hy - hr * .84, body: B, back: [bx - brx * .05, by - bry * (kind === 'hurga' ? .72 : .95)], nk: [hx - hr * .34, hy + hr * .78], foot: fx2, lw, held: [Math.max(16, bx - brx - 8), G - 2] };
+  wearBody(K, A, W, L); dropWear(K, A, o, L, 'body');
+  if (!sleep && kind !== 'hurga') { L.push(leg(fx1, c.body, 2)); L.push(leg(fx2, c.body, 3)); }
+  else if (sleep) L.push({ parts: [sh('ellipse', el(bx - brx * .45, G - 5, 12, 6), kind === 'hurga' ? c.dark : c.body), sh('ellipse', el(bx + brx * .35, G - 5, 12, 6), kind === 'hurga' ? c.dark : c.body)] });
+  if (kind === 'irves' && sleep) L.push(tailL);
   wearNeck(K, A, kind === 'hurga' ? W.filter(x => x !== 'bell') : W, L); if (!(kind === 'hurga' && dOf(o, 'tack') && dOf(o, 'tack').sh === 'bell')) dropWear(K, A, o, L, 'neck');
   /* --- head --- */
   const tilt = m === 'cheer' ? `rotate(-7 ${f(hx)} ${f(hy + hr * .6)})` : m === 'hungry' ? 'translate(0 -3)' : sleep ? `rotate(6 ${f(hx)} ${f(hy + hr * .6)})` : '';
@@ -559,9 +571,9 @@ function quadC(kind, o) {
 /* ================= robot: approved, plus the Өсвөр form, parts and the cute variant ================= */
 const ROB4 = [
   { hw: 46, hh: 37, hy: 131 },
-  { hw: 42, hh: 32, hy: 84, tw: 29, th: 22, ty: 138, sx: 71, sy: 128, hands: [[56, 152], [144, 152]] },
-  { hw: 41, hh: 31, hy: 73, tw: 32.5, th: 25.5, ty: 132, sx: 66, sy: 118, hands: [[51.5, 149], [148.5, 149]] },
-  { hw: 40, hh: 30, hy: 62, tw: 36, th: 29, ty: 126, sx: 61, sy: 108, hands: [[47, 146], [153, 146]] }
+  { hw: 42, hh: 32, hy: 86, tw: 36, th: 23, ty: 136, sx: 61, sy: 121.7, hands: [[49, 145.7], [151, 145.7]] },
+  { hw: 41, hh: 31, hy: 74, tw: 38, th: 27, ty: 127, sx: 59, sy: 110.3, hands: [[47, 138.3], [153, 138.3]] },
+  { hw: 40, hh: 30, hy: 64, tw: 41, th: 31, ty: 120, sx: 56, sy: 100.8, hands: [[44, 133.0], [156, 133.0]] }
 ];
 const GOLDM = { body: '#f2c14e', dark: '#b8860b', light: '#ffe8a3' };
 function botFace(x, y, k, mood, lit) {
@@ -862,7 +874,7 @@ function dTack(K, A, L, Lk, part) {
   if (Lk.sh === 'saddle' && part === 'back') {
     if (A.torso) { const { tw, ty, th } = A.torso, d = `M${f(100 - tw + 2)} ${f(ty - th * .55)}L${f(100 + tw - 2)} ${f(ty + th * .5)}`;
       L.push({ parts: [ln(d, 9, Lk.c1), sh('rect', rc(100 - 8, ty - 7, 16, 14, 4), Lk.t >= 3 ? GOLD : Lk.c2)], det: dBand(d, Lk, 2.2) + `<rect ${rc(100 - 3.5, ty - 3, 7, 6, 2)} fill="${Lk.c1}"/>` + (Lk.f ? dStitch(`M${f(100 - tw + 6)} ${f(ty - th * .55 + 6)}L${f(100 - 12)} ${f(ty - 3)}`) : '') }); return; }
-    const k = A.body.bry / 26, sx = A.back[0], sy = A.back[1];
+    const k = A.backK || A.body.bry / 26, sx = A.back[0], sy = A.back[1];
     L.push({ parts: [sh('rect', rc(sx - 21 * k, sy - 3 * k, 42 * k, 22 * k, 7 * k), Lk.t ? Lk.c2 : mixHex(Lk.c1, INK, .25)), ln(`M${f(sx)} ${f(sy + 6 * k)}V${f(sy + 30 * k)}`, 2.5, '#6b4423'), sh('rect', rc(sx - 5 * k, sy + 29 * k, 10 * k, 6 * k, 2.5), Lk.t >= 3 ? GOLD : YEL),
       sh('path', `d="M${f(sx - 17 * k)} ${f(sy + 3 * k)}Q${f(sx - 20 * k)} ${f(sy - 15 * k)} ${f(sx - 11 * k)} ${f(sy - 13 * k)}Q${f(sx)} ${f(sy - 3 * k)} ${f(sx + 11 * k)} ${f(sy - 13 * k)}Q${f(sx + 20 * k)} ${f(sy - 15 * k)} ${f(sx + 17 * k)} ${f(sy + 3 * k)}Z"`, Lk.c1)],
       det: dBand(`M${f(sx - 17 * k)} ${f(sy + 14 * k)}h${f(34 * k)}`, Lk, 2.4) + (Lk.v === 1 ? [-11, -4, 4, 11] : Lk.v === 2 ? [0] : [-9, 0, 9]).map(d => `<circle cx="${f(sx + d * k)}" cy="${f(sy - (Math.abs(d) > 2 ? 4 : 1) * k)}" r="${f((Lk.v === 2 ? 3 : 2.1) * k)}" fill="${Lk.t >= 3 ? GOLD : YEL}"/>`).join('') +

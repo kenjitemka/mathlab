@@ -636,10 +636,12 @@ F.table = function (head, rows) { // HTML хүснэгт (зургийн оро�
    markup is assembled with array joins, so no label can break out of an attribute or a text node. Sizes are schematic. */
 const RP = {
   LW: 1.6, // outline width of every sticker shape (one constant, thinned later by changing this value)
-  line: 'var(--rd-line,#1b2a6b)', grid: 'var(--rd-grid,var(--edge,#7682ad))', text: 'var(--rd-text,var(--ink,#1b2a6b))', bg: 'var(--rd-bg,var(--paper,#ffffff))',
-  rim: 'var(--rd-rim,#ffffff)', u: 'var(--rd-u,#ffc53d)', t: 'var(--rd-t,#ff9f40)', h: 'var(--rd-h,#7fb6ff)', k: 'var(--rd-k,#8fcf6e)',
-  fill: 'var(--rd-fill,#5d8ff0)', part2: 'var(--rd-part2,#f08bb4)', neg: 'var(--rd-neg,#c9b8ff)',
-  hlBg: 'var(--yelS,#fff4d4)', hlLine: 'var(--yelD,#8a5a00)', ok: 'var(--grn,#147a42)', font: 'var(--font-body,system-ui,sans-serif)'
+  // Fallbacks are the palette-D light values (index.html :root, spec §4.2). Rule: text on --rd-bg and on every fill is RP.line
+  // (fixed dark in both modes), never RP.text, which follows --ink and turns light in dark mode.
+  line: 'var(--rd-line,#12384a)', grid: 'var(--rd-grid,#6f8f98)', text: 'var(--rd-text,var(--ink,#12384a))', bg: 'var(--rd-bg,#ffffff)',
+  rim: 'var(--rd-rim,#ffffff)', halo: 'var(--rd-halo,#ffffff)', u: 'var(--rd-u,#ffc94d)', t: 'var(--rd-t,#ff9a5c)', h: 'var(--rd-h,#7fb0f0)', k: 'var(--rd-k,#5bbfb5)', k2: 'var(--rd-k2,#bfe9e4)', k3: 'var(--rd-k3,#2b8c84)',
+  fill: 'var(--rd-fill,#3d8be0)', part2: 'var(--rd-part2,#ff8fb1)', neg: 'var(--rd-neg,#cfdde3)',
+  hlBg: 'var(--yelS,#e4f5ea)', hlLine: 'var(--yelD,#14633a)', ok: 'var(--grn,#18743f)', font: 'var(--font-body,system-ui,sans-serif)'
 };
 const rn = x => (typeof x === 'number' || typeof x === 'string' ? +x : NaN); // a number or NaN; never throws (symbols, objects)
 const num = x => { x = rn(x); return isFinite(x) ? Math.round(x * 100) / 100 : 0; }; // finite number, 2 decimals, for attributes
@@ -697,8 +699,8 @@ F.blocks = function (k, h, t, u, o) {
     if (p === 'k') for (let i = 0; i < k; i++) {
       const fx = cx0 + (i % 3) * CP, fy = yb - Math.floor(i / 3) * CP - CS;
       rshape(acc, 'rect', { x: fx, y: fy, width: CS, height: CS }, 'rp-k', RP.k);
-      rshape(acc, 'path', { d: 'M' + num(fx) + ' ' + num(fy) + 'l' + CD + ' -' + CD + 'h' + CS + 'l-' + CD + ' ' + CD + 'z' }, 'rp-kf', 'var(--rd-k2,#b9e3a3)');
-      rshape(acc, 'path', { d: 'M' + num(fx + CS) + ' ' + num(fy) + 'l' + CD + ' -' + CD + 'v' + CS + 'l-' + CD + ' ' + CD + 'z' }, 'rp-kf', 'var(--rd-k3,#62a94a)');
+      rshape(acc, 'path', { d: 'M' + num(fx) + ' ' + num(fy) + 'l' + CD + ' -' + CD + 'h' + CS + 'l-' + CD + ' ' + CD + 'z' }, 'rp-kf', RP.k2);
+      rshape(acc, 'path', { d: 'M' + num(fx + CS) + ' ' + num(fy) + 'l' + CD + ' -' + CD + 'v' + CS + 'l-' + CD + ' ' + CD + 'z' }, 'rp-kf', RP.k3);
     }
     if (p === 'h') for (let i = 0; i < h; i++) {
       const fx = cx0 + i * 6, fy = yb - FL - i * 6; let g = '';
@@ -814,8 +816,9 @@ F.barModel = function (parts, total, o) {
   ws.forEach((w, i) => {
     const q = i === ukIdx, lab = q ? '?' : rlab(ps[i].l != null ? ps[i].l : raw[i]);
     rshape(acc, 'rect', { x, y: Y, width: w, height: BH, rx: 5 }, q ? 'rp-b rp-bq' : 'rp-b', q ? RP.bg : fills[i % 4]);
-    if (q) acc.body.push(rel('rect', { x: x + 3, y: Y + 3, width: w - 6, height: BH - 6, rx: 3, fill: 'none', stroke: RP.text, 'stroke-width': 1.4, 'stroke-dasharray': '5 4' }));
-    txt += rtext(x + w / 2, Y + BH / 2 + 7, lab, 20, { fill: q ? RP.text : RP.line, halo: q ? undefined : RP.rim }); // the light halo keeps the label readable on the blue part
+    // The «?» cell is --rd-bg (light in both modes), so its dashed frame and label use RP.line; RP.text was 1:1 in dark mode.
+    if (q) acc.body.push(rel('rect', { x: x + 3, y: Y + 3, width: w - 6, height: BH - 6, rx: 3, fill: 'none', stroke: RP.line, 'stroke-width': 1.4, 'stroke-dasharray': '5 4' }));
+    txt += rtext(x + w / 2, Y + BH / 2 + 7, lab, 20, { fill: RP.line, halo: q ? undefined : RP.halo }); // the white halo keeps the label readable on the blue part
     x += w;
   });
   const brace = 'M0 ' + (Y - 6) + 'q0 -10 10 -10h' + num(W / 2 - 20) + 'q10 0 10 -10q0 10 10 10h' + num(W / 2 - 20) + 'q10 0 10 10';

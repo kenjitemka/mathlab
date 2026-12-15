@@ -220,10 +220,41 @@ for (const h of HOSTILE) {
   const all = F.blocks(1, 1, 1, 1) + F.area([T(1, 'x'), T(-1)], [T(1, 'x')]) + F.barModel([1, 2], 3) + F.tor(1, 2, { split: 1 }) + F.grid100(1, { n2: 1 });
   const fb = n => (new RegExp('var\\(--rd-' + n + ',(#[0-9a-f]{6})\\)').exec(all) || [])[1];
   const ink = fb('line'); ok(!!ink, 'ink fallback found');
-  ok(/paint-order:stroke;stroke:var\(--rd-rim/.test(F.barModel([1, 2], 3)), 'barModel labels carry a light halo (the blue part is below 4.5:1 with plain ink)');
+  ok(/paint-order:stroke;stroke:var\(--rd-halo,#ffffff\)/.test(F.barModel([1, 2], 3)), 'barModel labels carry a white halo in both modes (the blue part is below 4.5:1 with plain ink)');
   for (const n of ['u', 't', 'h', 'part2', 'neg']) { const f = fb(n); ok(!!f && cr(ink, f) >= 4.5, 'text contrast on --rd-' + n + ' ' + f + ' = ' + (f ? cr(ink, f).toFixed(2) : '?')); }
   for (const n of ['u', 't', 'h', 'k', 'fill', 'part2', 'neg']) ok(!!fb(n), 'fallback present for --rd-' + n);
   ok(/--rd-text,/.test(all) && /--rd-bg,/.test(all) && /--rd-line,/.test(all), 'text, background and outline tokens are used');
+}
+
+// ---- contrast with the REAL page tokens (index.html :root and its light-dark() block), light and dark (spec §4.2) ----
+{
+  const html = fs.readFileSync(path.join(H.JS, '..', 'index.html'), 'utf8');
+  const plain = html.slice(html.indexOf(':root{color-scheme'), html.indexOf('@supports (color:light-dark'));
+  const sup = html.slice(html.indexOf('@supports (color:light-dark'), html.indexOf(':root[data-theme=light]'));
+  const L = {}, D = {};
+  for (const m of plain.matchAll(/--([\w-]+):(#[0-9a-f]{6})\b/gi)) L[m[1]] = D[m[1]] = m[2].toLowerCase();
+  for (const m of plain.matchAll(/--([\w-]+):var\(--([\w-]+)\)/g)) { L[m[1]] = '@' + m[2]; D[m[1]] = '@' + m[2]; }
+  for (const m of sup.matchAll(/--([\w-]+):light-dark\((#[0-9a-f]{6}),(#[0-9a-f]{6})\)/gi)) { L[m[1]] = m[2].toLowerCase(); D[m[1]] = m[3].toLowerCase(); }
+  const res = (M, n, k = 0) => { const v = M[n]; return v && v[0] === '@' && k < 5 ? res(M, v.slice(1), k + 1) : v; };
+  const lum = hex => { const c = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(v => (v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4))); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+  const cr = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+  const PAIRS = [ // [foreground, background, minimum, what]
+    ...['u', 't', 'h', 'part2', 'neg', 'k2', 'bg'].map(b => ['rd-line', 'rd-' + b, 4.5, 'label on --rd-' + b]),
+    ...['u', 't', 'h', 'k', 'k3', 'fill', 'part2', 'neg', 'bg'].map(b => ['rd-line', 'rd-' + b, 3, 'outline against --rd-' + b]),
+    ['rd-line', 'rd-halo', 4.5, 'label inside its white halo (blue part)'], ['rd-grid', 'rd-bg', 3, 'grid lines on an empty cell'],
+    ['rd-text', 'paper', 4.5, 'caption on the card'], ['rd-text', 'paper2', 4.5, 'caption on the inset mat']];
+  for (const [mode, M] of [['light', L], ['dark', D]]) for (const [a, b, min, what] of PAIRS) {
+    const x = res(M, a), y = res(M, b);
+    ok(!!x && !!y, `${mode}: tokens --${a}/--${b} resolve (${x}/${y})`);
+    if (x && y) ok(cr(x, y) >= min, `${mode}: ${what} --${a} ${x} on --${b} ${y} = ${cr(x, y).toFixed(2)}:1, needs ${min}`);
+  }
+  // every fallback in the helpers equals the page's light value, so a page without tokens looks the same
+  const all = F.blocks(1, 1, 1, 1) + F.area([T(1, 'x'), T(-1)], [T(1, 'x')]) + F.barModel([1, 2], 3, { unknown: 1 }) + F.tor(1, 2, { split: 1 }) + F.grid100(1, { n2: 1 }) + F.fracBar(1, 4) + F.line01([{ v: 0.5, l: 'a' }]);
+  for (const m of all.matchAll(/var\(--(rd-[\w-]+),(#[0-9a-f]{6})\)/g)) ok(res(L, m[1]) === m[2], `fallback for --${m[1]} (${m[2]}) equals the page token (${res(L, m[1])})`);
+  // the «?» cell of a bar model is on --rd-bg, so its frame and label use --rd-line (was --rd-text: 1:1 in dark mode)
+  const q = F.barModel([3, 4], 7, { unknown: 1 });
+  ok(/<text[^>]*fill="var\(--rd-line,[^"]*"[^>]*>\?<\/text>/.test(q), 'barModel «?» label uses --rd-line');
+  ok(/stroke="var\(--rd-line,[^"]*" stroke-width="1.4" stroke-dasharray="5 4"/.test(q), 'barModel «?» dashed frame uses --rd-line');
 }
 
 // ---- older helpers unchanged (hashes of the output before phase 3) ----

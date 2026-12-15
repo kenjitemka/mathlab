@@ -84,6 +84,24 @@ for (const f of FILES) {
 }
 // the shared core must be identical in both files (one documented set)
 const CORE = ['bg', 'paper', 'paper2', 'ink', 'ink-fix', 'mut', 'line', 'edge', 'rule', 'yel', 'yelD', 'yelS', 'grn', 'grnS', 'red', 'redS', 'blu', 'bluS', 'vio', 'vioS', 'on-red', 'on-grn', 'focus'];
+// Redesign phase 1: the whole palette-D token set (spec §4.1) is defined, and the two token blocks are identical apart from
+// arga-zui's own --pk alias.
+const DSET = ['bg', 'paper', 'paper2', 'ink', 'ink-fix', 'mut', 'line', 'edge', 'rule', 'yel', 'yelS', 'yelD', 'hero-bg', 'hero-sh', 'hero-sh-press', 'grn', 'grnS',
+  'blu', 'bluS', 'vio', 'vioS', 'on-vio', 'focus', 'red', 'redS', 'on-red', 'on-grn', 'l0', 'l1', 'l2', 'l3', 'on-l3', 'l4', 'sky', 'hill1', 'hill2', 'scrim', 'canvas',
+  'bg-deco', 'sh1', 'sh2', 'sh-up', 'il-sky', 'il-sun', 'il-h1', 'il-h2', 'il-h3', 'il-h4', 'il-deel', 'il-sash', 'il-ink', 'il-ger', 'il-leaf', 'il-hair',
+  'rd-u', 'rd-t', 'rd-h', 'rd-k', 'rd-k2', 'rd-k3', 'rd-fill', 'rd-part2', 'rd-neg', 'rd-line', 'rd-grid', 'rd-bg', 'rd-text', 'rd-halo', 'rd-rim', 'av-bg',
+  'wrap', 'wrap-task', 'focus-w', 'focus-off'];
+{
+  const a = T['index.html'], b = T['arga-zui.html'];
+  for (const n of DSET) ok(a.plain['--' + n] !== undefined && JSON.stringify([a.plain['--' + n], a.ld['--' + n]]) === JSON.stringify([b.plain['--' + n], b.ld['--' + n]]), `D token --${n} missing or different between index.html and arga-zui.html`);
+  const keys = o => Object.keys(o).filter(k => k !== '--pk').sort().join(' ');
+  ok(keys(a.plain) === keys(b.plain) && keys(a.ld) === keys(b.ld), 'index.html and arga-zui.html declare the same token names');
+  for (const k of Object.keys(a.plain)) if (k !== '--pk') ok(a.plain[k] === b.plain[k], `token ${k} value differs between the two files`);
+  for (const n of ['frame', 'sh-frame']) ok(a.plain['--' + n] === undefined && b.plain['--' + n] === undefined, `--${n} is removed (spec §4.1)`);
+  for (const n of ['focus-w', 'focus-off']) ok(a.plain['--' + n] === '3px', `--${n} is 3px`);
+  ok(/^#d6effc|linear-gradient\(160deg,#d6effc,#a6d8f4\)$/.test(a.plain['--av-bg'] || ''), 'avatar gradient token');
+  ok(a.plain['--rd-halo'] === '#ffffff' && !a.ld['--rd-halo'], '--rd-halo is white in both modes');
+}
 for (const n of CORE) {
   const a = T['index.html'], b = T['arga-zui.html'], k = '--' + n;
   ok(JSON.stringify([a.plain[k], a.ld[k]]) === JSON.stringify([b.plain[k], b.ld[k]]) && a.plain[k], `token ${k} differs between index.html and arga-zui.html`);
@@ -94,6 +112,7 @@ const hex = h => { h = h.replace('#', ''); if (h.length === 3) h = [...h].map(c 
 const lum = h => { const c = hex(h).map(v => v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; };
 const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
 function colour(f, name, theme, depth = 0) {
+  if (name[0] === '#') return name; // a literal stop, e.g. one end of the hero gradient
   const t = T[f], k = '--' + name; let v = t.ld[k] ? t.ld[k][theme === 'dark' ? 1 : 0] : t.plain[k];
   const a = v && /^var\(--([\w-]+)\)$/.exec(v); if (a && depth < 5) return colour(f, a[1], theme, depth + 1);
   return v;
@@ -111,7 +130,9 @@ const PAIRS = [
   ['edge', 'bg', 3, 'control border on page'], ['edge', 'paper', 3, 'control border on card'], ['edge', 'paper2', 3, 'control border on inset'],
   ['grn', 'paper', 3, 'progress fill vs card'], ['red', 'paper', 3, 'error marks'], ['vio', 'paper', 3, 'level-4 accent'],
   ['focus', 'bg', 3, 'focus ring on page'], ['focus', 'paper', 3, 'focus ring on card'], ['focus', 'paper2', 3, 'focus ring on inset'],
-  ['focus', 'yelS', 3, 'focus ring on yellow-soft'], ['ink', 'yelS', 4.5, 'flag text on yellow-soft'], ['yelD', 'yelS', 3, 'help flag border/shape on yellow-soft'], ['edge', 'yelS', 3, 'control border on yellow-soft'], ['edge', 'grnS', 3, 'control border on green-soft'], ['ink-fix', 'yel', 7, 'primary button label (large text)'], ['focus', 'grnS', 3, 'focus ring on green-soft'], ['focus', 'redS', 3, 'focus ring on red-soft'], ['focus', 'bluS', 3, 'focus ring on blue-soft'],
+  ['focus', 'yelS', 3, 'focus ring on yellow-soft'], ['ink', 'yelS', 4.5, 'flag text on yellow-soft'], ['yelD', 'yelS', 3, 'help flag border/shape on yellow-soft'], ['edge', 'yelS', 3, 'control border on yellow-soft'], ['edge', 'grnS', 3, 'control border on green-soft'], ['ink-fix', 'yel', 7, 'primary button label (large text)'],
+  ['ink-fix', '#6dcf90', 4.5, 'hero label on the top gradient stop'], ['ink-fix', '#5cc27f', 4.5, 'hero label on the bottom gradient stop'],
+  ['on-vio', 'vio', 4.5, 'selected chip label'], ['vio', 'paper', 4.5, 'link text on cards'], ['vio', 'bg', 4.5, 'link text on page'], ['mut', 'vioS', 4.5, 'meta on the current row'], ['focus', 'vioS', 3, 'focus ring on the current row'], ['vio', 'vioS', 3, 'current-row bar'], ['ink-fix', 'l3', 4.5, 'text on level-3 fill'], ['focus', 'grnS', 3, 'focus ring on green-soft'], ['focus', 'redS', 3, 'focus ring on red-soft'], ['focus', 'bluS', 3, 'focus ring on blue-soft'],
 ];
 const report = [];
 for (const f of FILES) for (const theme of ['light', 'dark']) for (const [fg, bg, min, what] of PAIRS) {
@@ -132,7 +153,9 @@ for (const f of FILES) {
       ok(/:focus:not\(:focus-visible\)/.test(r.sel) && rs.some(x => /:focus-visible/.test(x.sel) && /outline:/.test(x.body)), `${f}: "${r.sel}" removes the outline without a :focus-visible replacement`);
     }
   }
-  const g = css[f].search(/(^|[}\s]):focus-visible\{outline:3px solid var\(--focus\);outline-offset:3px\}/);
+  const g = css[f].search(/(^|[}\s]):focus-visible\{outline:var\(--focus-w\) solid var\(--focus\);outline-offset:var\(--focus-off\)\}/);
+  ok(!/outline:\s*var\(--bw\)/.test(css[f]), `${f}: a focus outline still depends on --bw (1.5px); use --focus-w`);
+  for (const m of css[f].matchAll(/outline-offset:([^;}]+)/g)) ok(/^var\(--focus-off\)$/.test(m[1].trim()) || (/^\d+(\.\d+)?px$/.test(m[1].trim()) && parseFloat(m[1]) >= 1), `${f}: outline-offset ${m[1]} must be positive (the ring sits outside the control)`);
   ok(g >= 0, `${f}: global :focus-visible ring using --focus is missing`);
   const resets = [...css[f].matchAll(/all:unset/g)].map(m => m.index);
   ok(resets.every(i => i < g), `${f}: an "all:unset" rule comes after the global focus ring and would erase it`);
@@ -205,6 +228,35 @@ ok(/style-src 'self' 'unsafe-inline' https:\/\/fonts\.googleapis\.com/.test(vj) 
   const mc = find('.mapc', r => !r.at); ok(mc && decls(mc.body)['container-type'] === 'inline-size' && /class="cards2 mapc"/.test(fs.readFileSync(path.join(ROOT, 'js/app.js'), 'utf8')), 'map: the grid is the query container');
   const app = fs.readFileSync(path.join(ROOT, 'js/app.js'), 'utf8');
   ok(/classList\.toggle\('solo'/.test(app) && /act\.mapAll\s*=/.test(app) && /data-a="mapAll"/.test(app), 'map: the view toggles the full-width state and wires the button'); }
+
+// ---- 8. Redesign phase 1: no ink chrome, no new hex literals outside the token blocks --------------------------------------
+{
+  const HEX_BUDGET = { 'index.html': 27, 'arga-zui.html': 0 }; // HEAD 62700a3 had 33 / 0. May only go down; lower it when a literal is replaced by a token
+  for (const f of FILES) {
+    const rs = rules(css[f]).filter(r => r.sel !== ':root');
+    const hexes = rs.flatMap(r => r.body.match(/#[0-9a-fA-F]{3,8}\b/g) || []);
+    ok(hexes.length <= HEX_BUDGET[f], `${f}: ${hexes.length} hex colour literals outside the token blocks (budget ${HEX_BUDGET[f]}); use a token`);
+    if (process.env.CSS_REPORT) console.log(f, 'hex outside tokens', hexes.length);
+    for (const r of rs) {
+      if (/(^|[\s,])(\.fg|\.lad|\.fig|\.stars|\.stop|svg|\.pet)\b/.test(r.sel)) continue; // picture strokes, not chrome
+      const d = decls(r.body);
+      for (const [k, v] of Object.entries(d)) {
+        if (/^(border|outline)/.test(k) && /var\(--ink(-fix)?\)/.test(v)) ok(false, `${f}: ${r.sel} { ${k}: ${v} } is an ink outline; use --edge, --line or --vio`);
+        if (k === 'box-shadow' && /(^|,)\s*0 \d+px 0 [^,]*var\(--ink/.test(v)) ok(false, `${f}: ${r.sel} has a hard ink drop shadow; use --sh1/--sh2/--hero-sh`);
+        if (k === 'box-shadow' && /var\(--ink(-fix)?\)/.test(v) && !/inset/.test(v)) ok(false, `${f}: ${r.sel} box-shadow uses ink`);
+        if (/^background(-attachment)?$/.test(k) && /\bfixed\b/.test(v)) ok(false, `${f}: ${r.sel} uses background-attachment:fixed`);
+        if (k === 'backdrop-filter') ok(false, `${f}: ${r.sel} uses backdrop-filter (the top bar is solid paper)`);
+      }
+    }
+  }
+  const R1 = rules(css['index.html']), find = sel => R1.filter(r => r.sel.split(',').map(x => x.trim()).includes(sel)).map(r => decls(r.body));
+  ok(find('.btn').some(d => d.background === 'var(--paper)' && /var\(--edge\)/.test(d.border || '')), 'secondary .btn is paper with an --edge border');
+  ok(find('.btn.soft').some(d => d.background === 'var(--bluS)'), '.btn.soft is tonal');
+  ok(find('.btn.pri').some(d => d['background-image'] === 'var(--hero-bg)' && d['box-shadow'] === 'var(--hero-sh)'), 'primary is the green hero gradient with the soft hero shadow');
+  ok(find('header').some(d => d.background === 'var(--paper)') && find('.hb').some(d => /var\(--gut\)/.test(d.padding || '')), 'top bar: solid paper, full width, content on the --gut axis');
+  ok(find('main').every(d => d['max-width'] === undefined) && find('main').some(d => /var\(--gut\)/.test(d.padding || '')), 'main is full-bleed (no max-width box)');
+  ok(find('nav a[aria-current=page]').some(d => d.background === 'var(--vioS)' && /var\(--vio\)/.test(d['box-shadow'] || '')), 'current nav item: --vioS with a blue underline');
+}
 
 console.log(`\ncss.test: ${total - bad}/${total} checks passed`);
 process.exit(bad ? 1 : 0);

@@ -149,6 +149,7 @@ E.normProf = function (p, key, fx) {
   if ('act' in p) normAct(p, fx);
   if ('wg' in p) { const v = Number(p.wg), g = fin(v) ? Math.min(p.gr >= 11 ? E.RULES.wkMore : 120, Math.max(30, Math.round(v / 30) * 30)) : E.RULES.wkDef; if (g !== p.wg) { p.wg = g; fx.n++; } }
   boolOpt(p, 'gon', fx); boolOpt(p, 'goff', fx); boolOpt(p, 'hoff', fx); // hoff: a parent or teacher hid the pet's hunger meter (Step 15)
+  boolOpt(p, 'doff', fx); // doff: a parent or teacher switched item drops off (Step 16)
   skIds(p, fx);
   return p;
 };

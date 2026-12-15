@@ -64,6 +64,8 @@ Pet.fix = (pet, fx) => {
       if (!isFinite(n) || n < 0 || n > Pet.H.MAXDAY) { delete pet[k]; fx.n++; return; } const c = Math.floor(n); if (c !== v) { pet[k] = c; fx.n++; } });
     if (!pet.best || typeof pet.best !== 'object' || Array.isArray(pet.best)) { if (pet.best !== undefined) fx.n++; pet.best = {}; }
     Object.keys(pet.best).forEach(k => { const v = pet.best[k]; if (['__proto__', 'constructor', 'prototype'].includes(k)) { delete pet.best[k]; fx.n++; return; } if (fin(v)) return; const n = Number(v); if (typeof v === 'string' && v.trim() !== '' && isFinite(n)) pet.best[k] = n; else delete pet.best[k]; fx.n++; });
+    // Step 16 drop fields (all optional; repaired only when present): inv, invx, bq, bw, bo, dp, dm, dr, dl, dw, tk, dn
+    Pet.D.fix(pet, fx);
   } catch (e) { fx.n++; }
   return pet;
 };
@@ -212,7 +214,7 @@ function kitC(W, K) {
     return (K ? `<g class="pe-key">${layers.map(l => l.tf ? `<g transform="${l.tf}">${l.parts.map(p => p.w).join('')}</g>` : l.parts.map(p => p.w).join('')).join('')}</g>` : '') +
       layers.map(l => g(l, l.parts.map(p => p.i).join('') + l.parts.map(p => p.f).join('') + (l.det || ''))).join('');
   };
-  return { sh, ln, raw, out };
+  return { sh, ln, raw, out, W, KW: K };
 }
 const el = (cx, cy, rx, ry, rot) => `cx="${f(cx)}" cy="${f(cy)}" rx="${f(rx)}" ry="${f(ry)}"` + (rot ? ` transform="rotate(${rot} ${f(cx)} ${f(cy)})"` : '');
 const rc = (x, y, w, h, r) => `x="${f(x)}" y="${f(y)}" width="${f(w)}" height="${f(h)}" rx="${f(r)}"`;
@@ -344,10 +346,10 @@ function botgoC(o) {
   const body = [sh('ellipse', el(bx - brx * .4, by - bry * .78, hump * 1.05, hump * 1.2), c.body), sh('ellipse', el(bx + brx * .2, by - bry * .86, hump * 1.05, hump * 1.2), c.body), sh('ellipse', el(bx, by, brx, bry), c.body)];
   let bdet = `<ellipse ${el(bx - 2, by + bry * .5, brx * .78, bry * .42)} fill="${c.dark}" opacity=".28"/>` +
     [[-.4, -.78], [.2, -.86]].map(([a, b]) => `<path d="M${f(bx + brx * a - hump * .5)} ${f(by + bry * b - hump * .75)}q${f(hump * .5)} ${f(-hump * .45)} ${f(hump)} 0" stroke="${c.light}" stroke-width="3" stroke-linecap="round" fill="none"/>`).join('');
-  bdet += markings('botgo', o.seed, { bx, by, brx, bry }, c) + (o.polish ? sealDet(bx - brx * .55, by + bry * .05, bry / 30) : '');
+  bdet += markings('botgo', o.seed, { bx, by, brx, bry }, c) + dKheeOf(o, { bx, by, brx, bry }) + (o.polish ? sealDet(bx - brx * .55, by + bry * .05, bry / 30) : '');
   L.push({ parts: body, det: bdet, cls: 'pe-body' });
-  const A = { kind: 'botgo', hx, hy, hr, top: hy - hr * .86, body: { bx, by, brx, bry }, back: [bx - brx * .1, by - bry * .98], nk: [hx - hr * .3, hy + hr * .8], foot: fx2, lw };
-  wearBody(K, A, W, L);
+  const A = { kind: 'botgo', hx, hy, hr, top: hy - hr * .86, body: { bx, by, brx, bry }, back: [bx - brx * .1, by - bry * .98], nk: [hx - hr * .3, hy + hr * .8], foot: fx2, lw, held: [Math.max(16, bx - brx - 8), G - 2] };
+  wearBody(K, A, W, L); dropWear(K, A, o, L, 'body');
   if (!sleep) { L.push(leg(fx1, c.body)); L.push(leg(fx2, c.body)); }
   else L.push({ parts: [sh('ellipse', el(bx - brx * .5, G - 5, 13, 6), c.body), sh('ellipse', el(bx + brx * .3, G - 5, 13, 6), c.body)] });
   if (s > 0 && !sleep) {
@@ -357,9 +359,9 @@ function botgoC(o) {
     if (F === 2) [[.92, .12, 6], [1.06, -.24, 5.5]].forEach(([a, b, r]) => np.unshift(sh('circle', `cx="${f(bx + brx * a + 6)}" cy="${f(by + bry * b)}" r="${r}"`, c.dark)));
     L.push({ parts: np });
   }
-  wearNeck(K, A, W, L);
+  wearNeck(K, A, W, L); dropWear(K, A, o, L, 'neck');
   const tilt = m === 'cheer' ? `rotate(-7 ${hx} ${f(hy + hr * .6)})` : m === 'hungry' ? 'translate(0 -3)' : '';
-  const hat = hasHeadwear(W), top = hy - hr * .86;
+  const hat = hasHeadwear(W) || dHasHat(o), top = hy - hr * .86;
   const head = [
     sh('ellipse', el(hx - hr * .95, hy - hr * .3, 7.5, 12, -62), c.body), sh('ellipse', el(hx + hr * .95, hy - hr * .3, 7.5, 12, 62), c.body),
     sh('ellipse', el(hx, hy, hr, hr * .86), c.body), sh('ellipse', el(hx, hy + hr * .5, hr * .52, hr * .37), c.light)];
@@ -372,7 +374,7 @@ function botgoC(o) {
   if (o.cute && !hat) hdet += `<g transform="translate(${f(hx + 14)} ${f(top + 2)})">${[0, 72, 144, 216, 288].map(a => `<circle cx="${f(Math.cos(a * Math.PI / 180) * 4.6)}" cy="${f(Math.sin(a * Math.PI / 180) * 4.6)}" r="3.6" fill="#fff" stroke="${INK}" stroke-width="1.6"/>`).join('')}<circle r="3" fill="${YEL}" stroke="${INK}" stroke-width="1.6"/></g>`;
   L.push({ parts: head, det: hdet, tf: tilt, cls: 'pe-head' });
   A.tf = tilt; A.eyes = [[hx - gap * ek, ey], [hx + gap * ek, ey], 9.5 * ek];
-  wearHead(K, A, W, L);
+  wearHead(K, A, W, L); dropWear(K, A, o, L, 'head'); dropWear(K, A, o, L, 'held');
   if (m === 'eat') L.push(foodLayer(K, 'ovs', hx + hr * .1, hy + hr * .72, hr / 44, 80, 'pe-food'));
   if (m === 'hungry') L.push(foodLayer(K, 'bowl', Math.min(178, hx + hr * .4), G - 9, .85));
   let fx = '';
@@ -484,11 +486,11 @@ function quadC(kind, o) {
   if (sp.horse) body.push(sh('ellipse', el(bx - brx * .45, by - bry * .08, brx * .58, bry * .96), c.body), sh('ellipse', el(bx + brx * .5, by - bry * .14, brx * .52, bry * .95), c.body));
   if (kind === 'irves') body.push(sh('ellipse', el(bx + brx * .52, by - bry * .12, brx * .48, bry * .98), c.body));
   body.push(sh('ellipse', el(bx, by, brx, bry), c.body));
-  const bdet = belly + markings(kind, seed, B, c) + (o.polish ? sealDet(bx - brx * .5, by + bry * .02, bry / 28) : '') +
+  const bdet = belly + markings(kind, seed, B, c) + dKheeOf(o, B) + (o.polish ? sealDet(bx - brx * .5, by + bry * .02, bry / 28) : '') +
     (kind === 'hurga' ? [[-.45, .1], [.05, -.25], [.4, .2], [-.1, .35]].map(([a, b]) => `<path d="M${f(bx + brx * a - 4)} ${f(by + bry * b)}q4-5 8 0" stroke="${mixHex(c.body, c.dark, .25)}" stroke-width="2.2" fill="none" stroke-linecap="round"/>`).join('') + `<path d="M${f(bx - brx * .5)} ${f(by - bry * .62)}q${f(brx * .25)} ${f(-bry * .2)} ${f(brx * .5)} ${f(-bry * .1)}" stroke="#fff" stroke-width="3.5" stroke-linecap="round" fill="none"/>` : `<path d="M${f(bx - brx * .55)} ${f(by - bry * .7)}q${f(brx * .3)} ${f(-bry * .22)} ${f(brx * .6)} ${f(-bry * .2)}" stroke="${c.light}" stroke-width="3" stroke-linecap="round" fill="none" opacity=".9"/>`);
   L.push({ parts: body, det: bdet, cls: 'pe-body' });
-  const A = { kind, hx, hy, hr, top: hy - hr * .84, body: B, back: [bx - brx * .05, by - bry * .95], nk: [hx - hr * .34, hy + hr * .78], foot: fx2, lw };
-  wearBody(K, A, W, L);
+  const A = { kind, hx, hy, hr, top: hy - hr * .84, body: B, back: [bx - brx * .05, by - bry * .95], nk: [hx - hr * .34, hy + hr * .78], foot: fx2, lw, held: [Math.max(16, bx - brx - 8), G - 2] };
+  wearBody(K, A, W, L); dropWear(K, A, o, L, 'body');
   if (!sleep) { L.push(leg(fx1, c.body, 2)); L.push(leg(fx2, c.body, 3)); }
   else L.push({ parts: [sh('ellipse', el(bx - brx * .45, G - 5, 12, 6), kind === 'hurga' ? c.dark : c.body), sh('ellipse', el(bx + brx * .35, G - 5, 12, 6), kind === 'hurga' ? c.dark : c.body)] });
   if (kind === 'irves' && sleep) L.push(tailL);
@@ -498,10 +500,10 @@ function quadC(kind, o) {
     const P = [], n = 3 + F; for (let i = 0; i < n; i++) { const t = i / (n - 1), x = (hx - hr * .62) * (1 - t) + (bx + brx * .28) * t, y = (hy - hr * .2) * (1 - t) + (by - bry * .7) * t, rr = hr * (.27 - t * .08); P.push(sh('circle', `cx="${f(x)}" cy="${f(y)}" r="${f(rr)}"`, maneCols[i % maneCols.length])); }
     P.push(ln(nd, hr * .62, c.body)); L.push({ parts: P });
   }
-  wearNeck(K, A, kind === 'hurga' ? W.filter(x => x !== 'bell') : W, L);
+  wearNeck(K, A, kind === 'hurga' ? W.filter(x => x !== 'bell') : W, L); if (!(kind === 'hurga' && dOf(o, 'tack') && dOf(o, 'tack').sh === 'bell')) dropWear(K, A, o, L, 'neck');
   /* --- head --- */
   const tilt = m === 'cheer' ? `rotate(-7 ${f(hx)} ${f(hy + hr * .6)})` : m === 'hungry' ? 'translate(0 -3)' : sleep ? `rotate(6 ${f(hx)} ${f(hy + hr * .6)})` : '';
-  const hat = hasHeadwear(W), k = hr / 38, head = []; let hdet = '', ey = hy + hr * .04, gap = 15.5, ek = k * 1.12, st = { gap, ink: INK, lash: true, bo: .72, bl: 1.15 };
+  const hat = hasHeadwear(W) || dHasHat(o), k = hr / 38, head = []; let hdet = '', ey = hy + hr * .04, gap = 15.5, ek = k * 1.12, st = { gap, ink: INK, lash: true, bo: .72, bl: 1.15 };
   if (sp.horse) {
     const ear = (d) => `d="M0 0C${-hr * .2} 0 ${-hr * .24} ${-hr * .4} 0 ${-hr * .66}C${hr * .24} ${-hr * .4} ${hr * .2} 0 0 0Z" transform="translate(${f(hx + d * hr * .5)} ${f(hy - hr * .58)}) rotate(${d * 24})"`;
     head.push(sh('path', ear(-1), c.body), sh('path', ear(1), c.body), sh('ellipse', el(hx, hy, hr * .95, hr * .86), c.body), sh('ellipse', el(hx, hy + hr * .5, hr * .56, hr * .38), c.light));
@@ -538,8 +540,9 @@ function quadC(kind, o) {
   }
   L.push({ parts: head, det: hdet, tf: tilt, cls: 'pe-head' });
   if (kind === 'hurga' && W.includes('bell')) wearNeck(K, Object.assign({}, A, { nk: [hx, hy + hr * .78] }), ['bell'], L);
+  if (kind === 'hurga' && dOf(o, 'tack') && dOf(o, 'tack').sh === 'bell') dropWear(K, Object.assign({}, A, { nk: [hx, hy + hr * .78] }), o, L, 'neck');
   A.tf = tilt; A.eyes = [[hx - st.gap * ek, ey], [hx + st.gap * ek, ey], 9.5 * ek];
-  wearHead(K, A, W, L);
+  wearHead(K, A, W, L); dropWear(K, A, o, L, 'head'); dropWear(K, A, o, L, 'held');
   if (m === 'eat') L.push(foodLayer(K, foodOf(kind), hx + hr * .08, hy + hr * .68, hr / 44, kind === 'irves' ? 0 : 80, 'pe-food'));
   if (m === 'hungry') L.push(foodLayer(K, 'bowl', Math.min(178, hx + hr * .45), G - 9, .85));
   let fx = '';
@@ -578,8 +581,8 @@ function botFace(x, y, k, mood, lit) {
 }
 function robotC(o) {
   const K = kitC(o.W || 4, o.key === false ? 0 : 5), { sh, ln, out } = K, m = o.mood, F = o.F, s = F === 0 ? 0 : F === 3 ? 2 : 1, G = 182, T = tblN(ROB4, F === 0 ? 0 : o.t), L = [], W = o.wear || [];
-  const c = W.includes('body3') ? GOLDM : o.c;
-  let { hw, hh, hy } = T; const sleep = m === 'sleep', hat = W.includes('hat'), helm = W.includes('head3'), VIS = '#16204d', mid = F === 2, full = s === 2;
+  const c = W.includes('body3') ? GOLDM : o.c; o.surf = c.body; // drops test their colour against the plate they sit on
+  let { hw, hh, hy } = T; const sleep = m === 'sleep', hat = W.includes('hat') || dHasHat(o), helm = W.includes('head3'), VIS = '#16204d', mid = F === 2, full = s === 2;
   if (o.cute) { hw *= 1.06; hh *= 1.12; hy += hh * .05; }
   const dy = m === 'happy' ? -7 : 0, LED = sleep ? '#7f8fc4' : '#ffd34d';
   let held = null, lh = null, rh = null;
@@ -608,10 +611,11 @@ function robotC(o) {
     let tdet = `<path d="M${100 - tw + 6} ${f(ty + th * .45)}q${tw - 6} ${f(th * .5)} ${tw * 2 - 12} 0v${f(th * .2)}q0 ${f(th * .3)} -10 ${f(th * .3)}h${-(tw * 2 - 32)}q-10 0 -10 ${f(-th * .3)}z" fill="${c.dark}" opacity=".3"/>` +
       (full ? `<rect ${rc(100 - 17, ty - 19, 34, 30, 9)} fill="${VIS}"/>${ulzii(100, ty - 4, 1, sleep ? '#7f8fc4' : '#ffd34d', 2.2)}` : `<circle cx="100" cy="${ty - 3}" r="9" fill="${VIS}"/><circle cx="100" cy="${ty - 3}" r="4.5" fill="${sleep ? '#7f8fc4' : '#ffd34d'}" class="heart"/>`);
     if (W.includes('body2') || W.includes('body3')) tdet += [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b]) => `<circle cx="${f(100 + a * (tw - 6))}" cy="${f(ty + b * (th - 6))}" r="2.6" fill="${YEL}" stroke="${INK}" stroke-width="1.2"/>`).join('') + `<path d="M${f(100 - tw)} ${f(ty + th * .62)}h${f(tw * 2)}" stroke="${c.dark}" stroke-width="3"/>`;
-    tdet += markings('robot', o.seed, { bx: 100, by: ty, brx: tw, bry: th }, c);
+    tdet += markings('robot', o.seed, { bx: 100, by: ty, brx: tw, bry: th }, c) + dKheeOf(o, { bx: 100, by: ty, brx: tw, bry: th }, true);
     if (o.polish) tdet += sealDet(100 + tw - 9, ty + th - 9, .8);
     L.push({ parts: tp, det: tdet, cls: 'pe-body' });
     wearBody(K, { kind: 'robot', body: { bx: 100, by: ty + th * .2, brx: tw * 1.05, bry: th * .95 } }, W.filter(x => x === 'deel'), L);
+    dropWear(K, { kind: 'robot', body: { bx: 100, by: ty + th * .2, brx: tw * 1.05, bry: th * .95 }, cape: { tw, ty, th }, torso: { tw, ty, th } }, o, L, 'body');
     if (W.includes('cape')) L.unshift({ parts: [sh('path', `d="M${f(100 - tw + 4)} ${f(ty - th + 2)}H${f(100 + tw - 4)}L${f(100 + tw + 12)} ${f(ty + th + 16)}Q100 ${f(ty + th + 24)} ${f(100 - tw - 12)} ${f(ty + th + 16)}Z"`, BLUE)], det: `<path d="M${f(100 - tw - 8)} ${f(ty + th + 12)}Q100 ${f(ty + th + 19)} ${f(100 + tw + 8)} ${f(ty + th + 12)}" stroke="${YEL}" stroke-width="3" fill="none"/>` });
   }
   if (W.includes('jet')) L.unshift({ parts: [], det: `<g class="flame"><path d="M${s ? 100 - T.tw * .62 - 7 : 76} ${G}l7 12 7-12zM${s ? 100 + T.tw * .62 - 8 : 110} ${G}l7 12 7-12z" fill="#ffb020" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/></g>` });
@@ -637,11 +641,12 @@ function robotC(o) {
   const tilt = m === 'cheer' ? `rotate(6 100 ${hy + hh})` : sleep && s ? `rotate(5 100 ${hy + hh}) translate(0 3)` : m === 'hungry' ? 'translate(0 -3)' : '';
   L.push({ parts: hp, det: hdet, tf: tilt, cls: 'pe-head' });
   if (swordL && !s) L.push(swordL); // body-less form: the sword goes in front of the head-body
-  if (hat) { const H = hatShapes(100, hy - hh - 5, hw / 46); L.push({ parts: [sh('path', `d="${H.crown}"`, RED), sh('path', `d="${H.brim}"`, '#24306e'), sh('circle', `cx="${H.knot[0]}" cy="${H.knot[1]}" r="${H.knot[2]}"`, YEL)], det: `<path d="${H.band}" stroke="${YEL}" stroke-width="3" fill="none" stroke-linecap="round"/>`, tf: tilt }); }
+  if (W.includes('hat')) { const H = hatShapes(100, hy - hh - 5, hw / 46); L.push({ parts: [sh('path', `d="${H.crown}"`, RED), sh('path', `d="${H.brim}"`, '#24306e'), sh('circle', `cx="${H.knot[0]}" cy="${H.knot[1]}" r="${H.knot[2]}"`, YEL)], det: `<path d="${H.band}" stroke="${YEL}" stroke-width="3" fill="none" stroke-linecap="round"/>`, tf: tilt }); }
   if (helm) { const t = hy - hh, k = hw / 42; L.push({ parts: [sh('path', `d="M${f(100 - hw - 3)} ${f(t + 12 * k)}Q${f(100 - hw)} ${f(t - 18 * k)} 100 ${f(t - 20 * k)}Q${f(100 + hw)} ${f(t - 18 * k)} ${f(100 + hw + 3)} ${f(t + 12 * k)}Z"`, '#c22a2f'), sh('path', `d="M100 ${f(t - 18 * k)}l-6 -16 6 4 6 -4z"`, YEL)], det: `<path d="M${f(100 - hw + 2)} ${f(t + 6 * k)}Q100 ${f(t - 6 * k)} ${f(100 + hw - 2)} ${f(t + 6 * k)}" stroke="${YEL}" stroke-width="3" fill="none"/>` + ulzii(100, f(t - 6 * k), .5, YEL, 2.4), tf: tilt }); }
-  const A = { kind: 'robot', hx: 100, hy, hr: hw, top: hy - hh - 4, tf: tilt, eyes: [[100 - 15 * fk, hy + hh * .02], [100 + 15 * fk, hy + hh * .02], 10 * fk] };
-  wearHead(K, A, W.filter(x => x !== 'hat'), L, true);
+  const A = { kind: 'robot', hx: 100, hy, hr: hw, top: hy - hh - 4, tf: tilt, eyes: [[100 - 15 * fk, hy + hh * .02], [100 + 15 * fk, hy + hh * .02], 10 * fk], hatAt: [100, hy - hh - 5, hw / 46], held: lh, hand: true };
+  wearHead(K, A, W.filter(x => x !== 'hat'), L, true); dropWear(K, A, o, L, 'head'); dropWear(K, A, o, L, 'held');
   if (s && (W.includes('scarf') || W.includes('bell') || W.includes('medal'))) wearNeck(K, Object.assign(A, { nk: [100, hy + hh + 4] }), W, L);
+  if (s) dropWear(K, Object.assign(A, { nk: [100, hy + hh + 4] }), o, L, 'neck');
   if (m === 'eat') L.push(foodLayer(K, 'battery', s ? 100 : rh[0], s ? T.ty - 8 : rh[1] - 18, .8, s ? 90 : 0, 'pe-food'));
   let fx = '';
   const stroke = `stroke="${INK}" stroke-width="2" stroke-linejoin="round"`;
@@ -694,7 +699,8 @@ function lookOf(kp, o) {
   const car = kind === 'robot' && (o.car != null ? o.car === true : !!pet && pet.car === true);
   const fly = kind === 'hiimori' && mood !== 'sleep' && (o.fly != null ? o.fly === true : !!pet && pet.fly === true);
   const sz = num0(o.size), size = sz != null && sz > 0 ? Math.max(8, Math.min(1024, Math.round(sz))) : 0;
-  return { kind, wear, col, mood, grade, stage, seed, car, fly, size, head: o.head === true, tall: o.game === true && o.head !== true, still: o.still === true || o.reducedMotion === true };
+  const dd = dropList(pet, o); // worn drop items [id, seed, fancy], one per type, in type order: part of the cache key
+  return { kind, wear, dd, col, mood, grade, stage, seed, car, fly, size, head: o.head === true, tall: o.game === true && o.head !== true, still: o.still === true || o.reducedMotion === true };
 }
 function headBox(kind, a) {
   if (kind === 'robot') { const T = tblN(ROB4, a.F === 0 ? 0 : a.t), r = T.hw * 1.06 + 16; return [100 - r, T.hy - r - 4, 2 * r, 2 * r]; }
@@ -702,10 +708,13 @@ function headBox(kind, a) {
 }
 function render(n) {
   let a = age(n.grade != null ? { grade: n.grade } : { stage7: n.stage });
-  if (n.kind === 'robot' && a.F === 0 && n.wear.some(w => ROBOT_BODY.includes(w))) a = { g: a.g, t: 1, F: 1, polish: 0 };
+  const dd = n.dd.map(([id, s, fz]) => dLook(DC[id], s, fz)), dc = dd.find(d => d.ty === 'col');
+  if (n.kind === 'robot' && a.F === 0 && (n.wear.some(w => ROBOT_BODY.includes(w)) || dd.some(d => ROBOT_DROP_BODY.includes(d.ty)))) a = { g: a.g, t: 1, F: 1, polish: 0 };
   const sleep = n.mood === 'sleep', fly = n.fly && n.mood !== 'eat' && n.mood !== 'hungry';
-  const o = { mood: n.mood, wear: n.wear, t: a.t, F: a.F, polish: a.polish, c: own(Pet.COLS, n.col) ? Pet.COLS[n.col] : PAL[n.kind], seed: n.seed, cute: true, fly, car: n.car };
-  const body = n.car ? carC(o) : GEN[n.kind](o);
+  const o = { mood: n.mood, wear: n.wear, t: a.t, F: a.F, polish: a.polish, c: dc ? { body: dc.c1, dark: dc.c2, light: dc.c3 } : own(Pet.COLS, n.col) ? Pet.COLS[n.col] : PAL[n.kind], seed: n.seed, cute: true, fly, car: n.car, dd };
+  // drops drawn around the pet: the pedestal under it, the aura behind it, the «Тэнгэрийн» sparkles in front
+  const db = dOf(o, 'base'), da = dOf(o, 'aura'), top = dd.find(d => d.t >= 4);
+  const body = (top ? dSkyRing(top) : '') + (db ? dBase(db) : '') + (da ? dAura(da, headBox(n.kind, a)) : '') + (n.car ? carC(o) : GEN[n.kind](o)) + (top ? dSky(top) : '');
   const vb = n.head ? headBox(n.kind, a).map((v, i) => f(v + (i === 0 ? 10 : i === 1 ? -6 : 0))).join(' ') : n.tall ? '0 -36 220 236' : '0 0 220 200'; // tall: game sprites keep hats above the head
   const cls = `pet pet-c m-${n.mood}${sleep ? ' sleep' : ''}${n.car ? ' is-car' : ''}${fly ? ' is-fly' : ''}${n.still ? ' still' : ''}${n.head ? ' pet-head' : ''}`;
   // No xmlns and no width/height by default: games.js adds xmlns itself before drawing the SVG to a canvas.
@@ -730,9 +739,455 @@ Pet.svg = function (kp, o) {
    class, no animation) · head (crop to the head, for avatars below ~56 px) · stage / wear / mood as for Pet.svg. */
 Pet.view = (pet, opts) => {
   opts = opts && typeof opts === 'object' ? opts : {};
-  return Pet.svg(pet, { mood: opts.state != null ? opts.state : opts.mood, grade: opts.grade, stage: opts.stage, wear: opts.wear, size: opts.size, head: opts.head, game: opts.context === 'game', still: opts.reducedMotion === true || opts.still === true, car: opts.car, fly: opts.fly });
+  return Pet.svg(pet, { mood: opts.state != null ? opts.state : opts.mood, grade: opts.grade, stage: opts.stage, wear: opts.wear, size: opts.size, head: opts.head, game: opts.context === 'game', still: opts.reducedMotion === true || opts.still === true, car: opts.car, fly: opts.fly, drops: opts.drops });
 };
 Pet.of = (pet, o) => Pet.svg(pet, o);
+/* ================= Step 16 drops: catalogue, art, rolls, inventory =================
+   A parametric catalogue on top of the drawn pieces: 8 types x a few shapes x curated colourways; the tier decides the
+   finish (plain -> two-tone -> patterned trim -> gold trim -> gold trim plus sparkles); a per-instance seed (0..9999) shifts
+   the main colour inside a curated pair and moves patterns and sparkles; the «Ур сорил» finish adds gold stitching and a
+   shine. Every colour comes from the tables below or mixHex() of two table colours; ids and seeds from storage are only
+   looked up and clamped, never printed. Nothing here can be bought, sold, traded or lost: items are only added. */
+const D = Pet.D = {};
+const DTYPES = [['deel', 'Дээл'], ['hat', 'Малгай'], ['tack', 'Эмээл'], ['held', 'Барьсан зүйл'], ['khee', 'Хээ'], ['aura', 'Туяа'], ['base', 'Суурь'], ['col', 'Өнгө']];
+const DT = DTYPES.map(x => x[0]);
+D.TYPES = DTYPES; D.TIERS = ['Энгийн', 'Ховор', 'Эрдэнэт', 'Домогт', 'Тэнгэрийн']; D.ODDS = [60, 25, 10, 4, 1]; D.PITY = 12; D.QMAX = 4; D.MWEEK = 3; D.PASS = 6; D.TRIAL = 8; D.SEEDS = 10000; D.LOGMAX = 50; D.TKMAX = 9;
+const Q = { blue: '#2f6fd6', red: '#e0353a', grn: '#3fae5a', yel: '#ffc53d', pink: '#ff8fa3', gold: '#f0b429', navy: '#24306e', purp: '#8f78dc', teal: '#2e9e7a', orng: '#f08c2e', brwn: '#8a5a2b',
+  sky: '#7cc4f2', mint: '#8fdcc0', lila: '#c9b8f5', maro: '#9c2a4a', crm: '#fbe3c6', wht: '#ffffff', coral: '#ff7b6b', lime: '#9bd94f', night: '#3b3f8f', rose: '#d14b7a', silv: '#c9d3e0', ston: '#b8bfcc', slate: '#7c869c' };
+/* [id, type, shape, tier, name, c1 (main), c2 (second), c3 (the seed drifts c1 towards c3)]; 'col' rows: c1 body, c2 dark, c3 light */
+const DCAT = [
+  ['deel_blue', 'deel', 'deel', 0, 'Хөх дээл', Q.blue, Q.yel, Q.sky], ['vest_red', 'deel', 'vest', 0, 'Улаан хантааз', Q.red, Q.yel, Q.coral], ['cape_green', 'deel', 'cape', 0, 'Ногоон нөмрөг', Q.grn, Q.yel, Q.teal],
+  ['deel_pink', 'deel', 'deel', 1, 'Ягаан дээл', Q.pink, Q.purp, Q.rose], ['cape_orng', 'deel', 'cape', 1, 'Улбар нөмрөг', Q.orng, Q.navy, Q.yel],
+  ['deel_teal', 'deel', 'deel', 2, 'Номин дээл', Q.teal, Q.yel, Q.blue], ['vest_purp', 'deel', 'vest', 2, 'Нил хантааз', Q.purp, Q.pink, Q.lila],
+  ['deel_navy', 'deel', 'deel', 3, 'Хааны дээл', Q.navy, Q.red, Q.night], ['deel_sky', 'deel', 'deel', 4, 'Тэнгэрийн дээл', Q.sky, Q.wht, Q.lila],
+  ['hat_red', 'hat', 'hat', 0, 'Улаан малгай', Q.red, Q.navy, Q.coral], ['wreath_pink', 'hat', 'wreath', 0, 'Ягаан цэцгийн хэлхээ', Q.pink, Q.yel, Q.rose], ['hat_blue', 'hat', 'hat', 0, 'Хөх малгай', Q.blue, Q.navy, Q.sky],
+  ['hat_green', 'hat', 'hat', 1, 'Ногоон малгай', Q.grn, Q.brwn, Q.lime], ['wreath_sky', 'hat', 'wreath', 1, 'Цэнхэр цэцгийн хэлхээ', Q.sky, Q.wht, Q.lila],
+  ['crown_silv', 'hat', 'crown', 2, 'Мөнгөн титэм', Q.silv, Q.blue, Q.wht], ['hat_purp', 'hat', 'hat', 2, 'Нил малгай', Q.purp, Q.navy, Q.lila],
+  ['crown_gold', 'hat', 'crown', 3, 'Алтан титэм', Q.yel, Q.red, Q.gold], ['wreath_star', 'hat', 'wreath', 4, 'Одот хэлхээ', Q.lila, Q.yel, Q.sky],
+  ['scarf_blue', 'tack', 'scarf', 0, 'Хөх ороолт', Q.blue, Q.yel, Q.sky], ['bell_copper', 'tack', 'bell', 0, 'Зэс хонх', Q.orng, Q.brwn, Q.yel], ['saddle_brwn', 'tack', 'saddle', 0, 'Хүрэн эмээл', Q.brwn, Q.red, Q.orng],
+  ['scarf_green', 'tack', 'scarf', 1, 'Ногоон ороолт', Q.grn, Q.yel, Q.lime], ['saddle_red', 'tack', 'saddle', 1, 'Улаан эмээл', Q.red, Q.blue, Q.coral],
+  ['bell_silv', 'tack', 'bell', 2, 'Мөнгөн хонх', Q.silv, Q.navy, Q.wht], ['scarf_purp', 'tack', 'scarf', 2, 'Нил ороолт', Q.purp, Q.pink, Q.lila],
+  ['saddle_navy', 'tack', 'saddle', 3, 'Хааны эмээл', Q.navy, Q.red, Q.blue], ['scarf_sky', 'tack', 'scarf', 4, 'Үүлэн ороолт', Q.sky, Q.wht, Q.lila],
+  ['flag_red', 'held', 'flag', 0, 'Улаан туг', Q.red, Q.yel, Q.coral], ['ball_blue', 'held', 'balloon', 0, 'Хөх бөмбөлөг', Q.blue, Q.wht, Q.sky], ['ball_yel', 'held', 'balloon', 0, 'Шар бөмбөлөг', Q.yel, Q.orng, Q.crm],
+  ['flag_blue', 'held', 'flag', 1, 'Хөх туг', Q.blue, Q.yel, Q.sky], ['wand_pink', 'held', 'wand', 1, 'Ягаан одон саваа', Q.pink, Q.yel, Q.rose],
+  ['ball_grn', 'held', 'balloon', 2, 'Ногоон бөмбөлөг', Q.grn, Q.yel, Q.lime], ['flag_teal', 'held', 'flag', 2, 'Номин туг', Q.teal, Q.yel, Q.mint],
+  ['wand_purp', 'held', 'wand', 3, 'Шидэт одон саваа', Q.purp, Q.yel, Q.lila], ['flag_sky', 'held', 'flag', 4, 'Тэнгэрийн туг', Q.sky, Q.wht, Q.lila],
+  ['khee_spots', 'khee', 'spots', 0, 'Толбот хээ', Q.brwn, Q.crm, Q.orng], ['khee_dots', 'khee', 'dots', 0, 'Цэгэн хээ', Q.rose, Q.wht, Q.pink], ['khee_stripe', 'khee', 'stripes', 0, 'Судалтай хээ', Q.navy, Q.sky, Q.blue],
+  ['khee_heart', 'khee', 'hearts', 1, 'Зүрхэн хээ', Q.red, Q.pink, Q.coral], ['khee_wave', 'khee', 'waves', 1, 'Долгион хээ', Q.blue, Q.wht, Q.teal],
+  ['khee_ulzii', 'khee', 'ulzii', 2, 'Өлзий хээ', Q.red, Q.yel, Q.maro], ['khee_diam', 'khee', 'diamonds', 2, 'Эрээн хээ', Q.purp, Q.yel, Q.navy],
+  ['khee_star', 'khee', 'stars', 3, 'Одот хээ', Q.navy, Q.yel, Q.night], ['khee_sky', 'khee', 'ulzii', 4, 'Тэнгэрийн өлзий', Q.sky, Q.wht, Q.lila],
+  ['aura_glow_y', 'aura', 'glow', 0, 'Шар гэрэл', Q.yel, Q.wht, Q.orng], ['aura_spark_w', 'aura', 'sparkle', 0, 'Цагаан гялбаа', Q.wht, Q.sky, Q.lila], ['aura_glow_p', 'aura', 'glow', 0, 'Ягаан гэрэл', Q.pink, Q.wht, Q.lila],
+  ['aura_halo_y', 'aura', 'halo', 1, 'Шар хүрээ', Q.yel, Q.orng, Q.gold], ['aura_orbit_b', 'aura', 'orbit', 1, 'Хөх тойрог', Q.sky, Q.blue, Q.lila],
+  ['aura_spark_c', 'aura', 'sparkle', 2, 'Солонгон гялбаа', Q.pink, Q.sky, Q.yel], ['aura_glow_m', 'aura', 'glow', 2, 'Ногоон гэрэл', Q.mint, Q.wht, Q.sky],
+  ['aura_halo_g', 'aura', 'halo', 3, 'Алтан хүрээ', Q.gold, Q.yel, Q.orng], ['aura_orbit_s', 'aura', 'orbit', 4, 'Одот тойрог', Q.lila, Q.yel, Q.sky],
+  ['base_mat_red', 'base', 'mat', 0, 'Улаан ширдэг', Q.red, Q.yel, Q.coral], ['base_stone', 'base', 'stone', 0, 'Саарал чулуу', Q.ston, Q.slate, Q.silv], ['base_mat_grn', 'base', 'mat', 0, 'Ногоон дэвсгэр', Q.grn, Q.yel, Q.lime],
+  ['base_mat_blue', 'base', 'mat', 1, 'Хөх ширдэг', Q.blue, Q.wht, Q.sky], ['base_drum_red', 'base', 'drum', 1, 'Улаан тавцан', Q.red, Q.yel, Q.coral],
+  ['base_cloud', 'base', 'cloud', 2, 'Цагаан үүл', Q.wht, Q.sky, Q.lila], ['base_drum_teal', 'base', 'drum', 2, 'Номин тавцан', Q.teal, Q.yel, Q.mint],
+  ['base_drum_gold', 'base', 'drum', 3, 'Алтан тавцан', Q.gold, Q.red, Q.yel], ['base_cloud_s', 'base', 'cloud', 4, 'Солонгон үүл', Q.lila, Q.pink, Q.sky],
+  ['col_sand', 'col', 'tri', 0, 'Элсэн шар', '#e9c27d', '#a87a2e', '#f8e6c0'], ['col_ash', 'col', 'tri', 0, 'Үнсэн саарал', '#c3c8d4', '#6e7690', '#eceff5'], ['col_peach', 'col', 'tri', 0, 'Тоорын ягаан', '#f7b89a', '#c0644a', '#fde2d4'],
+  ['col_lilac', 'col', 'tri', 1, 'Цайвар нил', '#c9b8f5', '#7a5fc9', '#ebe4ff'], ['col_lime', 'col', 'tri', 1, 'Шинэ ногоон', '#b6e07a', '#5c9a2a', '#e4f5c8'],
+  ['col_ocean', 'col', 'tri', 2, 'Далайн цэнхэр', '#5fa8e8', '#1f5aa8', '#cfe6fb'], ['col_cherry', 'col', 'tri', 2, 'Интоорын улаан', '#ef7f86', '#a8323d', '#fcd5d8'],
+  ['col_gold', 'col', 'tri', 3, 'Алтан шаргал', '#f5cf5a', '#b8860b', '#fff0b8'], ['col_star', 'col', 'tri', 4, 'Тэнгэрийн хөх', '#7f86e0', '#2b2d8e', '#d8daff']
+];
+const DC = Object.create(null); DCAT.forEach(([id, ty, sh, t, n, c1, c2, c3]) => { DC[id] = Object.freeze({ id, ty, sh, t, n, c1, c2, c3 }); });
+D.CAT = Object.freeze(DCAT.map(x => DC[x[0]]));
+D.item = id => typeof id === 'string' && Object.prototype.hasOwnProperty.call(DC, id) ? DC[id] : null;
+D.typeName = ty => (DTYPES.find(x => x[0] === ty) || [, ''])[1];
+D.code = s => '№ ' + String(dSeed(s)).padStart(4, '0');
+const dSeed = s => { const n = typeof s === 'number' && isFinite(s) ? Math.floor(Math.abs(s)) : 0; return n % D.SEEDS; };
+const dFrac = (id, s, salt) => (hash(id + '|' + s + '|' + salt) % 1000) / 999;
+/* One drawn look per worn item: colours and a seeded generator. Deterministic from (id, seed, fancy). */
+function dLook(it, s, fz) {
+  s = dSeed(s); const k = +(.5 * dFrac(it.id, s, 'k')).toFixed(2), c1 = mixHex(it.c1, it.c3, k);
+  const tr = it.t === 0 ? mixHex(it.c1, INK, .3) : it.t <= 2 ? it.c2 : GOLD;
+  return { id: it.id, ty: it.ty, sh: it.sh, t: it.t, f: fz ? 1 : 0, s, k, v: Math.floor(dFrac(it.id, s, 'v') * 2.999), c1, c2: it.c2, c3: it.c3, tr, r: rng((hash(it.id) ^ Math.imul(s + 1, 2654435761)) | 0 || 1) };
+}
+/* Every colour an item can paint, for the palette test: the curated pair and its seeded mix, the trim, gold, ink, white. */
+D.palette = (id, s) => { const it = D.item(id); if (!it) return []; const L = dLook(it, s, 1), P = [L.c1, L.c2, L.c3, it.c1, L.tr, GOLD, INK, '#fff', '#ffffff', YEL, '#6b4423', mixHex(it.c1, INK, .3), mixHex(L.c1, INK, .25), mixHex(L.c1, INK, .45), mixHex(L.c1, INK, .55), mixHex(it.c2, INK, .25)];
+  return [...new Set(P.map(x => x.toLowerCase()))]; };
+D.shift = (id, s) => { const it = D.item(id); return it ? dLook(it, s, 0).k : 0; };
+/* the seed's small mark on robes and rugs: an ulzii knot, three dots or a diamond */
+const dEmblem = (x, y, k, col, v) => v === 1 ? [-1, 0, 1].map(i => `<circle cx="${f(x + i * 6 * k)}" cy="${f(y)}" r="${f(2.4 * k)}" fill="${col}"/>`).join('') : v === 2 ? `<path d="M${f(x)} ${f(y - 8 * k)}l${f(6 * k)} ${f(8 * k)}l${f(-6 * k)} ${f(8 * k)}l${f(-6 * k)} ${f(-8 * k)}z" fill="none" stroke="${col}" stroke-width="2.2" stroke-linejoin="round"/><circle cx="${f(x)}" cy="${f(y)}" r="${f(2 * k)}" fill="${col}"/>` : ulzii(f(x), f(y), f(k), col, 2.2);
+// Gold stitching of the «Ур сорил» finish: an ink under-stroke keeps it readable on light and gold items alike.
+const dStitch = d => `<path d="${d}" stroke="${INK}" stroke-width="3.8" stroke-dasharray="3.4 2.6" fill="none" stroke-linecap="round" opacity=".55"/><path d="${d}" stroke="${GOLD}" stroke-width="2.6" stroke-dasharray="3.4 2.6" fill="none" stroke-linecap="round"/>`;
+const dShine = d => `<path d="${d}" stroke="#fff" stroke-width="2.6" fill="none" stroke-linecap="round" opacity=".75"/>`;
+/* the trim band of a tier: plain darker, two-tone, patterned (white dots over the band), gold */
+const dBand = (d, L, w) => `<path d="${d}" stroke="${L.tr}" stroke-width="${w || 5}" fill="none" stroke-linecap="round"/>` + (L.t === 2 ? `<path d="${d}" stroke="#fff" stroke-width="${f((w || 5) * .45)}" stroke-dasharray="0.1 4" fill="none" stroke-linecap="round"/>` : '');
+/* small 5-point star (wand, star patterns) */
+const star5 = (x, y, r) => { let d = ''; for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * .45 : r; d += (i ? 'L' : 'M') + f(x + Math.cos(a) * rr) + ' ' + f(y + Math.sin(a) * rr); } return d + 'Z'; };
+
+/* ---- дээл: robe (the shop deel's cut), short vest, cape ---- */
+function dDeel(K, A, L, Lk) {
+  const { sh } = K, { bx, by, brx, bry } = A.body;
+  if (Lk.sh === 'cape') {
+    if (A.cape) { const { tw, ty, th } = A.cape, d = `M${f(100 - tw + 4)} ${f(ty - th + 2)}H${f(100 + tw - 4)}L${f(100 + tw + 12)} ${f(ty + th + 16)}Q100 ${f(ty + th + 24)} ${f(100 - tw - 12)} ${f(ty + th + 16)}Z`, hem = `M${f(100 - tw - 8)} ${f(ty + th + 12)}Q100 ${f(ty + th + 19)} ${f(100 + tw + 8)} ${f(ty + th + 12)}`;
+      L.unshift({ parts: [sh('path', `d="${d}"`, Lk.c1)], det: dBand(hem, Lk, 3.5) + (Lk.f ? dStitch(`M${f(100 - tw - 2)} ${f(ty + th + 6)}Q100 ${f(ty + th + 13)} ${f(100 + tw + 2)} ${f(ty + th + 6)}`) : '') }); return; }
+    const x1 = bx - brx * .55, x2 = bx + brx * .72, yT = by - bry * .95, d = `M${f(x2)} ${f(yT - bry * .25)}Q${f(bx)} ${f(yT - bry * .45)} ${f(x1)} ${f(yT + bry * .2)}Q${f(x1 - 6)} ${f(by + bry * .35)} ${f(x1 + 4)} ${f(by + bry * .55)}Q${f(bx)} ${f(by + bry * .2)} ${f(x2 - 2)} ${f(by + bry * .2)}Z`;
+    const hem = `M${f(x1 + 6)} ${f(by + bry * .42)}Q${f(bx)} ${f(by + bry * .08)} ${f(x2 - 6)} ${f(by + bry * .08)}`;
+    L.push({ parts: [sh('path', `d="${d}"`, Lk.c1), sh('circle', `cx="${f(x2)}" cy="${f(yT - bry * .22)}" r="5"`, Lk.t ? Lk.tr : Lk.c2)], det: dBand(hem, Lk, 3.5) + (Lk.t >= 3 ? ulzii(f(bx + brx * .05), f(by - bry * .35), bry / 40, GOLD, 2) : '') +
+      (Lk.f ? dStitch(`M${f(x1 + 8)} ${f(by + bry * .3)}Q${f(bx)} ${f(by - bry * .02)} ${f(x2 - 8)} ${f(by - bry * .02)}`) + dShine(`M${f(bx - brx * .2)} ${f(yT - bry * .1)}q${f(brx * .2)} ${f(-bry * .12)} ${f(brx * .4)} ${f(-bry * .1)}`) : '') });
+    return;
+  }
+  const short = Lk.sh === 'vest', front = !!A.cape, x1 = bx - brx * (front ? .8 : short ? .05 : .62), x2 = bx + brx * (front ? .8 : short ? .62 : .46), yT = by - bry * .52, yB = by + bry * (short ? .28 : .5), mid = (x1 + x2) / 2;
+  const d = `M${f(x1)} ${f(yT)}Q${f(mid)} ${f(by - bry * 1.25)} ${f(x2)} ${f(yT)}L${f(x2 - 3)} ${f(yB)}Q${f(mid)} ${f(yB + bry * .32)} ${f(x1 + 3)} ${f(yB)}Z`;
+  const hem = `M${f(x1 + 4)} ${f(yB - 4)}Q${f(mid)} ${f(yB + bry * .32 - 4)} ${f(x2 - 6)} ${f(yB - 4)}`;
+  let det = dBand(hem, Lk) + (Lk.t >= 1 ? `<path d="${hem}" stroke="${Lk.t >= 3 ? Lk.c2 : '#fff'}" stroke-width="1.6" fill="none" stroke-dasharray="3 4"/>` : '');
+  if (!short) det += dEmblem(mid + (Lk.r() - .5) * brx * .12, by - bry * .22, bry / 30, Lk.t >= 3 ? GOLD : Lk.tr, Lk.v);
+  else det += [0, 1, 2].map(i => `<circle cx="${f(mid + brx * .08)}" cy="${f(yT + bry * (.18 + i * .2))}" r="${f(Math.max(1.8, bry * .07))}" fill="${Lk.tr}"/>`).join('');
+  if (Lk.f) det += dStitch(`M${f(x1 + 5)} ${f(yT + 4)}Q${f(mid)} ${f(by - bry * 1.25 + 6)} ${f(x2 - 5)} ${f(yT + 4)}`) + dShine(`M${f(mid - brx * .18)} ${f(yT + bry * .05)}q${f(brx * .1)} ${f(-bry * .2)} ${f(brx * .3)} ${f(-bry * .22)}`);
+  L.push({ parts: [sh('path', `d="${d}"`, Lk.c1)], det });
+}
+/* ---- малгай: the Mongolian hat cut, crown, flower wreath ---- */
+function dHat(K, A, L, Lk) {
+  const { sh } = K, { hx, top, hr, tf } = A, k = hr / 42;
+  if (Lk.sh === 'hat') { const [x, y, kk] = A.hatAt || [hx, top - 1, k], H = hatShapes(x, y, kk), brim = Lk.t ? Lk.c2 : mixHex(Lk.c1, INK, .45);
+    L.push({ parts: [sh('path', `d="${H.crown}"`, Lk.c1), sh('path', `d="${H.brim}"`, brim), sh('circle', `cx="${H.knot[0]}" cy="${H.knot[1]}" r="${H.knot[2]}"`, Lk.t >= 3 ? GOLD : YEL)],
+      det: dBand(H.band, Lk, 3) + (Lk.f ? dStitch(`M${f(x - 23 * kk)} ${f(y + 9 * kk)}Q${f(x)} ${f(y + 17 * kk)} ${f(x + 23 * kk)} ${f(y + 9 * kk)}`) + dShine(`M${f(x - 11 * kk)} ${f(y - 13 * kk)}q${f(3 * kk)} ${f(-6 * kk)} ${f(9 * kk)} ${f(-8 * kk)}`) : ''), tf });
+    return; }
+  if (Lk.sh === 'crown') { const y = top + 2, gem = Lk.t >= 3 ? Lk.c2 : Lk.tr;
+    L.push({ parts: [sh('path', `d="M${f(hx - 18 * k)} ${f(y + 4 * k)}L${f(hx - 21 * k)} ${f(y - 17 * k)}L${f(hx - 9 * k)} ${f(y - 7 * k)}L${f(hx)} ${f(y - 22 * k)}L${f(hx + 9 * k)} ${f(y - 7 * k)}L${f(hx + 21 * k)} ${f(y - 17 * k)}L${f(hx + 18 * k)} ${f(y + 4 * k)}Z"`, Lk.c1)],
+      det: dBand(`M${f(hx - 17 * k)} ${f(y - 1 * k)}h${f(34 * k)}`, Lk, 2.6) + [[0, -6, 3.4], [-11, -4, 2.3], [11, -4, 2.3]].map(([dx, dy, rr], i) => `<circle cx="${f(hx + dx * k)}" cy="${f(y + dy * k)}" r="${f(rr * k)}" fill="${(i + Lk.v) % 3 ? Lk.c2 : gem}"/>`).join('') +
+        (Lk.f ? dStitch(`M${f(hx - 16 * k)} ${f(y + 2.5 * k)}h${f(32 * k)}`) + dShine(`M${f(hx - 15 * k)} ${f(y - 12 * k)}l${f(3 * k)} ${f(6 * k)}`) : ''), tf });
+    return; }
+  // wreath: seven flowers; the seed rotates the colour order and nudges the arc
+  const cols = [Lk.c1, Lk.c2, '#fff', Lk.c3], P = [], hy = A.hy, rot = Math.floor(Lk.r() * 4), a0 = -155 + (Lk.r() - .5) * 8; let det = '';
+  for (let i = 0; i < 7; i++) { const a = (a0 + i * 21.7) * Math.PI / 180, x = hx + Math.cos(a) * hr * .9, y = hy + Math.sin(a) * hr * .8; P.push(sh('circle', `cx="${f(x)}" cy="${f(y)}" r="${f(hr * .15)}"`, cols[(i + rot) % 4]));
+    det += `<circle cx="${f(x)}" cy="${f(y)}" r="${f(hr * .055)}" fill="${Lk.t >= 3 || Lk.f ? GOLD : Lk.tr}"/>`; }
+  if (Lk.t === 2 || Lk.f) det += [1, 3, 5].map(i => { const a = (a0 + i * 21.7) * Math.PI / 180; return spark(hx + Math.cos(a) * hr * 1.12, hy + Math.sin(a) * hr * 1.0, hr * .07, Lk.f ? GOLD : '#fff'); }).join('');
+  L.push({ parts: P, det, tf });
+}
+/* ---- эмээл / тоног: saddle on the back (a belt across the robot's chest), scarf, bell ---- */
+function dTack(K, A, L, Lk, part) {
+  const { sh, ln } = K;
+  if (Lk.sh === 'saddle' && part === 'back') {
+    if (A.torso) { const { tw, ty, th } = A.torso, d = `M${f(100 - tw + 2)} ${f(ty - th * .55)}L${f(100 + tw - 2)} ${f(ty + th * .5)}`;
+      L.push({ parts: [ln(d, 9, Lk.c1), sh('rect', rc(100 - 8, ty - 7, 16, 14, 4), Lk.t >= 3 ? GOLD : Lk.c2)], det: dBand(d, Lk, 2.2) + `<rect ${rc(100 - 3.5, ty - 3, 7, 6, 2)} fill="${Lk.c1}"/>` + (Lk.f ? dStitch(`M${f(100 - tw + 6)} ${f(ty - th * .55 + 6)}L${f(100 - 12)} ${f(ty - 3)}`) : '') }); return; }
+    const k = A.body.bry / 26, sx = A.back[0], sy = A.back[1];
+    L.push({ parts: [sh('rect', rc(sx - 21 * k, sy - 3 * k, 42 * k, 22 * k, 7 * k), Lk.t ? Lk.c2 : mixHex(Lk.c1, INK, .25)), ln(`M${f(sx)} ${f(sy + 6 * k)}V${f(sy + 30 * k)}`, 2.5, '#6b4423'), sh('rect', rc(sx - 5 * k, sy + 29 * k, 10 * k, 6 * k, 2.5), Lk.t >= 3 ? GOLD : YEL),
+      sh('path', `d="M${f(sx - 17 * k)} ${f(sy + 3 * k)}Q${f(sx - 20 * k)} ${f(sy - 15 * k)} ${f(sx - 11 * k)} ${f(sy - 13 * k)}Q${f(sx)} ${f(sy - 3 * k)} ${f(sx + 11 * k)} ${f(sy - 13 * k)}Q${f(sx + 20 * k)} ${f(sy - 15 * k)} ${f(sx + 17 * k)} ${f(sy + 3 * k)}Z"`, Lk.c1)],
+      det: dBand(`M${f(sx - 17 * k)} ${f(sy + 14 * k)}h${f(34 * k)}`, Lk, 2.4) + (Lk.v === 1 ? [-11, -4, 4, 11] : Lk.v === 2 ? [0] : [-9, 0, 9]).map(d => `<circle cx="${f(sx + d * k)}" cy="${f(sy - (Math.abs(d) > 2 ? 4 : 1) * k)}" r="${f((Lk.v === 2 ? 3 : 2.1) * k)}" fill="${Lk.t >= 3 ? GOLD : YEL}"/>`).join('') +
+        (Lk.f ? dStitch(`M${f(sx - 18 * k)} ${f(sy + 8 * k)}h${f(36 * k)}`) + dShine(`M${f(sx - 12 * k)} ${f(sy - 9 * k)}q${f(5 * k)} ${f(4 * k)} ${f(10 * k)} ${f(4 * k)}`) : '') });
+    return;
+  }
+  if (part !== 'neck' || Lk.sh === 'saddle') return;
+  const [x, y] = A.nk, r = A.hr * 1.15;
+  if (Lk.sh === 'scarf') { const x = Math.min(A.nk[0], 192 - r * .52), y = Math.min(A.nk[1], 186 - r * .2); // a curled-up pet: the knot and its rims stay inside the sprite box
+    const tl = Math.max(r * .2, Math.min(r * .55, 187 - y)); // the knot's tail stays above the ground line (y 200)
+    const band = `M${f(x - r * .4)} ${f(y + 1)}q${f(r * .4)} ${f(r * .12)} ${f(r * .8)} ${f(-r * .1)}`;
+    L.push({ parts: [sh('path', `d="M${f(x - r * .2)} ${f(y + 2)}l${f(-r * .2)} ${f(tl)}l${f(r * .28)} ${f(-tl * .15)}l${f(r * .08)} ${f(-tl * .82)}z"`, mixHex(Lk.c1, INK, .25)), sh('ellipse', el(x, y, r * .52, r * .2, -10), Lk.c1)],
+      det: (Lk.t ? dBand(band, Lk, 2.6) : `<path d="${band}" stroke="${Lk.c2}" stroke-width="2" fill="none" stroke-dasharray="3 3"/>`) + (Lk.f ? dStitch(`M${f(x - r * .42)} ${f(y - 3)}q${f(r * .42)} ${f(r * .1)} ${f(r * .84)} ${f(-r * .12)}`) + dShine(`M${f(x - r * .25)} ${f(y - r * .1)}q${f(r * .15)} ${f(-r * .05)} ${f(r * .3)} 0`) : '') });
+    return; }
+  const bx = x + r * .05, by = y + r * .18 + Math.min(0, 192 - (y + r * .47)), b = r * .16; // a low neck lifts the bell above the ground line
+  L.push({ parts: [sh('rect', rc(x - r * .4, y - 3, r * .8, 6, 3), Lk.t ? Lk.c2 : '#6b4423'), sh('path', `d="M${f(bx - b)} ${f(by + b * 1.5)}Q${f(bx - b)} ${f(by - b * .2)} ${f(bx)} ${f(by - b * .2)}Q${f(bx + b)} ${f(by - b * .2)} ${f(bx + b)} ${f(by + b * 1.5)}Z"`, Lk.c1)],
+    det: `<circle cx="${f(bx)}" cy="${f(by + b * 1.5)}" r="${f(b * .3)}" fill="${mixHex(Lk.c1, INK, .25)}"/>` + (Lk.v === 1 ? `<path d="M${f(bx - b * .7)} ${f(by + b * .45)}h${f(b * 1.4)}" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/>` : Lk.v === 2 ? [-1, 1].map(q => `<circle cx="${f(bx + q * b * .4)}" cy="${f(by + b * .55)}" r="${f(b * .14)}" fill="#fff"/>`).join('') : '') + (Lk.t >= 2 ? `<path d="M${f(bx - b * .8)} ${f(by + b * .9)}h${f(b * 1.6)}" stroke="${Lk.tr}" stroke-width="2" stroke-linecap="round"/>` : '') +
+      (Lk.f ? dStitch(`M${f(x - r * .36)} ${f(y)}h${f(r * .72)}`) + dShine(`M${f(bx - b * .55)} ${f(by + b * .9)}q0 ${f(-b * .7)} ${f(b * .5)} ${f(-b * .85)}`) : '') });
+}
+/* ---- барьсан зүйл: flag, balloon, star wand. Four-legged pets hold it by the back foot (planted beside them); the robot in its left hand. ---- */
+function dHeld(K, A, L, Lk) {
+  const { sh, ln } = K, [x, y0] = A.held, hand = !!A.hand, tf = A.heldTf || '';
+  if (Lk.sh === 'flag') { const top = y0 - (hand ? 66 : 98), w = hand ? -30 : 34, wv = (Lk.r() - .5) * 6;
+    const cloth = `M${f(x)} ${f(top)}Q${f(x + w * .5)} ${f(top - 5 + wv)} ${f(x + w)} ${f(top + 2)}L${f(x + w * .78)} ${f(top + 12)}L${f(x + w)} ${f(top + 22)}Q${f(x + w * .5)} ${f(top + 16 - wv)} ${f(x)} ${f(top + 22)}Z`;
+    L.push({ parts: [ln(`M${f(x)} ${f(y0 + (hand ? 16 : 0))}V${f(top - 4)}`, 3.6, '#6b4423'), sh('path', `d="${cloth}"`, Lk.c1), sh('circle', `cx="${f(x)}" cy="${f(top - 6)}" r="4"`, Lk.t >= 3 ? GOLD : YEL)],
+      det: dBand(`M${f(x + w * .08)} ${f(top + 11)}Q${f(x + w * .45)} ${f(top + 8 + wv * .5)} ${f(x + w * .72)} ${f(top + 11)}`, Lk, 3) + (Lk.t >= 2 ? ulzii(f(x + w * .4), f(top + 11), .32, Lk.t >= 3 ? GOLD : '#fff', 2.4) : '') +
+        (Lk.f ? dStitch(`M${f(x + w * .06)} ${f(top + 3)}Q${f(x + w * .5)} ${f(top - 2 + wv)} ${f(x + w * .9)} ${f(top + 4)}`) : ''), tf });
+    return; }
+  if (Lk.sh === 'balloon') { const bx = x + (hand ? -6 : 6) + (Lk.r() - .5) * 6, by = y0 - (hand ? 58 : 96), rx = 14, ry = 17;
+    L.push({ parts: [ln(`M${f(x)} ${f(y0)}Q${f(x + (hand ? -10 : 10))} ${f((y0 + by) / 2)} ${f(bx)} ${f(by + ry + 3)}`, 1.6, '#6b4423'), sh('ellipse', el(bx, by, rx, ry), Lk.c1), sh('path', `d="M${f(bx - 4)} ${f(by + ry + 4)}l4 -5 4 5z"`, Lk.t >= 3 ? GOLD : Lk.tr)],
+      det: (Lk.t >= 1 ? dBand(`M${f(bx - rx + 2)} ${f(by + 3)}Q${f(bx)} ${f(by + 8)} ${f(bx + rx - 2)} ${f(by + 3)}`, Lk, 3) : '') + `<ellipse ${el(bx - 5, by - 7, 3.5, 5.5, -25)} fill="#fff" opacity=".7"/>` +
+        (Lk.f ? dStitch(`M${f(bx - rx + 3)} ${f(by - 2)}Q${f(bx)} ${f(by + 2)} ${f(bx + rx - 3)} ${f(by - 2)}`) + spark(bx + rx + 2, by - ry + 2, 3.5, GOLD) : ''), tf });
+    return; }
+  const sx = x + (hand ? -4 : 6), sy = y0 - (hand ? 56 : 78), sr = 11;
+  L.push({ parts: [ln(`M${f(x)} ${f(y0 + (hand ? 10 : 0))}L${f(sx)} ${f(sy + sr * .6)}`, 4, Lk.t >= 3 ? GOLD : Lk.c2), sh('path', `d="${star5(sx, sy, sr)}"`, Lk.c1)],
+    det: `<path d="${star5(sx, sy, sr * .45)}" fill="${Lk.t >= 2 ? (Lk.t >= 3 ? GOLD : '#fff') : Lk.tr}"/>` + [0, 1].map(i => spark(sx + (i ? -14 : 13) + (Lk.r() - .5) * 4, sy + (i ? 8 : -9), 3, Lk.f ? GOLD : Lk.c3)).join('') + (Lk.f ? dShine(`M${f(sx - 4)} ${f(sy - 5)}l2 -3`) : ''), tf });
+}
+/* ---- хээ: body patterns inside the body ellipse (the robot's chest plate), plus the colourway finishes ---- */
+function dKhee(Lk, B, robot, surf) {
+  const { bx, by, brx, bry } = B, r = Lk.r, out = [], sc = .85 + r() * .3, ox = (r() - .5) * .16;
+  const inBody = (u, v) => u * u + v * v < .5 && !(robot && Math.abs(u) < .62 && v > -.8 && v < .48);
+  const pts = n => { const P = []; let tries = 0; while (P.length < n && tries++ < 80) { const u = r() * 1.7 - .85 + ox, v = r() * 1.5 - .8; if (inBody(u, v) && P.every(([a, b]) => (a - u) ** 2 + (b - v) ** 2 > .07)) P.push([u, v]); } return P; };
+  const cl = !!surf && Lk.ty !== 'col' && D.clash(Lk.t >= 3 ? GOLD : Lk.c1, surf); // a pattern the body colour would swallow gets a white edge
+  const col = i => Lk.t >= 3 ? GOLD : Lk.t >= 1 && i % 2 ? Lk.c2 : Lk.c1, ring = Lk.t === 2 || cl ? ` stroke="#fff" stroke-width="${cl ? 2 : 1.4}"` : Lk.t >= 3 ? ` stroke="${INK}" stroke-width="1.2"` : '';
+  const under = (d, w) => cl ? `<path d="${d}" stroke="#fff" stroke-width="${f(w + 4)}" fill="none" stroke-linecap="round"/>` : '';
+  const X = u => bx + u * brx, Y = v => by + v * bry, s0 = Math.min(brx, bry * 1.4) / 26 * sc * (robot ? 1.5 : 1); // the robot's plate is small: patterns read larger
+  if (Lk.ty === 'col') { // colourway finishes: dapples (Эрдэнэт), gold sparkles (Домогт+)
+    if (Lk.t >= 2) pts(4).forEach(([u, v]) => out.push(`<ellipse ${el(X(u), Y(v), 4.5 * s0, 3.2 * s0)} fill="${Lk.c3}" opacity=".7"/>`));
+    if (Lk.t >= 3) pts(3).forEach(([u, v]) => out.push(spark(X(u), Y(v), 3.6 * s0, GOLD, `stroke="${INK}" stroke-width="1"`)));
+    if (Lk.f) out.push(dShine(`M${f(X(-.45))} ${f(Y(-.62))}q${f(brx * .25)} ${f(-bry * .18)} ${f(brx * .55)} ${f(-bry * .08)}`), dStitch(`M${f(X(-.5))} ${f(Y(.5))}q${f(brx * .5)} ${f(bry * .2)} ${f(brx)} 0`));
+    return out.join('');
+  }
+  const sh2 = Lk.sh;
+  if (sh2 === 'spots') pts(5).forEach(([u, v], i) => out.push(`<ellipse ${el(X(u), Y(v), 6 * s0, 4.6 * s0, Math.round(r() * 60 - 30))} fill="${col(i)}"${ring}/>`));
+  else if (sh2 === 'dots') pts(9).forEach(([u, v], i) => out.push(`<circle cx="${f(X(u))}" cy="${f(Y(v))}" r="${f(2.6 * s0)}" fill="${col(i)}"${ring}/>`));
+  else if (sh2 === 'stripes') { const U = robot ? [-.72 + ox * .3, -.62 + ox * .3, .62 + ox * .3, .72 + ox * .3] : [0, 1, 2, 3].map(i => -.55 + i * .37 + ox); // the robot's chest plate stays clear: two stripes per side
+    for (let i = 0; i < U.length; i++) { const u = U[i], h = Math.sqrt(Math.max(0, .5 - u * u)) * .82;
+    out.push(under(`M${f(X(u - .05))} ${f(Y(-h))}Q${f(X(u + .06))} ${f(by)} ${f(X(u - .02))} ${f(Y(h))}`, 4.2 * s0) + `<path d="M${f(X(u - .05))} ${f(Y(-h))}Q${f(X(u + .06))} ${f(by)} ${f(X(u - .02))} ${f(Y(h))}" stroke="${col(i)}" stroke-width="${f(4.2 * s0)}" fill="none" stroke-linecap="round"/>` + (Lk.t === 2 ? `<path d="M${f(X(u - .05))} ${f(Y(-h))}Q${f(X(u + .06))} ${f(by)} ${f(X(u - .02))} ${f(Y(h))}" stroke="#fff" stroke-width="1.2" fill="none" stroke-dasharray="0.1 4" stroke-linecap="round"/>` : '')); } }
+  else if (sh2 === 'waves') { for (let i = 0; i < 3; i++) { const v = robot ? .5 + i * .07 + ox * .1 : -.45 + i * .38, w = Math.sqrt(Math.max(0, .5 - v * v)) * .85; out.push(wave(-w, w, v, i)); } } // robot: three waves below the chest plate
+  else if (sh2 === 'ulzii') pts(3).forEach(([u, v], i) => out.push((cl ? ulzii(f(X(u)), f(Y(v)), f(.42 * s0), '#fff', 7) : '') + ulzii(f(X(u)), f(Y(v)), f(.42 * s0), INK, 4.6) + ulzii(f(X(u)), f(Y(v)), f(.42 * s0), col(i), 2.4)));
+  else if (sh2 === 'stars') pts(5).forEach(([u, v], i) => out.push(`<path d="${star5(X(u), Y(v), 4.6 * s0)}" fill="${col(i)}"${ring}/>`));
+  else if (sh2 === 'hearts') pts(4).forEach(([u, v], i) => out.push(heart(X(u), Y(v), f(.55 * s0), col(i), ring.trim())));
+  else if (sh2 === 'diamonds') pts(6).forEach(([u, v], i) => out.push(`<path d="M${f(X(u))} ${f(Y(v) - 5 * s0)}l${f(3.6 * s0)} ${f(5 * s0)}l${f(-3.6 * s0)} ${f(5 * s0)}l${f(-3.6 * s0)} ${f(-5 * s0)}z" fill="${col(i)}"${ring}/>`));
+  if (Lk.t >= 4) pts(2).forEach(([u, v]) => out.push(spark(X(u), Y(v), 3 * s0, '#fff')));
+  if (Lk.f) out.push(dShine(`M${f(X(-.45))} ${f(Y(-.6))}q${f(brx * .25)} ${f(-bry * .18)} ${f(brx * .55)} ${f(-bry * .08)}`), ...pts(2).map(([u, v]) => spark(X(u), Y(v), 3.4 * s0, GOLD, `stroke="${INK}" stroke-width="1"`)));
+  return out.join('');
+  function wave(a, b, v, i) { let d = `M${f(X(a))} ${f(Y(v))}`; const n = Math.max(2, Math.round((b - a) / .22)); for (let j = 0; j < n; j++) { const u0 = a + (b - a) * j / n, u1 = a + (b - a) * (j + 1) / n; d += `Q${f(X((u0 + u1) / 2))} ${f(Y(v) + (j % 2 ? 4 : -4) * s0)} ${f(X(u1))} ${f(Y(v))}`; }
+    return under(d, 3.4 * s0) + `<path d="${d}" stroke="${col(i)}" stroke-width="${f(3.4 * s0)}" fill="none" stroke-linecap="round"/>`; }
+}
+/* ---- туяа (behind the pet) and суурь (under it): drawn by render(), the same for every kind ---- */
+function dAura(Lk, hb) {
+  const r = Lk.r, cx = 100, cy = 118;
+  if (Lk.sh === 'glow') return [[92, 66, .22], [76, 54, .22], [58, 42, .2]].map(([rx, ry, o], i) => `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${i === 1 ? Lk.c3 : Lk.c1}" opacity="${o}"/>`).join('') +
+    (Lk.t >= 1 ? `<ellipse cx="${cx}" cy="${cy}" rx="88" ry="63" fill="none" stroke="${Lk.t >= 3 ? GOLD : Lk.c2}" stroke-width="2.4" opacity=".8"${Lk.t === 2 ? ' stroke-dasharray="2 6"' : ''}/>` : '') +
+    (Lk.f ? `<ellipse cx="${cx}" cy="${cy}" rx="80" ry="57" fill="none" stroke="${GOLD}" stroke-width="1.8" stroke-dasharray="3 5"/>` : '');
+  if (Lk.sh === 'halo') { const hx = hb[0] + hb[2] / 2, hy = Math.max(20, hb[1] + 4), rx = Math.max(16, hb[2] * .3);
+    return `<ellipse cx="${f(hx)}" cy="${f(hy)}" rx="${f(rx)}" ry="6" fill="none" stroke="${INK}" stroke-width="9"/><ellipse cx="${f(hx)}" cy="${f(hy)}" rx="${f(rx)}" ry="6" fill="none" stroke="${Lk.c1}" stroke-width="5"/>` +
+      `<path d="M${f(hx - rx * .7)} ${f(hy - 3.6)}q${f(rx * .7)} ${f(-3.6)} ${f(rx * 1.4)} 0" stroke="${Lk.t >= 2 ? '#fff' : Lk.c3}" stroke-width="1.6" fill="none" stroke-linecap="round"/>` + (Lk.t >= 1 ? spark(hx + rx + 6, hy - 6, 4.5, Lk.t >= 3 ? GOLD : Lk.c2, `stroke="${INK}" stroke-width="1.4"`) : '') +
+      (Lk.f ? `<ellipse cx="${f(hx)}" cy="${f(hy)}" rx="${f(rx)}" ry="6" fill="none" stroke="${GOLD}" stroke-width="1.6" stroke-dasharray="3 3"/>` + spark(hx - rx - 6, hy - 2, 4, GOLD, `stroke="${INK}" stroke-width="1.4"`) : ''); }
+  if (Lk.sh === 'orbit') { const a1 = r() * 6.28, a2 = a1 + 2.2 + r() * 1.5, P = a => [cx + Math.cos(a) * 94, cy - 8 + Math.sin(a) * 34];
+    const [x1, y1] = P(a1), [x2, y2] = P(a2), rot = -10 + Math.round((r() - .5) * 6);
+    return `<g transform="rotate(${rot} ${cx} ${cy})"><ellipse cx="${cx}" cy="${cy - 8}" rx="94" ry="34" fill="none" stroke="${Lk.c1}" stroke-width="3.2" stroke-dasharray="${Lk.t === 2 ? '1 6' : '7 6'}" stroke-linecap="round"/>` +
+      (Lk.f ? `<ellipse cx="${cx}" cy="${cy - 8}" rx="94" ry="34" fill="none" stroke="${GOLD}" stroke-width="1.2"/>` : '') + `<path d="${star5(x1, y1, 7)}" fill="${Lk.t >= 3 ? GOLD : Lk.c2}" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"/>` + spark(x2, y2, 5, Lk.c3, `stroke="${INK}" stroke-width="1.4"`) + '</g>'; }
+  // sparkle: six to eight seeded sparkles on an arc around the pet
+  const n = 6 + Math.floor(r() * 3); let s = '';
+  for (let i = 0; i < n; i++) { const a = Math.PI * (1.08 + i / (n - 1) * .84) + (r() - .5) * .16, rr = .86 + r() * .14, x = cx + Math.cos(a) * 90 * rr, y = cy + 8 + Math.sin(a) * 78 * rr;
+    s += spark(x, y, 5 + r() * 3.5, i % 2 ? Lk.c2 : Lk.c1, `stroke="${INK}" stroke-width="1.5" stroke-linejoin="round"`); }
+  if (Lk.t >= 2) s += spark(cx - 86, cy + 40, 4, Lk.t >= 3 ? GOLD : '#fff', `stroke="${INK}" stroke-width="1.4"`) + spark(cx + 88, cy + 36, 4, Lk.t >= 3 ? GOLD : '#fff', `stroke="${INK}" stroke-width="1.4"`);
+  if (Lk.f) s += spark(cx, cy - 74, 5, GOLD, `stroke="${INK}" stroke-width="1.5"`);
+  return s;
+}
+// An ellipse (or its lower half) as cubic curves: arcs would make the coarse bounds check in pet.test.js see the full radius.
+const eD = (cx, cy, rx, ry, half) => { const k = .5523, a = `M${f(cx - rx)} ${f(cy)}C${f(cx - rx)} ${f(cy + k * ry)} ${f(cx - k * rx)} ${f(cy + ry)} ${f(cx)} ${f(cy + ry)}C${f(cx + k * rx)} ${f(cy + ry)} ${f(cx + rx)} ${f(cy + k * ry)} ${f(cx + rx)} ${f(cy)}`;
+  return half ? a : a + `C${f(cx + rx)} ${f(cy - k * ry)} ${f(cx + k * rx)} ${f(cy - ry)} ${f(cx)} ${f(cy - ry)}C${f(cx - k * rx)} ${f(cy - ry)} ${f(cx - rx)} ${f(cy - k * ry)} ${f(cx - rx)} ${f(cy)}`; };
+function dBase(Lk) {
+  const K = dKit(kitC(3, 4), Lk, null, true), { sh } = K, r = Lk.r, cx = 100; let det = '';
+  if (Lk.sh === 'mat') { const d = eD(cx, 186, 66, 7.5);
+    det = dBand(d, Lk, 3) + [-1, 1].map(s => dEmblem(cx + s * 52, 186, .42, Lk.t >= 3 ? GOLD : Lk.t ? Lk.c2 : '#fff', Lk.v)).join('') + (Lk.f ? dStitch(eD(cx, 186, 58, 5.5)) : '');
+    return K.out([{ parts: [sh('ellipse', el(cx, 186, 80, 12), Lk.c1)], det }]); }
+  if (Lk.sh === 'drum') { const side = Lk.t ? Lk.c2 : mixHex(Lk.c1, INK, .3);
+    det = dBand(`M${cx - 72} 189Q${cx} 202 ${cx + 72} 189`, Lk, 3) + [0, 1, 2, 3, 4].map(i => `<circle cx="${cx - 56 + i * 28}" cy="${f(192 + (i % 4 ? 2.6 : 0))}" r="2" fill="${Lk.t >= 3 ? GOLD : '#fff'}"/>`).join('') + (Lk.f ? dStitch(eD(cx, 182, 62, 6, 1)) + dShine(`M${cx - 50} 177q20 -3 40 -3`) : '');
+    return K.out([{ parts: [sh('path', `d="M${cx - 76} 182V190C${cx - 40} 199 ${cx + 40} 199 ${cx + 76} 190V182Z"`, side), sh('ellipse', el(cx, 182, 76, 10), Lk.c1)], det }]); }
+  if (Lk.sh === 'cloud') { const P = [[-56, 188, 18, 9], [-28, 184, 24, 12], [6, 183, 28, 13], [40, 185, 24, 11], [64, 189, 16, 8]].map(([dx, y, rx, ry]) => sh('ellipse', el(cx + dx + (r() - .5) * 4, y, rx, ry), Lk.c1));
+    det = `<path d="M${cx - 66} 192Q${cx} 199 ${cx + 72} 192" stroke="${Lk.c2}" stroke-width="3" fill="none" stroke-linecap="round" opacity=".8"/>` + (Lk.t >= 2 ? [0, 1, 2].map(() => spark(cx - 60 + r() * 120, 176 + r() * 6, 3, Lk.t >= 3 ? GOLD : '#fff')).join('') : '') + (Lk.f ? dStitch(`M${cx - 54} 189Q${cx} 195 ${cx + 60} 189`) : '');
+    return K.out([{ parts: P, det }]); }
+  const pts = []; for (let i = 0; i < 9; i++) { const a = Math.PI * 2 * i / 9, rr = 1 + (r() - .5) * .14; pts.push([cx + Math.cos(a) * 74 * rr, 186 + Math.sin(a) * 10 * rr]); }
+  det = [0, 1, 2].map(() => `<circle cx="${f(cx - 50 + r() * 100)}" cy="${f(186 + r() * 6)}" r="${f(1.4 + r())}" fill="${Lk.c2}"/>`).join('') + (Lk.t >= 1 ? `<path d="M${cx - 40} 184q14 -4 30 0" stroke="${Lk.c3}" stroke-width="2.4" fill="none" stroke-linecap="round"/>` : '') + (Lk.f ? dStitch(`M${cx - 56} 191Q${cx} 197 ${cx + 56} 191`) : '');
+  return K.out([{ parts: [sh('path', `d="M${pts.map(p => f(p[0]) + ' ' + f(p[1])).join('L')}Z"`, Lk.c1)], det }]);
+}
+/* Tier 5 («Тэнгэрийн»): a soft two-colour aura ring behind the pet, gold trim on it, and in front three seeded sparkles
+   plus two small star marks. Every type gets it, whatever the item is. */
+const dSkyRing = Lk => `<ellipse cx="100" cy="116" rx="96" ry="78" fill="none" stroke="${Lk.c1}" stroke-width="10" opacity=".28"/><ellipse cx="100" cy="116" rx="86" ry="69" fill="none" stroke="${Lk.c3}" stroke-width="7" opacity=".32"/><ellipse cx="100" cy="116" rx="91" ry="73.5" fill="none" stroke="${GOLD}" stroke-width="1.6" stroke-dasharray="2 5" opacity=".9"/>`;
+function dSky(Lk) { const r = rng((hash(Lk.id + 'sky') ^ Lk.s) | 0 || 1); let s = '';
+  for (let i = 0; i < 3; i++) { const a = Math.PI * (1.12 + i * .38) + (r() - .5) * .2, x = 100 + Math.cos(a) * 84, y = 116 + Math.sin(a) * 70; s += spark(x, y, 6.5, i === 1 ? '#fff' : GOLD, `stroke="${INK}" stroke-width="1.5" stroke-linejoin="round"`); }
+  [[-1, 150], [1, 146]].forEach(([q, y]) => { s += `<path d="${star5(100 + q * 88, y, 5.5)}" fill="${GOLD}" stroke="${INK}" stroke-width="1.3" stroke-linejoin="round"/>`; }); return s; }
+/* the worn drop looks, grouped for the kind builders */
+const dOf = (o, ty) => (o.dd || []).find(x => x.ty === ty) || null;
+const dHasHat = o => { const h = dOf(o, 'hat'); return !!h && h.sh !== 'wreath'; };
+const ROBOT_DROP_BODY = ['deel', 'tack', 'khee'];
+/* Colour helpers for the clash rule: CIE L* and the WCAG contrast ratio of two hex colours. */
+const dLin = v => { v /= 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; };
+const dY = h => { const [r, g, b] = h2(h).map(dLin); return .2126 * r + .7152 * g + .0722 * b; };
+const dLs = h => { const y = dY(h); return y > .008856 ? 116 * Math.cbrt(y) - 16 : 903.3 * y; };
+const dCon = (a, b) => { const x = dY(a), y = dY(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
+// An item fill that would melt into the surface under it (blue robe on a blue body).
+D.clash = (a, b) => typeof a === 'string' && typeof b === 'string' && /^#[0-9a-f]{3}([0-9a-f]{3})?$/i.test(a) && /^#[0-9a-f]{3}([0-9a-f]{3})?$/i.test(b) && (Math.abs(dLs(a) - dLs(b)) < 15 || dCon(a, b) < 1.5);
+D.contrast = dCon;
+// The body colour a worn item sits on, for the clash test: a shop colourway or the kind's own palette.
+D.surface = (kind, col) => own(Pet.COLS, col) ? Pet.COLS[col].body : own(PAL, kind) ? PAL[kind].body : null;
+/* The tier and finish treatments, shared by every item drawn through a kit (robe, hat, tack, held, base, icons):
+   - clash with the surface: a 2 px white inner rim and the trim colour (gold from Домогт up) between fill and ink;
+   - Домогт and Тэнгэрийн: a gold inner rim;
+   - «Гоёмсог өнгөлгөө»: a gold 2 px ring outside the ink outline, readable at 64 px.
+   Only the item's main fill gets them; the ink outline keeps its full width. flat (the pedestal, on the ground line):
+   nothing grows outwards, the finish becomes the gold inner rim. */
+function dKit(K, Lk, surf, flat) {
+  const clash = !!surf && D.clash(Lk.c1, surf), gold = Lk.t >= 3 || (flat && Lk.f === 1), fz = !flat && Lk.f === 1;
+  if (!clash && !gold && !fz) return K;
+  // the rim is white, unless the surface itself is near white: then a deep shade of the item
+  const W = K.W, grow = clash ? 6 : flat ? 0 : 3, rc = clash && D.clash('#ffffff', surf) ? mixHex(Lk.c1, INK, .55) : '#fff', inner = clash ? [rc, 6, gold ? GOLD : Lk.tr, 2] : [GOLD, 3];
+  const sh = (tag, attrs, fill) => {
+    const p = K.sh(tag, attrs, fill); if (fill !== Lk.c1) return p;
+    const st = (c, w, fl) => `<${tag} ${attrs} fill="${fl || 'none'}" stroke="${c}" stroke-width="${f(w)}" stroke-linejoin="round"/>`;
+    const i = (fz ? st(GOLD, 2 * W + grow + 4) : '') + st(INK, 2 * W + grow, INK) + st(inner[0], inner[1]) + (clash ? st(inner[2], inner[3]) : '');
+    return { w: K.KW ? st('#fff', 2 * (W + K.KW) + grow + (fz ? 4 : 0), '#fff') : '', i, f: p.f };
+  };
+  // strokes (the robot's saddle belt): the same rings around the line
+  const ln = (d, w, col) => {
+    const p = K.ln(d, w, col); if (col !== Lk.c1) return p;
+    const st = (c, ww) => `<path d="${d}" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="${c}" stroke-width="${f(ww)}"/>`;
+    const i = (fz ? st(GOLD, w + 2 * W + grow + 4) : '') + st(INK, w + 2 * W + grow) + st(inner[0], w + inner[1]) + (clash ? st(inner[2], w + inner[3]) : '');
+    return { w: K.KW ? st('#fff', w + 2 * (W + K.KW) + grow + (fz ? 4 : 0)) : '', i, f: p.f };
+  };
+  return Object.assign({}, K, { sh, ln });
+}
+function dropWear(K0, A, o, L, part) {
+  if (!o.dd || !o.dd.length) return; const surf = o.surf || (o.c && o.c.body), K = Lk => dKit(K0, Lk, surf);
+  if (part === 'body') { const d = dOf(o, 'deel'), t = dOf(o, 'tack'); if (d) dDeel(K(d), A, L, d); if (t && t.sh === 'saddle') dTack(K(t), A, L, t, 'back'); }
+  else if (part === 'neck') { const t = dOf(o, 'tack'); if (t && t.sh !== 'saddle') dTack(K(t), A, L, t, 'neck'); }
+  else if (part === 'head') { const h = dOf(o, 'hat'); if (h) dHat(K(h), A, L, h); }
+  else if (part === 'held') { const h = dOf(o, 'held'); if (h && A.held) dHeld(K(h), A, L, h); }
+}
+const dKheeOf = (o, B, robot) => { const kh = dOf(o, 'khee'), cl = dOf(o, 'col'); return (kh ? dKhee(kh, B, robot, o.surf || (o.c && o.c.body)) : '') + (cl && (cl.t >= 2 || cl.f) ? dKhee(cl, B, robot) : ''); };
+
+/* ---- small icon for the inventory list (48 x 48), the item alone ---- */
+const ICO = new Map();
+// Stored ids can be any JSON value; an object without a usable toString would throw while building the cache key.
+D.icon = (id, s, fz) => { if (typeof id !== 'string') return ''; const key = id + '|' + dSeed(s) + '|' + (fz === 1 || fz === true ? 1 : 0); if (ICO.has(key)) return ICO.get(key);
+  const out = dIcon(id, s, fz); if (out && typeof id === 'string') { if (ICO.size > 300) ICO.clear(); ICO.set(key, out); } return out; };
+function dIcon(id, s, fz) {
+  const it = D.item(id); if (!it) return '';
+  const Lk = dLook(it, s, fz === 1 || fz === true), K = dKit(kitC(1.8, 2.5), Lk, null), { sh, ln } = K, L = []; let raw = '';
+  if (it.ty === 'deel') { const d = it.sh === 'cape' ? 'M14 9H34L41 38Q24 44 7 38Z' : it.sh === 'vest' ? 'M15 10L24 14L33 10L38 16V34H10V16Z' : 'M15 8L24 12L33 8L42 16L36 20V42H12V20L6 16Z';
+    L.push({ parts: [sh('path', `d="${d}"`, Lk.c1)], det: dBand(it.sh === 'cape' ? 'M9 35Q24 40 39 35' : it.sh === 'vest' ? 'M11 31H37' : 'M13 39H35', Lk, 3) + (it.sh === 'deel' ? ulzii(24, 26, .45, Lk.t >= 3 ? GOLD : Lk.tr, 2.4) : '') + (Lk.f ? dStitch(it.sh === 'cape' ? 'M15 13H33' : 'M16 15L24 18L32 15') : '') }); }
+  else if (it.ty === 'hat') { if (it.sh === 'hat') { const A = { hx: 24, top: 30, hr: 26, tf: '' }; dHat(K, A, L, Lk); }
+    else if (it.sh === 'crown') dHat(K, { hx: 24, top: 30, hr: 40, tf: '' }, L, Lk); else dHat(K, { hx: 24, hy: 34, top: 20, hr: 20, tf: '' }, L, Lk); }
+  else if (it.ty === 'tack') { if (it.sh === 'saddle') dTack(K, { body: { bry: 20 }, back: [24, 18] }, L, Lk, 'back'); else dTack(K, { nk: [24, 18], hr: 30 }, L, Lk, 'neck'); }
+  else if (it.ty === 'held') { L.push(...(() => { const M = []; dHeld(K, { held: [it.sh === 'flag' ? 12 : 20, it.sh === 'balloon' ? 140 : it.sh === 'flag' ? 136 : 118] }, M, Lk); return M; })());
+    return `<svg class="dico" viewBox="${it.sh === 'balloon' ? '4 22 40 40' : it.sh === 'flag' ? '2 28 52 52' : '4 26 44 44'}" aria-hidden="true">${K.out(L)}</svg>`; }
+  else if (it.ty === 'khee') { raw = `<rect x="5" y="5" width="38" height="38" rx="12" fill="#f6dcb4" stroke="${INK}" stroke-width="2.4"/>` + dKhee(Lk, { bx: 24, by: 24, brx: 24, bry: 24 }, false); }
+  else if (it.ty === 'aura') { const g = dAura(Lk, [60, 54, 80, 80]); return `<svg class="dico" viewBox="4 36 192 176" aria-hidden="true">${g}<circle cx="100" cy="128" r="40" fill="#f6dcb4" stroke="${INK}" stroke-width="6"/></svg>`; }
+  else if (it.ty === 'base') return `<svg class="dico" viewBox="16 104 168 104" aria-hidden="true">${dBase(Lk)}<circle cx="100" cy="150" r="34" fill="#f6dcb4" stroke="${INK}" stroke-width="6"/></svg>`;
+  else { raw = [[16, 18, Lk.c1], [32, 18, Lk.c2], [24, 32, Lk.c3]].map(([x, y, c]) => `<circle cx="${x}" cy="${y}" r="10" fill="${c}" stroke="${INK}" stroke-width="2.4"/>`).join('') + (Lk.t >= 3 ? spark(37, 34, 5, GOLD, `stroke="${INK}" stroke-width="1.4"`) : '') + (Lk.f ? dStitch('M8 40H40') : ''); }
+  return `<svg class="dico" viewBox="0 0 48 48" aria-hidden="true">${K.out(L)}${raw}</svg>`;
+};
+/* tier mark: shape AND label (never colour alone): ● ◆ ▲ ★ and an 8-point burst, drawn as SVG */
+D.tierMark = t => { t = Math.max(0, Math.min(4, t | 0)); const P = ['<circle cx="8" cy="8" r="5"/>', '<path d="M8 2.5 13.5 8 8 13.5 2.5 8z"/>', '<path d="M8 2.5 14 13H2z"/>', `<path d="${star5(8, 8.6, 6.4)}"/>`,
+  '<path d="M8 1.5 9.6 5.4 13.6 3.9 11.6 7.6 14.5 8 11.6 9.4 13.6 12.6 9.6 11.6 8 14.5 6.4 11.6 2.4 12.6 4.4 9.4 1.5 8 4.4 7.6 2.4 3.9 6.4 5.4z"/>'][t];
+  return `<svg class="tmk" viewBox="0 0 16 16" aria-hidden="true">${P}</svg>`; };
+
+/* ---------------- rolls ---------------- */
+// One crypto draw per roll (Math.random only when crypto is missing); everything after it is the seeded generator.
+D.seed = () => { try { const a = new Uint32Array(1); globalThis.crypto.getRandomValues(a); return a[0] || 1; } catch (e) { return Math.floor(Math.random() * 4294967294) + 1; } };
+D.rng = rng;
+D.week = t => Math.floor((Pet.hDay(t) + 3) / 7); // Ulaanbaatar week, the engine's E.ubWeek
+D.rollTier = r => { const u = r() * 100; let a = 0; for (let t = 0; t < 5; t++) { a += D.ODDS[t]; if (u < a) return t; } return 4; };
+// The item for a rolled tier: that tier, else the next lower non-empty tier, else the next higher; null when all are owned.
+D.pick = (r, t, excl, order) => { for (const tt of order || [t].concat([3, 2, 1, 0].filter(x => x < t)).concat([1, 2, 3, 4].filter(x => x > t))) { const pool = D.CAT.filter(x => x.t === tt && !excl.has(x.id)); if (pool.length) return pool[Math.floor(r() * pool.length)]; } return null; };
+const TOKEN = 'tk';
+/* Three offers from one stored seed. excl: owned + offered in other waiting bundles. pity: bundles since the last one that
+   offered Домогт or better; the 12th shows one Домогт (or better when Домогт is all owned). */
+D.rollBundle = (seed, excl, pity) => {
+  const r = rng(seed), ex = new Set(excl), o = [], tiers = [];
+  for (let i = 0; i < 3; i++) { const t = D.rollTier(r); tiers.push(t); const it = D.pick(r, t, ex); if (it) { ex.add(it.id); o.push([it.id, Math.floor(r() * D.SEEDS), it.t]); } else o.push([TOKEN, 0, 0]); }
+  const lift = (pity | 0) + 1 >= D.PITY && !o.some(x => x[0] !== TOKEN && x[2] >= 3);
+  if (lift) { const j = Math.floor(r() * 3), back = new Set(ex); if (o[j][0] !== TOKEN) back.delete(o[j][0]); const it = D.pick(r, 3, back, [3, 4]); if (it) o[j] = [it.id, Math.floor(r() * D.SEEDS), it.t]; }
+  return { o, tiers, top: o.some(x => x[0] !== TOKEN && x[2] >= 3) };
+};
+const dArr = (pet, k) => Array.isArray(pet[k]) ? pet[k] : (pet[k] = []);
+const dInt = (v, lo, hi, d) => { const n = typeof v === 'number' && isFinite(v) ? Math.floor(v) : NaN; return n >= lo && n <= hi ? n : d; };
+D.owned = pet => new Set((Array.isArray(pet && pet.inv) ? pet.inv : []).map(x => x && x.id).filter(id => D.item(id)));
+D.reserved = pet => new Set((Array.isArray(pet && pet.bq) ? pet.bq : []).flatMap(b => b && Array.isArray(b.o) ? b.o.map(x => Array.isArray(x) ? x[0] : null) : []).filter(id => D.item(id)));
+D.inst = (pet, id) => (Array.isArray(pet && pet.inv) ? pet.inv : []).find(x => x && x.id === id) || null;
+D.allOwned = pet => D.owned(pet).size >= D.CAT.length;
+const dTally = (pet, tiers) => { const a = Array.isArray(pet.dr) && pet.dr.length === 5 ? pet.dr : (pet.dr = [0, 0, 0, 0, 0]); tiers.forEach(t => { a[t] = Math.min(1e6, (a[t] | 0) + 1); }); };
+const dLog = (pet, e) => { const L = dArr(pet, 'dl'); L.push(e); if (L.length > D.LOGMAX) L.splice(0, L.length - D.LOGMAX); };
+function dMake(pet, wk, seed) {
+  const R = D.rollBundle(seed, [...D.owned(pet), ...D.reserved(pet)], pet.dp | 0), b = { w: wk, r: seed >>> 0, o: R.o };
+  pet.dp = R.top ? 0 : Math.min(99, (pet.dp | 0) + 1); dTally(pet, R.o.filter(x => x[0] !== TOKEN).map(x => x[2])); dArr(pet, 'bq').push(b); return b; // tally what is offered, not the rolled tier
+}
+/* A week turned active. ctx: {now, off, seed}. One bundle per Ulaanbaatar week (bw = last granted week, a stored value far
+   in the future is treated as a wrong clock); a full queue keeps the bundle owed (bo) instead of dropping it. */
+D.grant = (pet, ctx) => {
+  if (!pet || typeof pet !== 'object' || ctx.off === true) return null; const wk = D.week(ctx.now);
+  if (typeof pet.bw === 'number' && pet.bw >= wk && pet.bw <= wk + 4) return null;
+  pet.bw = wk; if (dArr(pet, 'bq').length >= D.QMAX) { pet.bo = Math.min(50, (pet.bo | 0) + 1); return { owed: true }; }
+  return dMake(pet, wk, ctx.seed >>> 0 || 1);
+};
+/* Choose offer i of the oldest waiting bundle: grants exactly one item (or one «Ур сорил» token) and frees the other two. */
+D.choose = (pet, i, ctx) => {
+  const Q = Array.isArray(pet && pet.bq) ? pet.bq : []; const b = Q[0]; if (!b || !Array.isArray(b.o) || !Array.isArray(b.o[i])) return null;
+  if (ctx.r !== undefined && (b.r !== ctx.r || b.w !== ctx.w)) return null; // a stale dialog (bundle already opened) never takes the next unseen bundle
+  const [id, s] = b.o[i], it = D.item(id), day = Pet.hDay(ctx.now); let got;
+  if (it && !D.owned(pet).has(id)) { got = { id, s: dSeed(s), t: day }; dArr(pet, 'inv').push(got); dLog(pet, [dInt(b.w, 0, 1e6, 0), it.t, id, 'b']); }
+  else { pet.tk = Math.min(D.TKMAX, (pet.tk | 0) + 1); got = { tk: true }; dLog(pet, [dInt(b.w, 0, 1e6, 0), 0, TOKEN, 'b']); }
+  Q.shift(); if ((pet.bo | 0) > 0 && Q.length < D.QMAX) { pet.bo--; if (!pet.bo) delete pet.bo; dMake(pet, D.week(ctx.now), ctx.seed >>> 0 || 1); }
+  return got;
+};
+/* A skill became Эзэмшсэн: one item straight away, at most D.MWEEK a week; with everything owned, a token. */
+D.mastery = (pet, ctx) => {
+  if (!pet || typeof pet !== 'object' || ctx.off === true) return null; const wk = D.week(ctx.now), dm = pet.dm, dw = dm && typeof dm.w === 'number' ? dm.w : -1;
+  if (dw > wk && dw <= wk + 4) return null; // clock moved back: the counter only moves forward (no reset by switching weeks)
+  const n = dw === wk ? dInt(dm.n, 0, D.MWEEK, D.MWEEK) : 0; if (n >= D.MWEEK) return null; const r = rng(ctx.seed >>> 0 || 1), t = D.rollTier(r), it = D.pick(r, t, new Set([...D.owned(pet), ...D.reserved(pet)]));
+  pet.dm = { w: wk, n: n + 1 }; if (it) dTally(pet, [it.t]);
+  if (!it) { pet.tk = Math.min(D.TKMAX, (pet.tk | 0) + 1); dLog(pet, [wk, 0, TOKEN, 'm']); return { tk: true }; }
+  const got = { id: it.id, s: Math.floor(r() * D.SEEDS), t: Pet.hDay(ctx.now) }; dArr(pet, 'inv').push(got); dLog(pet, [wk, it.t, it.id, 'm']); pet.dn = Math.min(99, (pet.dn | 0) + 1); return got;
+};
+D.pending = pet => !!pet && ((Array.isArray(pet.bq) && pet.bq.length > 0) || (pet.dn | 0) > 0);
+/* ---- wearing: one drop item per type; a drop and a shop item that sit in the same place replace each other ---- */
+D.SLOT = { deel: ['deel', 'cape'], hat: ['hat', 'crown', 'head3', 'flower'], tack: ['scarf', 'bell', 'medal', 'saddle'], held: ['shield', 'sword'], khee: [], aura: [], base: [], col: ['body3'] };
+D.slotOfShop = id => DT.find(t => D.SLOT[t].includes(id)) || null;
+D.worn = pet => (Array.isArray(pet && pet.dw) ? pet.dw : []).filter(id => D.item(id));
+D.wear = (pet, id) => {
+  const it = D.item(id); if (!it || !D.inst(pet, id)) return false; const W = dArr(pet, 'dw');
+  if (W.includes(id)) { pet.dw = W.filter(x => x !== id); return true; }
+  pet.dw = W.filter(x => !(D.item(x) && D.item(x).ty === it.ty)).concat(id);
+  if (Array.isArray(pet.wear)) pet.wear = pet.wear.filter(w => !D.SLOT[it.ty].includes(w));
+  return true;
+};
+D.unslot = (pet, ty) => { if (!pet || !Array.isArray(pet.dw) || !ty) return; const v = pet.dw.filter(x => !(D.item(x) && D.item(x).ty === ty)); if (v.length !== pet.dw.length) pet.dw = v; };
+/* ---- «Ур сорил»: one attempt per item per Ulaanbaatar day (a token buys one more), 6 of 8 gives the fancy finish ---- */
+D.trialState = (pet, id, now) => { const x = D.inst(pet, id); if (!x || !D.item(id)) return 'none'; if (x.f === 1) return 'done'; const day = Pet.hDay(now); return typeof x.a === 'number' && x.a >= day && x.a <= day + 30 ? ((pet.tk | 0) > 0 ? 'token' : 'today') : 'ok'; };
+D.trialStart = (pet, id, now) => { const st = D.trialState(pet, id, now); if (st !== 'ok' && st !== 'token') return false; if (st === 'token') pet.tk = (pet.tk | 0) - 1; D.inst(pet, id).a = Pet.hDay(now); return true; };
+D.trialEnd = (pet, id, right) => { const x = D.inst(pet, id); if (!x) return false; if ((right | 0) >= D.PASS) { x.f = 1; return true; } return false; };
+/* ---- the render-side look: worn instances (or an explicit preview list) -> sorted, clamped, one per type ---- */
+function dropList(pet, o) {
+  const src = Array.isArray(o.drops) ? o.drops.map(x => Array.isArray(x) ? { id: x[0], s: x[1], f: x[2] } : null) : pet && Array.isArray(pet.dw) && Array.isArray(pet.inv) ? pet.dw.map(id => typeof id === 'string' ? pet.inv.find(x => x && typeof x === 'object' && x.id === id) : null) : [];
+  const by = {}; src.forEach(x => { if (!x || typeof x !== 'object') return; const it = D.item(x.id); if (!it || by[it.ty]) return; by[it.ty] = [it.id, dSeed(x.s), x.f === 1 || x.f === true ? 1 : 0]; });
+  return DT.filter(t => by[t]).map(t => by[t]);
+}
+/* ---- stored data repair (only fields that exist; a healthy pet is left byte for byte) ---- */
+const DAYMAX = 100000;
+const dEntry = x => { if (!x || typeof x !== 'object' || Array.isArray(x) || typeof x.id !== 'string' || !x.id || x.id.length > 40) return null;
+  const e = { id: x.id, s: dSeed(typeof x.s === 'string' && x.s.trim() !== '' ? Number(x.s) : x.s) };
+  if (x.f === 1 || x.f === true) e.f = 1; const t = dInt(x.t, 0, DAYMAX, -1); if (t >= 0) e.t = t; const a = dInt(x.a, 0, DAYMAX, -1); if (a >= 0) e.a = a; return e; };
+// key-order-insensitive equality, so a value this build wrote in another key order is not a "repair"
+const canon = v => Array.isArray(v) ? '[' + v.map(canon).join(',') + ']' : v && typeof v === 'object' ? '{' + Object.keys(v).sort().map(k => JSON.stringify(k) + ':' + canon(v[k])).join(',') + '}' : JSON.stringify(v);
+const same = (a, b) => canon(a) === canon(b);
+D.fix = (pet, fx) => {
+  const ch = () => { fx.n++; };
+  if ('inv' in pet || 'invx' in pet) {
+    const inv = Array.isArray(pet.inv) ? pet.inv : [], parked = Array.isArray(pet.invx) ? pet.invx : [], keep = [], seen = new Map(), orph = [];
+    if ('inv' in pet && !Array.isArray(pet.inv)) ch(); if ('invx' in pet && !Array.isArray(pet.invx)) ch();
+    inv.concat(parked).forEach((x, i) => { let e = dEntry(x); const fromX = i >= inv.length; if (!e) { ch(); return; }
+      if (same(e, x)) e = x; else ch();
+      if (!D.item(e.id)) { if (!fromX) ch(); if (orph.length < 100 && !orph.some(o => o.id === e.id)) orph.push(e); else ch(); return; } // unknown id: parked, never destroyed
+      if (fromX) ch(); // a parked id this build knows again comes back
+      if (seen.has(e.id)) { const k = seen.get(e.id); if (e.f === 1 && k.f !== 1) k.f = 1; ch(); return; } // duplicates collapse, the fancy finish is kept
+      seen.set(e.id, e); keep.push(e); });
+    if ('inv' in pet || keep.length) pet.inv = keep; if (orph.length) pet.invx = orph; else if ('invx' in pet) delete pet.invx;
+  }
+  if ('bq' in pet) { const v = Array.isArray(pet.bq) ? pet.bq : []; if (!Array.isArray(pet.bq)) ch(); const out = [];
+    v.forEach(b => { if (!b || typeof b !== 'object' || Array.isArray(b)) { ch(); return; }
+      const o = (Array.isArray(b.o) ? b.o : []).slice(0, 3).map(x => Array.isArray(x) && typeof x[0] === 'string' && x[0].length <= 40 ? [x[0], dSeed(x[1]), dInt(x[2], 0, 4, 0)] : [TOKEN, 0, 0]);
+      while (o.length < 3) o.push([TOKEN, 0, 0]); const nb = { w: dInt(b.w, 0, 1e6, 0), r: dInt(b.r, 0, 4294967295, 0), o }; if (same(nb, b)) out.push(b); else { ch(); out.push(nb); } });
+    if (out.length > D.QMAX) { pet.bo = Math.min(50, dInt(pet.bo, 0, 50, 0) + out.length - D.QMAX); out.length = D.QMAX; ch(); } pet.bq = out; }
+  [['dp', 99], ['tk', D.TKMAX], ['dn', 99], ['bo', 50], ['bw', 1e6]].forEach(([k, hi]) => { if (!(k in pet)) return; const v = pet[k]; if (typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= hi) return;
+    const n = typeof v === 'string' && v.trim() !== '' ? Number(v) : v; if (typeof n === 'number' && isFinite(n)) pet[k] = Math.max(0, Math.min(hi, Math.floor(n))); else delete pet[k]; ch(); });
+  if ('dm' in pet) { const v = pet.dm; if (!v || typeof v !== 'object' || Array.isArray(v)) { delete pet.dm; ch(); } else { const nv = { w: dInt(v.w, 0, 1e6, 0), n: dInt(v.n, 0, D.MWEEK, D.MWEEK) }; if (!same(nv, v)) { pet.dm = nv; ch(); } } }
+  if ('dr' in pet) { const v = pet.dr, nv = [0, 1, 2, 3, 4].map(i => Array.isArray(v) ? dInt(v[i], 0, 1e6, 0) : 0); if (!same(nv, v)) { pet.dr = nv; ch(); } }
+  if ('dl' in pet) { const v = Array.isArray(pet.dl) ? pet.dl : [], nv = v.filter(e => Array.isArray(e) && e.length === 4 && typeof e[2] === 'string' && e[2].length <= 40 && ['b', 'm'].includes(e[3]))
+      .map(e => [dInt(e[0], 0, 1e6, 0), dInt(e[1], 0, 4, 0), e[2], e[3]]).slice(-D.LOGMAX); if (!same(nv, pet.dl)) { pet.dl = nv; ch(); } }
+  if ('dw' in pet) { const v = Array.isArray(pet.dw) ? pet.dw : [], seen = new Set(), nv = v.filter(x => typeof x === 'string' && x.length <= 40 && !seen.has(x) && seen.add(x)).slice(0, 16); if (!same(nv, pet.dw)) { pet.dw = nv; ch(); } }
+};
+/* every Mongolian string of the drop, bundle and trial screens (scanned by test/drops.test.js) */
+D.S = Object.freeze({
+  bunTitle: 'Долоо хоногийн багц', bunLead: '3 эд зүйлээс 1-ийг сонго. Үлдсэн 2 нь дараа дахин гарч болно.', bunArrived: 'Энэ долоо хоногийн багц ирлээ.',
+  bunOpen: 'Багц нээх', later: 'Дараа', bunWait: n => n + ' багц хүлээж байна', pick: 'Үүнийг авъя', got: 'Шүүгээнд нэмэгдлээ', wearNow: 'Одоо өмсгөх', ok: 'За',
+  odds: 'Магадлал: Энгийн 60 %, Ховор 25 %, Эрдэнэт 10 %, Домогт 4 %, Тэнгэрийн 1 %.', oddsHead: 'Магадлал:', fallback: 'Тухайн зэрэглэлийн бүх зүйл цугларсан бол өөр зэрэглэлээс ирнэ.', pity: '12 багц тутамд дор хаяж нэг Домогт заавал орно.',
+  fair: 'Эд зүйл зөвхөн дасгалаар ирнэ. Мөнгөөр авах, солилцох зүйл байхгүй, нэг ч зүйл хасагдахгүй.', fairBun: 'Эд зүйл зөвхөн дасгалаар ирнэ. Мөнгөөр авах, солилцох боломжгүй.',
+  mastTitle: 'Сэдэв Эзэмшсэн: шинэ эд зүйл', mastLead: 'Өдрийн дараа ч санаж байсанд нэг эд зүйл.', mastQuiet: 'Шүүгээнд шинэ эд зүйл нэмэгдлээ.',
+  token: 'Ур сорилын эрх', tokenLead: 'Бүх эд зүйл цугларсан! Эрхээр нэг эд зүйлээ өнөөдөр дахин сорьж болно.', tokens: n => 'Ур сорилын эрх: ' + n,
+  invTitle: 'Олсон эд зүйлс', invEmpty: 'Одоохондоо олсон эд зүйл алга. Идэвхтэй долоо хоног бүр нэг багц ирнэ. Сэдэв Эзэмшсэн болоход бас нэг эд зүйл ирнэ.',
+  all: 'Бүгд', worn: 'Өмссөн', bare: 'Өмсөөгүй', wear: 'Өмсөх', remove: 'Тайлах', wornA: 'өмссөн', bareA: 'өмсөөгүй', open: 'Дэлгэрэнгүй', fancy: 'Гоёмсог өнгөлгөө', count: (n, m) => m + '-аас ' + n,
+  slots: 'Нэг төрлөөс нэг зүйл өмсөнө. Олсон болон дэлгүүрийн ижил байрын зүйл бие биеэ сольдог.',
+  trial: 'Ур сорил', trialLead: 'Сүүлд бодсон сэдвүүдээсээ 8 бодлого. 6-г зөв бодвол энэ эд зүйл гоёмсог өнгөлгөө авна. Зөвлөгөө байхгүй, оноо нэмэгдэхгүй. Өдөрт нэг удаа.',
+  trialGo: 'Эхлэх', back: 'Буцах', trialToday: 'Өнөөдөр сорьсон. Маргааш дахин сорьж болно.', trialToken: 'Эрхээ ашиглаж эхлэх', trialDone: 'Гоёмсог өнгөлгөөтэй', trialPick: 'Шүүгээнээс эд зүйлээ сонгоод «Ур сорил»-ыг эхлүүлнэ.',
+  check: 'Шалгах', next: 'Дараагийн бодлого', skip: 'Мэдэхгүй', right: 'Зөв!', answer: 'Зөв хариу:', of: (i, n) => i + ' / ' + n,
+  passT: 'Гоёмсог өнгөлгөө авлаа!', passL: n => '8-аас ' + n + ' зөв. Эд зүйл чинь одоо алтан оёдолтой.', failT: 'Сайн оролдлоо', failL: n => '8-аас ' + n + ' зөв. Юу ч алдагдаагүй. Эд зүйл чинь хэвээрээ, маргааш дахин оролдож болно.',
+  noSkills: 'Эхлээд хэдэн бодлого бодоорой. Ур сорил чиний бодсон сэдвүүдээс бүрдэнэ.',
+  offNote: 'Шинэ эд зүйл одоогоор ирэхгүй. Чиний эд зүйлс хадгалагдсан.', sw: 'Эд зүйл (дасгалын шагнал)', swHide: 'Эд зүйл унтраах', swShow: 'Эд зүйл асаах',
+  pLead: 'Идэвхтэй долоо хоногт 1 багц (3-аас 1-ийг сонгоно), сэдэв Эзэмшсэн болоход 1 эд зүйл (долоо хоногт 3 хүртэл).', pOff: n => n + ' одоогоор шинэ эд зүйл авахгүй. Олсон зүйлс хадгалагдана.', pKeep: 'Унтраасан ч өмссөн эд зүйл амьтан дээр хэвээр харагдана: хүүхдийн юм хэзээ ч алга болохгүй.',
+  pLog: 'Сүүлд ирсэн', pTier: 'Зэрэглэл', pPub: 'Зарласан', pSeen: 'Гарсан', src: { b: 'багц', m: 'Эзэмшсэн сэдэв' }, pNone: 'Одоохондоо эд зүйл ирээгүй.', pWeek: 'Долоо хоног'
+});
+
 /* ---------- дэвсгэр (амьтны гэр) ---------- */
 const ger = (x, y, k) => `<g transform="translate(${x} ${y}) scale(${k || 1})"><path d="M0 26 L22 6 L44 26 z" fill="#f4f1ea" stroke="#8b7d6b" stroke-width="1.5"/><rect x="0" y="26" width="44" height="22" fill="#fbf8f1" stroke="#8b7d6b" stroke-width="1.5"/><rect x="17" y="32" width="10" height="16" fill="#e0353a"/><path d="M0 34 h44" stroke="#2f6fd6" stroke-width="2"/></g>`;
 Pet.scene = (bg, night) => {

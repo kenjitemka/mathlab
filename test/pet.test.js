@@ -227,6 +227,31 @@ ok(fxPets >= 6, `fixtures carry pets (${fxPets})`);
   const jp = JSON.parse('{"kind":"robot","col":"__proto__","wear":["__proto__","hat"],"__proto__":{"kind":"x"},"xp":"__proto__","born":"__proto__"}');
   ok(audit(Pet.view(jp, { grade: '__proto__' }), 'json own __proto__'), 'own __proto__ keys from JSON render safely');
   for (const v of [0, -5, 7, 8.4, 1024.6, 1e9, '48', '48px', NaN]) { const m = / width="([^"]*)"/.exec(Pet.view(base('robot'), { size: v }).slice(0, 300)); ok(!m || (/^\d+$/.test(m[1]) && +m[1] >= 8 && +m[1] <= 1024), `size ${v} -> ${m && m[1]}`); }
+  // ---- 4d. Step 16 drops: every catalogue item x 6 kinds x 4 forms x 6 states, plain and fancy, inside the viewBox and allow-listed;
+  // hostile seeds / ids / stored drop fields never reach the markup; seeds and finishes are part of the render (cache key).
+  { const D = Pet.D; let dn = 0, dBad = 0, worstD = [Infinity, Infinity, -Infinity, -Infinity];
+    ok(D && D.CAT.length >= 60 && D.CAT.length <= 80, 'drop catalogue has 60-80 items (' + (D && D.CAT.length) + ')');
+    // Bounds: the game sprite box (x 0..220, y -36..200), widened only where the plain pet itself already reaches (a stroke at x -2).
+    const plainB = {}; for (const k of KINDS) for (const g of GRADES) for (const st of STATES) plainB[k + g + st] = bbox(Pet.view(pet(k), { grade: g, state: st }));
+    for (const it of D.CAT) for (const k of KINDS) for (const g of GRADES) for (const st of STATES) { const fzz = (dn & 1) ? 1 : 0, sd = (dn * 7919) % 10000, P0 = plainB[k + g + st];
+      const sv = Pet.view(pet(k), { grade: g, state: st, drops: [[it.id, sd, fzz]] }); dn++;
+      const wf = wellFormed(sv), au = audit(sv, `drop ${it.id} ${k} g${g} ${st}`), b = bbox(sv); worstD = [Math.min(worstD[0], b[0]), Math.min(worstD[1], b[1]), Math.max(worstD[2], b[2]), Math.max(worstD[3], b[3])];
+      if (wf.length || !au || eyes(sv) < 2 || b[0] < Math.min(0, P0[0]) - .01 || b[2] > Math.max(220, P0[2]) + .01 || b[1] < -36 || b[3] > Math.max(200, P0[3]) + .01) { dBad++; if (dBad < 8) console.log('drop render', it.id, k, g, st, wf.join(';'), b.map(x => x.toFixed(1)).join(',')); } }
+    ok(dn === D.CAT.length * 144 && !dBad, `drops: ${dn} renders (every item x 6 kinds x 4 forms x 6 states) well formed, allow-listed, eyes visible, inside x 0..220 y -36..200 or the plain pet's own bounds (${dBad} bad; bounds x ${worstD[0].toFixed(1)}..${worstD[2].toFixed(1)} y ${worstD[1].toFixed(1)}..${worstD[3].toFixed(1)})`);
+    // Seeds pick a look from a finite set (tint step x mark variant), so two seeds can coincide; five seeds must give at least four looks.
+    let vis = 0, fin = 0; for (const it of D.CAT) { const R = [3, 427, 2026, 5150, 9876].map(sd => Pet.view(pet('botgo'), { grade: 7, drops: [[it.id, sd, 0]] })); if (new Set(R).size >= 4) vis++;
+      if (Pet.view(pet('botgo'), { grade: 7, drops: [[it.id, 427, 1]] }) !== R[1]) fin++; }
+    ok(vis === D.CAT.length, `five seeds give at least four different renders, for every item (${vis}/${D.CAT.length})`); ok(fin === D.CAT.length, `the fancy finish changes the render of every item (${fin}/${D.CAT.length})`);
+    const MARK2 = 'Zq9"><img src=x onerror=alert(1)>', HS2 = [NaN, -1, 1e300, -1e300, '427', MARK2, '__proto__', {}, [], null, true, 2.5, 99999];
+    const ref = Pet.view(pet('robot'), { grade: 7, drops: [['hat_red', 0, 0]] });
+    for (const v of HS2) { const s1 = Pet.view(pet('robot'), { grade: 7, drops: [['hat_red', v, v]] }); audit(s1, 'drop seed ' + String(v)); ok(!wellFormed(s1).length, 'hostile seed/finish ' + String(v).slice(0, 20) + ': well formed');
+      const s2 = Pet.view(pet('robot'), { grade: 7, drops: [[v, 3, 0], ['hat_red', 0, 0]] }); ok(audit(s2, 'drop id') && s2 === ref, 'hostile drop id ' + String(v).slice(0, 20) + ' is ignored');
+      const s3 = Pet.view(pet('robot', { dw: [v, 'hat_red'], inv: [{ id: 'hat_red', s: 0 }, v] }), { grade: 7 }); ok(audit(s3, 'stored dw/inv') && s3 === ref, 'stored dw/inv with ' + String(v).slice(0, 20) + ' renders like the clean pet');
+      const s4 = Pet.view(pet('robot', { dw: v, inv: v }), { grade: 7 }); ok(audit(s4, 'dw=' + String(v)) && s4 === Pet.view(pet('robot'), { grade: 7 }), 'dw / inv = ' + String(v).slice(0, 20) + ': no drops drawn'); }
+    const jp2 = JSON.parse('{"kind":"robot","dw":["__proto__","hat_red"],"inv":[{"id":"hat_red","s":"__proto__","f":"__proto__"},{"__proto__":{"id":"crown_gold"}}]}');
+    ok(audit(Pet.view(jp2, { grade: 7 }), 'json __proto__ drops'), 'own __proto__ keys in drop data render safely');
+    const wp = pet('hurga', { dw: ['deel_blue'], inv: [{ id: 'deel_blue', s: 1 }] }), w1 = Pet.view(wp, { grade: 7 }); wp.inv[0].s = 2; const w2 = Pet.view(wp, { grade: 7 }); wp.inv[0].f = 1; const w3 = Pet.view(wp, { grade: 7 });
+    ok(w1 !== w2 && w2 !== w3, 'the memo key includes the seed and the finish of worn drops (no stale cached art)'); }
   ok(fz > 2500 && same > 1500 && !sameBad, `fuzz: ${fz} audited renders, ${same} default-equality checks`); }
 
 // ---- 5. render time ---------------------------------------------------------------------------------------------------

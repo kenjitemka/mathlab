@@ -132,7 +132,7 @@ const NAVS = { guest: [['home', 'Нүүр', 'home'], ['map', 'Хөтөлбөр',
   teacher: [['teacher', 'Самбар', 'teacher'], ['map', 'Хөтөлбөр', 'map'], ['bank', 'Сан', 'bank']],
   admin: [['admin', 'Удирдлага', 'admin'], ['teacher', 'Самбар', 'teacher'], ['map', 'Хөтөлбөр', 'map'], ['bank', 'Сан', 'bank']] };
 const HOMEOF = { guest: 'home', student: 'home', parent: 'parent', teacher: 'teacher', admin: 'admin' };
-const ALLOW = { home: ['guest', 'student'], learn: ['student'], review: ['student'], challenge: ['student'], diag: ['student'], result: ['student', 'parent', 'teacher', 'admin'], path: ['student'], buddy: ['student'], stars: ['student'], month: ['student', 'parent'],
+const ALLOW = { home: ['guest', 'student'], learn: ['student'], review: ['student'], challenge: ['student'], diag: ['student'], result: ['student', 'parent', 'teacher', 'admin'], path: ['student'], buddy: ['student'], trial: ['student'], stars: ['student'], month: ['student', 'parent'],
   map: '*', bank: ['teacher', 'admin'], teacher: ['teacher', 'admin'], parent: ['parent', 'teacher', 'admin'], admin: ['admin'], 'in-student': ['guest'], 'in-parent': ['guest'], 'in-teacher': ['guest'], 'in-admin': ['guest', 'teacher'] }; // teacher: first-admin claim (canClaimAdmin)
 function navList() { const r = role(), L = NAVS[r].slice(); if (r === 'student') L[3] = ['buddy', 'Тамагочи', 'buddy']; return L; }
 const V = {};
@@ -148,8 +148,8 @@ function route() {
   if (r === 'student' && !pr()) { setSess(null); return route(); }
   if (h === 'home' && r !== 'guest' && r !== 'student') h = HOMEOF[r];
   const a = Object.hasOwn(ALLOW, h) ? ALLOW[h] : null; if (a !== '*' && !(a || []).includes(r)) { h = HOMEOF[r]; history.replaceState(null, '', '#' + h); }
-  E.set = st.set; const pp = pr(); { const pid = r === 'student' && pp ? pp.id : null; if (mem.sessPid !== pid) { mem.sessPid = pid; mem.sess = { n: 0 }; mem.meal = {}; } } /* a new child (or sign-out) starts a new session */ if (r === 'student' && h !== 'diag') hungerTouch(pp); MP.Snd.on = !(r === 'student' && pp && pp.snd === false);
-  mem.view = h; chrome(h); act = {}; V[h](); Tu.show(r === 'student' && h !== 'diag'); Tu.changed();
+  E.set = st.set; const pp = pr(); { const pid = r === 'student' && pp ? pp.id : null; if (mem.sessPid !== pid) { mem.sessPid = pid; mem.sess = { n: 0 }; mem.meal = {}; mem.trial = null; } } /* a new child (or sign-out) starts a new session */ if (r === 'student' && h !== 'diag') hungerTouch(pp); MP.Snd.on = !(r === 'student' && pp && pp.snd === false);
+  mem.view = h; chrome(h); act = {}; V[h](); Tu.show(r === 'student' && h !== 'diag' && h !== 'trial'); /* «Ур сорил» has no hints */ Tu.changed();
   if (r === 'student' && pp && Pet.night() && h !== 'diag' && (!mem.nightAt || Date.now() - mem.nightAt > 3600e3)) { mem.nightAt = Date.now(); setTimeout(bedtime, 400); }
 }
 function go(h) { if (location.hash === '#' + h) route(); else location.hash = h; }
@@ -160,7 +160,7 @@ function chrome(h) {
   // «Хөтөлбөр» has a short form «Зам» for narrow screens (CSS swaps the spans; the link keeps the full name).
   const nl = t => t === 'Хөтөлбөр' ? '<span class="tl-l">Хөтөлбөр</span><span class="tl-s" aria-hidden="true">Зам</span>' : t;
   $('#nav').innerHTML = L.map(([a, t]) => `<a href="#${a}"${a === cur ? ' aria-current="page"' : ''}${t === 'Хөтөлбөр' ? ' aria-label="Хөтөлбөр"' : ''}>${nl(t)}</a>`).join('') + (r === 'guest' || r === 'student' ? '' : '<a class="nav-ag" href="arga-zui.html">Арга зүй</a>');
-  $('#tabbar').innerHTML = r === 'student' ? L.map(([a, t, i]) => `<a href="#${a}"${a === cur ? ' aria-current="page"' : ''}${t === 'Хөтөлбөр' ? ' aria-label="Хөтөлбөр"' : ''}>${ico(i, i === 'buddy' || i === 'star' ? 'fill' : '')}<span>${nl(t.replace('Миний амьтан', 'Амьтан').replace('Миний зам', 'Зам'))}</span></a>`).join('') : '';
+  $('#tabbar').innerHTML = r === 'student' ? L.map(([a, t, i]) => `<a href="#${a}"${a === cur ? ' aria-current="page"' : ''}${t === 'Хөтөлбөр' ? ' aria-label="Хөтөлбөр"' : ''}>${ico(i, i === 'buddy' || i === 'star' ? 'fill' : '')}${i === 'buddy' ? dDot(p) : ''}<span>${nl(t.replace('Миний амьтан', 'Амьтан').replace('Миний зам', 'Зам'))}</span></a>`).join('') : '';
   $('#tabbar').hidden = r !== 'student';
   const RL = { student: p ? `${esc(p.name)} · ${num(p.gr)}-р анги` : '', parent: `Эцэг эх${p ? ' · ' + esc(p.name) : ''}`, teacher: 'Багш' + (st.sess && st.sess.name ? ' · ' + esc(st.sess.name) : ''), admin: 'Админ' };
   $('#who').innerHTML = r === 'guest' ? `<a class="btn sm" href="#in-student">Нэвтрэх</a>` : `<details class="menu"><summary><span class="av">${esc((RL[r] || '?').trim()[0])}</span><span class="wl">${RL[r]}</span></summary><div class="menu-b">
@@ -191,7 +191,7 @@ function saveBar() {
 }
 const WHY = { parse: 'Хадгалсан өгөгдөл гэмтсэн байна.', shape: 'Хадгалсан өгөгдлийн бүтэц танигдсангүй.', invalid: 'Хадгалсан өгөгдлийн бүтэц танигдсангүй.', version: 'Өгөгдлийг энэ аппын шинэ хувилбар хадгалсан байна. Хуудсаа шинэчилж (refresh) үзнэ үү.' };
 function recoveryView() {
-  const R = E.recovery; document.body.dataset.role = 'guest'; $('#nav').innerHTML = ''; $('#who').innerHTML = ''; $('#tabbar').innerHTML = ''; $('#tabbar').hidden = true; mem.view = 'recovery'; act = {};
+  const R = E.recovery; document.body.dataset.role = 'guest'; $('#nav').textContent = ''; $('#who').textContent = ''; $('#tabbar').textContent = ''; $('#tabbar').hidden = true; mem.view = 'recovery'; act = {};
   app.innerHTML = `<section class="card recov" role="alert"><h1>Өгөгдлийг нээж чадсангүй</h1>
     <p>${esc(WHY[R.why] || WHY.shape)}</p>
     <p><b>Санаа зоволтгүй, юу ч устаагүй.</b> ${R.bak ? 'Өгөгдлийн хуулбарыг энэ төхөөрөмж дээр нөөцөлсөн.' : 'Өгөгдөл энэ төхөөрөмж дээр хэвээрээ байна.'} Багш эсвэл эцэг эхдээ энэ дэлгэцийг үзүүлээрэй.</p>
@@ -657,7 +657,9 @@ function practice(mode) {
     const note = a.note === 'fix' ? ' Алдаагаа өөрөө олж засав. Энэ бол сайн стратеги.' : a.note === 'help' ? ' Зөвлөгөөг ашиглаж бодлоо. Тусламж хүсэх нь ухаалаг алхам.' : '';
     if (q.type === 'mc' && ['ok', 'levelup', 'mastered', 'reveal', 'reset'].includes(a.act)) app.querySelectorAll('.opt').forEach((x, i) => { if (q.opts[i].ok) x.classList.add('ok'); x.disabled = true; });
     const SFX = { ok: 'ok', levelup: 'level', mastered: 'mast', hint: 'bad', example: 'bad', reset: 'hint', reveal: 'hint' }; if (MP.Snd[SFX[a.act]]) MP.Snd[SFX[a.act]]();
-    if (['ok', 'levelup', 'mastered'].includes(a.act)) { hop(a.pts); goalMoments(p, before, a); earnBorts(p); }
+    // Drops follow the engine's verdict, not the answer: a wrong or «Мэдэхгүй» answer can still make the week active.
+    const dr = a.weekActive || a.proven ? dropsAfter(p, a) : null;
+    if (['ok', 'levelup', 'mastered'].includes(a.act)) { hop(a.pts); goalMoments(p, before, a, dr); earnBorts(p); }
     if (a.act === 'ok') return finish(['ok', `<b>${OKS[Math.floor(Math.random() * OKS.length)]}</b>${note}${a.proven ? ` <b>«${esc(sk.t)}» сэдэв Эзэмшсэн боллоо!</b> Өдрийн дараа ч санаж байна.` : a.more ? ' Эзэмшсэн болохын тулд өөр төрлийн ' + num(a.more) + ' бодлого үлдлээ.' : ''}` + stuckTxt + `${a.review ? ` Дараагийн давтлага ${E.RULES.gaps[s.box]} хоногийн дараа.` : ''}${a.challenge ? ' Сорилтын бодлогыг даван туллаа!' : ''}`]);
     if (a.act === 'levelup') return finish(['ok', `<b>Зөв! Дараагийн шат: ${MP.LV[a.lv]} түвшин.</b>${note} Бодлого жаахан хүндрэнэ.`]);
     if (a.act === 'mastered' && a.again) return finish(['ok', '<b>«' + esc(sk.t) + '» сэдвийг дахин бодлоо.</b> ' + (a.kept === 'mast' ? 'Эзэмшсэн' : 'Чадварлаг') + ' хэвээр.' + note]);
@@ -724,15 +726,118 @@ V.challenge = () => practice('challenge');
 const goalSnap = p => ({ n: E.dayN(p) });
 // weekActive comes from the engine (act.b marker): once per week, also after a reload or a second tab. Both calm moments live in
 // ONE dialog when they coincide, so closing it with Escape or the backdrop can never swallow the second message.
-function goalMoments(p, before, a) {
+function goalMoments(p, before, a, dr) {
   const ln = E.line(p), crossed = ln && before.n < ln.T && ln.n >= ln.T, wk = a && a.weekActive ? E.weekAct(p) : null;
-  if (crossed || wk) setTimeout(() => calmMoment(p, crossed ? ln : null, wk), 700);
+  // Step 16: grades 3-9 see the bundle and the mastery drop in the same calm dialog; grades 10-12 get a toast only.
+  const dd = dr && !dQuiet(p) ? { bun: !!dr.b, m: dr.m } : null; if (dr && dr.m && dQuiet(p)) toast(Pet.D.S.mastQuiet);
+  if (crossed || wk || (dd && dd.m)) setTimeout(() => calmMoment(p, crossed ? ln : null, wk, dd), 700);
 }
-function calmMoment(p, ln, wk) {
+function calmMoment(p, ln, wk, dd) {
   const skill = wk && wk.skill ? '<p>«' + esc(T(wk.skill)) + '» сэдвээр ахилаа.</p>' : '';
   const weekH = wk ? '<h2>' + (young(p) ? 'Идэвхтэй долоо хоног боллоо!' : 'Энэ долоо хоног идэвхтэй боллоо.') + '</h2>' + skill : '';
   const dayH = ln ? '<h2>Өнөөдрийн даалгавар биеллээ</h2><p>' + fmtN(ln.T) + ' бодлого бодлоо. Сайн ажиллалаа.</p><p>Одоо амарч болно. Хүсвэл үргэлжлүүлж болно.</p>' : '';
-  dialog(dayH + weekH + '<div class="row">' + (ln ? '<button class="btn" data-d="home">Нүүр хуудас</button>' : '') + '<button class="btn lt" data-d="x">Үргэлжлүүлэх</button></div>', { home: () => { go('home'); }, x: () => { } }, 'celebrate');
+  const S = Pet.D.S, m = dd && dd.m, mi = m && m.id ? Pet.D.item(m.id) : null;
+  const mastH = m ? '<h2>' + esc(S.mastTitle) + '</h2>' + (mi ? '<div class="d-got">' + dPrev(p, mi.id, m.s, 0) + '<p><b>' + esc(mi.n) + '</b> ' + dTier(mi.t) + '<br><span class="sm mut">' + esc(Pet.D.code(m.s)) + '</span></p></div><p>' + esc(S.mastLead) + '</p>' : '<p>' + esc(S.tokenLead) + '</p>') : '';
+  const bunH = dd && dd.bun ? '<p class="d-arr"><b>' + esc(S.bunArrived) + '</b></p>' : '';
+  dialog(dayH + weekH + mastH + bunH + '<div class="row">' + (dd && dd.bun ? '<button class="btn pri" data-d="bun">' + esc(S.bunOpen) + '</button>' : '') + (ln ? '<button class="btn" data-d="home">Нүүр хуудас</button>' : '') + '<button class="btn lt" data-d="x">' + (dd && dd.bun ? esc(S.later) : 'Үргэлжлүүлэх') + '</button></div>', { bun: () => { setTimeout(() => bundleDlg(p), 0); }, home: () => { go('home'); }, x: () => { } }, 'celebrate');
+}
+
+/* ================= Step 16: drops («Олз») — weekly bundle, mastery drop, wardrobe, «Ур сорил» =================
+   The engine only reports weekActive / proven; everything about items lives in Pet.D. The roll seed is drawn here once
+   (crypto) and stored with the bundle, so a reload, a second tab or a clock change cannot roll again. Nothing is ever
+   taken away: no timers, no money, no trading. */
+const dOn = p => !!(p && p.pet) && p.doff !== true;
+const dQuiet = p => !!p && p.gr >= 10; // grades 10-12: no modal, only the dot on the pet tab and a short toast
+const dDot = p => dOn(p) && Pet.D.pending(p.pet) ? '<i class="ndot" aria-hidden="true"></i><span class="sr"> (шинэ)</span>' : '';
+// Preview: the pet wearing this one drop; shop items in the same slot are left out so the drop is what you see.
+const dPrev = (p, id, s, f) => { const it = Pet.D.item(id), pv = it && Array.isArray(p.pet.wear) ? Object.assign({}, p.pet, { wear: p.pet.wear.filter(w => !Pet.D.SLOT[it.ty].includes(w)) }) : p.pet; return Pet.view(pv, { grade: p.gr, context: 'list', drops: [[id, s, f]] }); };
+const dTier = t => `<span class="tr tr${num(t)}">${Pet.D.tierMark(t)}${esc(Pet.D.TIERS[t] || '')}</span>`;
+// The published odds with each tier's shape, the honest fallback line and the pity rule.
+const dOdds = () => { const PD = Pet.D, PS = PD.S; return `<p class="sm d-pub">${esc(PS.oddsHead)} ${PD.TIERS.map((t, i) => `<span class="d-od">${dTier(i)} ${num(PD.ODDS[i])} %</span>`).join(' ')}</p><p class="sm d-pub">${esc(PS.fallback)} ${esc(PS.pity)}</p>`; };
+function dropsAfter(p, a) {
+  // The answer is already saved: a failing drop must never cost the child the feedback or the points.
+  try {
+    if (!dOn(p) || !a || !(a.weekActive || a.proven)) return null; const pt = Pet.fix(p.pet), PD = Pet.D, now = Date.now();
+    const b = a.weekActive ? PD.grant(pt, { now, seed: PD.seed() }) : null, m = a.proven ? PD.mastery(pt, { now, seed: PD.seed() }) : null;
+    if (!b && !m) return null; save(); chrome(mem.view); return { b, m };
+  } catch (e) { return null; }
+}
+// The oldest waiting bundle: three cards, choose one. done() redraws the caller (the pet room) afterwards.
+function bundleDlg(p, done) {
+  if (!dOn(p)) return; const pt = Pet.fix(p.pet), PD = Pet.D, PS = PD.S, b = Array.isArray(pt.bq) ? pt.bq[0] : null; if (!b || !Array.isArray(b.o)) return;
+  const n = pt.bq.length, card = (o, i) => { const it = PD.item(o[0]);
+    return it ? `<button class="d-off" data-d="c" data-i="${num(i)}"><span class="d-pv">${dPrev(p, it.id, o[1], 0)}<span class="d-pi">${PD.icon(it.id, o[1], 0)}</span></span><b>${esc(it.n)}</b>${dTier(it.t)}<span class="sm mut">${esc(PD.typeName(it.ty))} · ${esc(PD.code(o[1]))}</span><span class="d-pick">${esc(PS.pick)}</span></button>`
+      : `<button class="d-off" data-d="c" data-i="${num(i)}"><span class="d-pv d-tk">${ico('star', 'fill')}</span><b>${esc(PS.token)}</b><span class="sm mut">${esc(PS.tokenLead)}</span><span class="d-pick">${esc(PS.pick)}</span></button>`; };
+  dialog(`<h2>${esc(PS.bunTitle)}</h2><p>${esc(PS.bunLead)}</p><div class="d-offs">${b.o.map(card).join('')}</div>${dOdds()}<p class="sm mut">${esc(PS.fairBun)}${n > 1 ? ' ' + esc(PS.bunWait(n)) + '.' : ''}</p><div class="row"><button class="btn lt" data-d="x">${esc(PS.later)}</button></div>`,
+    { c: bb => { const got = PD.choose(pt, +bb.dataset.i, { now: Date.now(), seed: PD.seed(), r: b.r, w: b.w }); if (!got) return; save(); MP.Snd.ok(); chrome(mem.view); setTimeout(() => gotDlg(p, got, done), 0); }, x: () => { done && done(); } }, 'wide d-bun');
+  // Focus the dialog, not the first card: a focus ring on one offer would read as a suggestion.
+  const dc = document.querySelector('.d-bun'); if (dc && dc.setAttribute) { dc.setAttribute('tabindex', '-1'); dc.focus({ preventScroll: true }); }
+}
+function gotDlg(p, got, done) {
+  const PD = Pet.D, PS = PD.S, pt = p.pet, it = got && got.id ? PD.item(got.id) : null, more = Array.isArray(pt.bq) && pt.bq.length > 0;
+  const gotH = it ? `<h2>${esc(PS.got)}</h2><div class="d-got">${dPrev(p, it.id, got.s, 0)}<p><b>${esc(it.n)}</b> ${dTier(it.t)}<br><span class="sm mut">${esc(PD.typeName(it.ty))} · ${esc(PD.code(got.s))}</span></p></div>` : `<h2>${esc(PS.token)}</h2><p>${esc(PS.tokenLead)}</p>`;
+  dialog(gotH + `<div class="row">${it ? `<button class="btn pri" data-d="w">${esc(PS.wearNow)}</button>` : ''}${more ? `<button class="btn" data-d="n">${esc(PS.bunOpen)}</button>` : ''}<button class="btn lt" data-d="x">${esc(PS.ok)}</button></div>`,
+    { w: () => { if (!PD.worn(pt).includes(it.id)) PD.wear(pt, it.id); save(); done && done(); }, n: () => { setTimeout(() => bundleDlg(p, done), 0); }, x: () => { done && done(); } }, 'celebrate d-res');
+}
+// Шүүгээ: the drop wardrobe, grouped by type, above the shop wardrobe.
+function dropTab(p, pt) {
+  const PD = Pet.D, PS = PD.S; if (p.doff === true) return `<p class="sm mut d-offn">${esc(PS.offNote)}</p>`;
+  const inv = (Array.isArray(pt.inv) ? pt.inv : []).filter(x => x && PD.item(x.id)), W = PD.worn(pt), now = Date.now(), nq = Array.isArray(pt.bq) ? pt.bq.length : 0;
+  const fl = PD.TYPES.some(t => t[0] === mem.dflt) ? mem.dflt : 'all';
+  const cell = x => { const it = PD.item(x.id), on = W.includes(x.id), lab = it.n + ', ' + PD.TIERS[it.t] + ', ' + (on ? PS.wornA : PS.bareA) + (x.f === 1 ? ', ' + PS.fancy : '');
+    return `<button class="d-it${on ? ' on' : ''}${x.f === 1 ? ' fz' : ''}" data-r="dsheet" data-id="${esc(x.id)}" aria-label="${esc(lab)}"><span class="d-ic">${PD.icon(x.id, x.s, x.f)}</span>${dTier(it.t)}<b>${esc(it.n)}</b>${x.f === 1 ? `<span class="tag d-fz">${esc(PS.fancy)}</span>` : ''}<span class="sm d-st">${esc(on ? PS.worn : PS.bare)}</span></button>`; };
+  const groups = PD.TYPES.filter(([t]) => fl === 'all' || fl === t).map(([t, n]) => { const L = inv.filter(x => PD.item(x.id).ty === t); return L.length ? `<h4 class="d-h">${esc(n)}</h4><div class="d-inv">${L.map(cell).join('')}</div>` : ''; }).join('');
+  return `${nq ? `<div class="d-ban"><p><b>${esc(PS.bunArrived)}</b>${nq > 1 ? ' ' + esc(PS.bunWait(nq)) + '.' : ''}</p><button class="btn pri" data-r="dbun">${esc(PS.bunOpen)}</button></div>` : ''}
+    <h3>${esc(PS.invTitle)} <span class="sm mut">${esc(PS.count(inv.length, PD.CAT.length))}</span></h3>${(pt.tk | 0) > 0 ? `<p class="sm">${esc(PS.tokens(pt.tk | 0))}</p>` : ''}
+    ${inv.length ? `<div class="row d-flt" role="group" aria-label="Төрлөөр шүүх">${[['all', PS.all]].concat(PD.TYPES.filter(([t]) => inv.some(x => PD.item(x.id).ty === t))).map(([t, n]) => `<button class="chip sm" data-r="dflt" data-t="${esc(t)}" aria-pressed="${t === fl ? 'true' : 'false'}">${esc(n)}</button>`).join('')}</div>${groups || `<p class="sm mut">${esc(PS.invEmpty)}</p>`}<p class="sm mut">${esc(PS.slots)}</p>` : `<p class="sm mut d-empty">${esc(PS.invEmpty)}</p>`}`;
+}
+// One item up close: the pet wearing it, its tier and code, wear / take off, and «Ур сорил» when today's try is open.
+function itemSheet(p, id, redraw, leave) {
+  const PD = Pet.D, PS = PD.S, pt = p.pet, it = PD.item(id), x = PD.inst(pt, id); if (!it || !x) return;
+  const on = PD.worn(pt).includes(id), ts = PD.trialState(pt, id, Date.now());
+  const tr = ts === 'ok' || ts === 'token' ? `<button class="btn" data-d="t">${esc(ts === 'token' ? PS.trialToken : PS.trial)}</button>` : '';
+  const why = ts === 'today' ? PS.trialToday : ''; // a finished item already shows the «Гоёмсог өнгөлгөө» badge
+  dialog(`<h2>${esc(it.n)}</h2><div class="d-got${x.f === 1 ? ' fz' : ''}">${dPrev(p, id, x.s, x.f)}<p>${dTier(it.t)}<br><span class="sm mut">${esc(PD.typeName(it.ty))} · ${esc(PD.code(x.s))}</span>${x.f === 1 ? `<br><span class="tag d-fz">${esc(PS.fancy)}</span>` : ''}</p></div>${why ? `<p class="sm mut">${esc(why)}</p>` : ''}<div class="row"><button class="btn pri" data-d="w" aria-pressed="${on ? 'true' : 'false'}">${esc(on ? PS.remove : PS.wear)}</button>${tr}<button class="btn lt" data-d="x">${esc(PS.back)}</button></div>`,
+    { w: () => { if (PD.wear(pt, id)) { save(); MP.Snd.pop(); } redraw && redraw(); }, t: () => { setTimeout(() => trialAsk(p, id, leave), 0); }, x: () => { } }, 'd-sheet');
+}
+// «Ур сорил»: 8 problems from the child's recently practised skills at their level. No E.answer: no mastery credit, no
+// points, no hunger; one attempt per item per day (PD.trialStart stamps it), nothing is lost on a low score.
+function trialItems(p) {
+  const ids = []; for (let i = p.log.length - 1; i >= 0 && ids.length < 4; i--) { const l = p.log[i]; if (l && typeof l.id === 'string' && MP.skId(l.id) === l.id && MP.byId[l.id] && !ids.includes(l.id)) ids.push(l.id); }
+  if (!ids.length) return []; const r = Pet.D.rng(Pet.D.seed()), base = ids.map(() => Math.floor(r() * 997)), out = [];
+  for (let k = 0; k < Pet.D.TRIAL; k++) { const j = k % ids.length, id = ids[j], s = p.sk[id], lv = Math.max(1, Math.min(3, (s && s.lv) | 0 || 1)), b = E.bank(id, lv); if (b.length) out.push(b[(base[j] + Math.floor(k / ids.length) * 7) % b.length]); }
+  return out.length === Pet.D.TRIAL ? out : [];
+}
+function trialAsk(p, id, leave) {
+  const PD = Pet.D, PS = PD.S, pt = p.pet, it = PD.item(id), x = PD.inst(pt, id), st = PD.trialState(pt, id, Date.now()); if (!it || !x || st === 'none' || st === 'done') return;
+  if (st === 'today') return toast(PS.trialToday);
+  const qs = trialItems(p); if (!qs.length) return dialog(`<h2>${esc(PS.trial)}</h2><p>${esc(PS.noSkills)}</p><div class="row"><button class="btn" data-d="x">${esc(PS.ok)}</button></div>`, { x: () => { } });
+  dialog(`<h2>${esc(PS.trial)}: ${esc(it.n)}</h2><div class="d-got">${dPrev(p, id, x.s, 0)}${dPrev(p, id, x.s, 1)}</div><p>${esc(PS.trialLead)}</p><div class="row"><button class="btn pri" data-d="go">${esc(st === 'token' ? PS.trialToken : PS.trialGo)}</button><button class="btn lt" data-d="x">${esc(PS.back)}</button></div>`,
+    { go: () => { if (!PD.trialStart(pt, id, Date.now())) return; save(); mem.trial = { id, qs, i: 0, right: 0, fb: null }; mem.sel = null; leave && leave(); go('trial'); }, x: () => { } });
+}
+V.trial = function () {
+  freeRO(); const p = pr(), T0 = mem.trial, PD = Pet.D, PS = PD.S; if (!p) return go('home');
+  // Opened without a started trial (a bookmark, the back button): say where trials start instead of bouncing.
+  if (!p.pet || !T0 || !PD.inst(p.pet, T0.id) || !PD.item(T0.id)) { mem.trial = null; app.innerHTML = `<div class="prac"><div class="card"><h1 class="h2">${esc(PS.trial)}</h1><p>${esc(PS.trialPick)}</p><div class="row"><a class="btn pri" href="#buddy">${esc(PS.back)}</a></div></div></div>`; return; }
+  const it = PD.item(T0.id), n = T0.qs.length; let h;
+  if (T0.i >= n) { if (!T0.end) { T0.end = 1; T0.pass = PD.trialEnd(p.pet, T0.id, T0.right); save(); T0.pass ? MP.Snd.mast() : MP.Snd.ok(); } const x = PD.inst(p.pet, T0.id);
+    h = `<div class="prac"><div class="card trial-r pop"><h1 class="h2">${esc(T0.pass ? PS.passT : PS.failT)}</h1><div class="d-got">${dPrev(p, T0.id, x.s, x.f)}</div><p>${esc(T0.pass ? PS.passL(T0.right) : PS.failL(T0.right))}</p><div class="row"><a class="btn pri" href="#buddy">${esc(PS.back)}</a></div></div></div>`; }
+  else { const q = T0.qs[T0.i], fb = T0.fb;
+    h = `<div class="prac trial"><div class="ph-row"><a class="ibtn" href="#buddy" aria-label="${esc(PS.back)}">${ico('close')}</a><div class="ttl"><p class="eyebrow">${esc(PS.trial)} · ${esc(it.n)}</p><h1 class="h2">${esc(PS.of(T0.i + 1, n))}</h1></div></div>
+      <div class="card qcard">${itemHTML(q, { noAns: !!fb })}<div id="fb" aria-live="polite">${fb ? `<div class="fb ${fb.ok ? 'ok' : 'ex'} pop"><b>${esc(fb.ok ? PS.right : PS.answer)}</b>${fb.ok ? '' : ' ' + MP.ansText(q)}</div>` : ''}</div>
+      <div class="row act-row" id="btns">${fb ? `<button class="btn" data-a="tnext" id="nx">${esc(T0.i + 1 >= n ? PS.ok : PS.next)}</button>` : `<button class="btn" data-a="submit">${esc(PS.check)}</button><button class="btn lt" data-a="tidk">${esc(PS.skip)}</button>`}</div></div></div>`;
+    act.submit = () => { if (T0.fb) return; const res = MP.check(q, readIn(q)); if (res.bad) { toast(MP.strip(String(res.msg || ''))); badFocus(res); return; } T0.fb = { ok: !!res.ok }; if (res.ok) T0.right++; res.ok ? MP.Snd.ok() : MP.Snd.hint(); V.trial(); };
+    act.tidk = () => { if (T0.fb) return; T0.fb = { ok: false }; MP.Snd.hint(); V.trial(); };
+    act.tnext = () => { T0.i++; T0.fb = null; mem.sel = null; V.trial(); scrollTo(0, 0); }; }
+  app.innerHTML = h; selAct(); const f = app.querySelector('#nx') || app.querySelector('input.in'); f && f.focus({ preventScroll: true });
+};
+// Parent / teacher card: the switch, the published odds next to what was observed, and the last drops.
+function dropCard(p) {
+  if (!p.pet) return ''; const PD = Pet.D, PS = PD.S, pt = Pet.fix(p.pet), off = p.doff === true, dr = Array.isArray(pt.dr) && pt.dr.length === 5 ? pt.dr : [0, 0, 0, 0, 0], tot = dr.reduce((a, b) => a + (b | 0), 0), L = (Array.isArray(pt.dl) ? pt.dl : []).slice(-8).reverse();
+  return `<div class="card d-par"><h3>${esc(PS.sw)}</h3><p class="sm">${esc(off ? PS.pOff(p.name) : PS.pLead)}</p><p class="sm mut">${esc(PS.fair)} ${esc(PS.pKeep)}</p>
+    <table class="d-odds"><thead><tr><th>${esc(PS.pTier)}</th><th class="num">${esc(PS.pPub)}</th><th class="num">${esc(PS.pSeen)}</th></tr></thead><tbody>${PD.TIERS.map((t, i) => `<tr><td>${dTier(i)}</td><td class="num">${num(PD.ODDS[i])} %</td><td class="num">${num(dr[i])}${tot ? ' (' + num(Math.round(dr[i] / tot * 100)) + ' %)' : ''}</td></tr>`).join('')}</tbody></table><p class="sm mut">${esc(PS.pity)}</p>
+    ${L.length ? `<h4>${esc(PS.pLog)}</h4><ul class="nice d-log">${L.map(e => { const it = PD.item(e[2]); return `<li><b>${esc(it ? it.n : PS.token)}</b> · ${esc(PD.TIERS[e[1]] || '')} · ${esc(PS.src[e[3]] || '')} · ${esc(wkLabel(e[0]))}</li>`; }).join('')}</ul>` : `<p class="sm mut">${esc(PS.pNone)}</p>`}
+    <button class="btn o" data-a="dsw" aria-pressed="${off ? 'true' : 'false'}">${esc(off ? PS.swShow : PS.swHide)}</button></div>`;
 }
 
 /* ================= МИНИЙ ХӨТӨЛБӨР (Khan Academy-ийн курсийн хуудас шиг) ================= */
@@ -777,7 +882,7 @@ function petRoom(host, modal, onClose) {
       return `<button class="si${own ? ' own' : ''}" data-r="${own ? 'equip' : 'buy'}" data-id="${id}" ${!own && ((p.pts || 0) < cost || night) ? 'disabled' : ''}>${cat === 'col' ? `<i class="sw" style="background:${Pet.COLS[id].body}"></i>` : `<span class="em">${pic(id)}</span>`}<span>${n}</span><span class="sm">${own ? 'Байгаа ✓' : '★ ' + cost}</span></button>`; }).join('')}</div>`).join('') + '<p class="sm mut">Оноог зөвхөн дасгал хийж цуглуулна. Зөв хариулт 5–10, шат ахих 15, сэдэв эзэмших 40 оноо.</p>';
     if (tab === 'wear') { const mine = pt.acc.filter(id => { const it = Pet.item(id); return it && (it[0] === 'wear' || it[0] === 'bot' || it[0] === 'hm') && id !== 'car' && id !== 'fly' && Pet.forKind(it[0], pt.kind); });
       const cols = ['base'].concat(pt.acc.filter(id => Pet.COLS[id])), bgs = ['tal'].concat(pt.acc.filter(id => ['gobi', 'nuur', 'naadam', 'space'].includes(id)));
-      return `<h3>Өмсгөх, зүүх</h3>${mine.length ? `<div class="shop">${mine.map(id => `<button class="si" data-r="wear" data-id="${id}" aria-pressed="${pt.wear.includes(id)}"><span class="em">${pic(id)}</span><span>${Pet.item(id)[2]}</span><span class="sm">${pt.wear.includes(id) ? 'Өмссөн' : 'Тайлсан'}</span></button>`).join('')}</div>` : '<p class="sm mut">Одоохондоо юм алга. Дэлгүүрээс оноогоор аваарай.</p>'}
+      return `${p.pet ? dropTab(p, pt) : ''}<h3>Өмсгөх, зүүх</h3>${mine.length ? `<div class="shop">${mine.map(id => `<button class="si" data-r="wear" data-id="${id}" aria-pressed="${pt.wear.includes(id)}"><span class="em">${pic(id)}</span><span>${Pet.item(id)[2]}</span><span class="sm">${pt.wear.includes(id) ? 'Өмссөн' : 'Тайлсан'}</span></button>`).join('')}</div>` : '<p class="sm mut">Одоохондоо юм алга. Дэлгүүрээс оноогоор аваарай.</p>'}
         <h3>Өнгө</h3><div class="row">${cols.map(c => `<button class="chip" data-r="col" data-id="${c}" aria-pressed="${pt.col === c}"><i class="sw" style="background:${c === 'base' ? '#ccc' : Pet.COLS[c].body}"></i> ${c === 'base' ? 'Үндсэн' : Pet.item(c)[2]}</button>`).join('')}</div>
         <h3>Дэвсгэр</h3><div class="row">${bgs.map(c => `<button class="chip" data-r="bg" data-id="${c}" aria-pressed="${pt.bg === c}">${pic(c)} ${c === 'tal' ? 'Тал нутаг' : Pet.item(c)[2]}</button>`).join('')}</div>`; }
     if (night) return '<div class="card night-c"><p>Шөнө болсон тул тоглоом өглөө 6 цагаас нээгдэнэ. Сайхан амраарай!</p></div>';
@@ -790,14 +895,14 @@ function petRoom(host, modal, onClose) {
   }
   function draw(tab, msg) {
     if (!p.pet) return adopt(false); const pt = Pet.fix(p.pet), sg = Pet.stage(pt.xp), nx = Pet.next(pt.xp), prev = Pet.STAGES[sg][0], night = Pet.night(), hc = hCtx(p), look = Pet.hLook(pt, hc), ov = mem.pst, mood = (mem.pst = null, night || pt.nap ? 'sleep' : ov || look || 'idle'), joy = Pet.joy(pt), K = Pet.KINDS[pt.kind];
-    tab = tab || mem.ptab || 'shop'; if (tab === 'game' && !young(p) && !E.gamesOn(p)) tab = 'shop'; mem.ptab = tab; const say = night ? Pet.say('шөнө') : msg || (look === 'sleep' ? Pet.HS.asleep : look === 'hungry' ? Pet.HS.hungry : mem.psay || Pet.sayAny()); mem.psay = say;
+    tab = tab || mem.ptab || 'shop'; if (tab === 'game' && !young(p) && !E.gamesOn(p)) tab = 'shop'; if (tab === 'wear' && pt.dn) { delete pt.dn; save(); chrome(mem.view); } /* the new mastery drops were seen */ mem.ptab = tab; const say = night ? Pet.say('шөнө') : msg || (look === 'sleep' ? Pet.HS.asleep : look === 'hungry' ? Pet.HS.hungry : mem.psay || Pet.sayAny()); mem.psay = say;
     const B = (id, label, dis, cls) => `<button class="pa ${cls || ''}" data-r="${id}"${dis ? ' disabled' : ''}>${label}</button>`;
     const sp = pt.kind === 'robot' ? (Pet.has(pt, 'car') ? B('car', pt.car ? ico('bot') + ' Робот болох' : ico('car') + ' Машин болох', false, 'hot') : B('lock', ico('lock') + ' Машин болох', false, 'lk')) : pt.kind === 'hiimori' ? (Pet.has(pt, 'fly') ? B('fly', pt.fly ? ico('sprout') + ' Газардах' : ico('wing2') + ' Нисэх', false, 'hot') : B('lock', ico('lock') + ' Нисэх', false, 'lk')) : '';
     H.innerHTML = `${modal ? '<div class="room-top"><button class="btn sm" data-r="close">← Бодлого руугаа буцах</button></div>' : ''}<div class="room${modal ? ' in-dlg' : ''}"><div class="room-l"><div class="scene big">${Pet.scene(pt.bg, night)}<div class="pet-wrap" id="pw"${look === 'sleep' && !night ? ' data-r="wake"' : ''}>${Pet.view(pt, { state: mood, grade: p.gr, context: 'room' })}</div><div class="bub pop" id="bub" aria-live="polite">${esc(say)}</div><div class="fx" id="fx" aria-hidden="true"></div></div>
       ${night ? `<div class="card night-c"><b>Оройтсон байна</b><p>${esc(pt.name)} унтаж байна. Чи ч бас амраарай. Тоглоом өглөө 6 цагаас нээгдэнэ.</p></div>` : `<div class="pacts">${look === 'sleep' ? B('wake', ico('sun') + ' ' + Pet.HS.wakeBtn, false, 'hot') : ''}${B('feed', `${ico('apple')} ${K.eat} <b>${num(pt.food)}</b>`, !pt.food)}${B('play', ico('ball') + ' Тоглох')}${B('wash', ico('drop') + ' Угаах')}${B('nap', pt.nap ? ico('sun') + ' Сэрээх' : ico('moon') + ' Унтуулах')}${B('talk', ico('chat') + ' Ярилцах')}${sp}</div>`}</div>
       <div class="room-r"><div class="row sp"><div><h1 class="h2" style="margin:0">${esc(pt.name)}</h1><p class="sm mut" style="margin:2px 0 0">${K.d} · <b>${Pet.stageName(pt, sg)}</b></p></div>${PT(p.pts)}</div>
       <div class="meters"><div><span class="sm">Баяр ${joy}%</span><div class="prog joy"><i style="width:${joy}%"></i></div></div>${Pet.hOn(p.gr, p.hoff === true) ? `<div class="hgrow"><span class="sm">${Pet.HS.title}</span>${Pet.meterHTML(Pet.hg(pt))}<button class="btn sm" data-r="bort"${Pet.hCanFeed(pt, hc) ? '' : ' disabled'}>${Pet.hg(pt) >= 3 ? Pet.HS.full : Pet.HS.give + ' · ' + num(Pet.bf(pt))}</button>${Pet.hg(pt) < 3 && !Pet.bf(pt) ? `<p class="sm mut hg-hint">${Pet.HS.none}</p>` : ''}</div>` : ''}<div><span class="sm">${nx ? `Өсөлт: «${Pet.stageName(pt, sg + 1)}» хүртэл ${fmtN(nx - pt.xp)} ${/* sink-ok: pet kind table */ K.food}` : 'Хамгийн том болсон!'}</span><div class="prog"><i style="width:${nx ? (pt.xp - prev) / (nx - prev) * 100 : 100}%"></i></div></div></div>
-      <div class="tabs" role="tablist">${[['shop', ico('shop') + ' Дэлгүүр'], ['wear', ico('shirt') + ' Шүүгээ']].concat(young(p) || E.gamesOn(p) ? [['game', ico('pad') + ' Тоглоом']] : []).map(([k, t]) => `<button role="tab" aria-selected="${k === tab}" data-r="tab" data-t="${k}">${t}</button>`).join('')}</div>
+      <div class="tabs room-tabs" role="tablist">${[['shop', ico('shop') + ' Дэлгүүр'], ['wear', ico('shirt') + ' Шүүгээ' + dDot(p)]].concat(young(p) || E.gamesOn(p) ? [['game', ico('pad') + ' Тоглоом']] : []).map(([k, t]) => `<button role="tab" aria-selected="${k === tab}" data-r="tab" data-t="${k}">${t}</button>`).join('')}</div>
       <div class="tabc">${tabHTML(tab, pt, night)}</div>
       <p class="sm" style="margin-top:14px">${modal ? '<button class="btn" data-r="close">← Бодлого руугаа буцах</button> ' : '<a class="btn" href="#learn">Дасгал хийж оноо цуглуулах</a> '}<button class="lnk" data-r="rename">Нэр солих</button> · <button class="lnk" data-r="switch">Өөр тамагочи</button>${!young(p) ? ' · <a href="#stars">Мэдлэгийн одон орон</a>' : ''}</p></div></div>`;
     H.onclick = click;
@@ -818,12 +923,15 @@ function petRoom(host, modal, onClose) {
     if (r === 'car' || r === 'fly') { pt[r] = !pt[r]; save(); MP.Snd.morph(); fx('spark', 8); anim('morph'); setTimeout(() => draw(null, r === 'car' ? (pt.car ? 'Врүүм! Би машин боллоо!' : 'Би буцаад робот боллоо!') : (pt.fly ? 'Хийморь минь сэргэлээ! Би нисч байна!' : 'Газардлаа!')), 450); return; }
     if (r === 'lock') { toast(pt.kind === 'robot' ? 'Дэлгүүрээс ★300 оноогоор эсвэл «Ухаалаг бот» үе хүрэхэд нээгдэнэ' : 'Дэлгүүрээс ★300 оноогоор эсвэл «Өсвөр» үе хүрэхэд нээгдэнэ'); return; }
     if (r === 'buy') { const it = Pet.item(id); if (!it || (p.pts || 0) < it[3]) return; p.pts -= it[3]; pt.acc.push(id);
-      if (it[0] === 'col') pt.col = id; else if (it[0] === 'bg') pt.bg = id; else if (id !== 'car' && id !== 'fly') { EXCL.forEach(g => { if (g.includes(id)) pt.wear = pt.wear.filter(w => !g.includes(w)); }); pt.wear.push(id); }
+      if (it[0] === 'col') { pt.col = id; Pet.D.unslot(pt, 'col'); } else if (it[0] === 'bg') pt.bg = id; else if (id !== 'car' && id !== 'fly') { EXCL.forEach(g => { if (g.includes(id)) pt.wear = pt.wear.filter(w => !g.includes(w)); }); pt.wear.push(id); Pet.D.unslot(pt, Pet.D.slotOfShop(id)); }
       if (id === 'car') pt.car = true; if (id === 'fly') pt.fly = true; Pet.addJoy(pt, 5); save(); MP.Snd.coin(); fx('star', 6); return draw(null, `Баярлалаа! ${it[2]} надад их таалагдлаа!`); }
-    if (r === 'equip') { const it = Pet.item(id); if (it[0] === 'col') pt.col = id; else if (it[0] === 'bg') pt.bg = id; else if (id === 'car' || id === 'fly') pt[id] = !pt[id]; else { const i = pt.wear.indexOf(id); if (i < 0) { EXCL.forEach(g => { if (g.includes(id)) pt.wear = pt.wear.filter(w => !g.includes(w)); }); pt.wear.push(id); } else pt.wear.splice(i, 1); } save(); MP.Snd.pop(); return draw(); }
-    if (r === 'wear') { const i = pt.wear.indexOf(id); if (i < 0) { EXCL.forEach(g => { if (g.includes(id)) pt.wear = pt.wear.filter(w => !g.includes(w)); }); pt.wear.push(id); } else pt.wear.splice(i, 1); save(); MP.Snd.pop(); return draw(); }
-    if (r === 'col') { pt.col = id; save(); MP.Snd.pop(); return draw(); }
+    if (r === 'equip') { const it = Pet.item(id); if (it[0] === 'col') { pt.col = id; Pet.D.unslot(pt, 'col'); } else if (it[0] === 'bg') pt.bg = id; else if (id === 'car' || id === 'fly') pt[id] = !pt[id]; else { const i = pt.wear.indexOf(id); if (i < 0) { EXCL.forEach(g => { if (g.includes(id)) pt.wear = pt.wear.filter(w => !g.includes(w)); }); pt.wear.push(id); Pet.D.unslot(pt, Pet.D.slotOfShop(id)); } else pt.wear.splice(i, 1); } save(); MP.Snd.pop(); return draw(); }
+    if (r === 'wear') { const i = pt.wear.indexOf(id); if (i < 0) { EXCL.forEach(g => { if (g.includes(id)) pt.wear = pt.wear.filter(w => !g.includes(w)); }); pt.wear.push(id); Pet.D.unslot(pt, Pet.D.slotOfShop(id)); } else pt.wear.splice(i, 1); save(); MP.Snd.pop(); return draw(); }
+    if (r === 'col') { pt.col = id; Pet.D.unslot(pt, 'col'); save(); MP.Snd.pop(); return draw(); }
     if (r === 'bg') { pt.bg = id; save(); MP.Snd.pop(); return draw(); }
+    if (r === 'dbun') return bundleDlg(p, () => { if (H.isConnected) draw('wear'); });
+    if (r === 'dsheet') return itemSheet(p, id, () => { if (H.isConnected) draw('wear'); }, () => { if (modal && onClose) onClose(); });
+    if (r === 'dflt') { mem.dflt = b.dataset.t; return draw('wear'); }
     if (r === 'rename') return dialog(`<h2>Шинэ нэр</h2><label class="f">Нэр <input id="rn" maxlength="20" value="${esc(pt.name)}"></label><div class="row" style="margin-top:12px"><button class="btn" data-d="s">Хадгалах</button><button class="btn lt" data-d="x">Болих</button></div>`, { s: (bb, d) => { const v = d.querySelector('#rn').value.trim(); if (v) { pt.name = v.slice(0, 20); save(); draw(); } }, x: () => { } });
     if (r === 'switch') return adopt(true);
     if (r === 'game') { const g = MP.Games.LIST.find(x => x.id === b.dataset.g); if (!g || Pet.night()) return draw('game'); const c = E.gamePay(p, g.id); if (!c.ok) return draw('game'); save();
@@ -1068,7 +1176,7 @@ V.parent = function () {
   freeRO(); const p = pr(); if (!p) return go(HOMEOF[role()]); const r = p.diags[p.diags.length - 1], w0 = E.week(p, 0), w1 = E.week(p, 1), cur = p.cur ? MP.sk(p.cur) : (r ? E.nextSteps(p, 1)[0] : null);
   const gp = E.gradeProg(p); const strong = r ? MP.DKEYS.filter(k => r.st[k] && r.st[k].secure >= r.st[k].top) : [];
   app.innerHTML = `${role() !== 'parent' ? '<p class="lks"><a href="#teacher">← Самбар руу</a></p>' : ''}<h1>Явцын тойм: ${esc(p.name)}</h1><p class="lead">${num(p.gr)}-р анги. Бусад хүүхэдтэй харьцуулах шаардлагагүй: өөрийнх нь өсөлт л чухал.</p>
-  <div class="dash"><div class="dash-l">${goalCard(p)}${gamesCard(p)}${p.pet && p.gr <= 9 ? `<div class="card"><h3>${esc(Pet.HS.sw)}</h3><p class="sm">${p.hoff === true ? esc(p.name) + '-ийн тамагочид гэдсийн хэмжүүр, асуулт байхгүй.' : 'Өлссөн үед тамагочи зүгээр л өлссөн харагдана: өсөлт, эд зүйл, оноо хэвээр үлдэнэ.'}</p><button class="btn o" data-a="hsw" aria-pressed="${p.hoff === true}">${esc(p.hoff === true ? Pet.HS.swOff : Pet.HS.swHide)}</button></div>` : ''}
+  <div class="dash"><div class="dash-l">${goalCard(p)}${gamesCard(p)}${p.pet && p.gr <= 9 ? `<div class="card"><h3>${esc(Pet.HS.sw)}</h3><p class="sm">${p.hoff === true ? esc(p.name) + '-ийн тамагочид гэдсийн хэмжүүр, асуулт байхгүй.' : 'Өлссөн үед тамагочи зүгээр л өлссөн харагдана: өсөлт, эд зүйл, оноо хэвээр үлдэнэ.'}</p><button class="btn o" data-a="hsw" aria-pressed="${p.hoff === true}">${esc(p.hoff === true ? Pet.HS.swOff : Pet.HS.swHide)}</button></div>` : ''}${dropCard(p)}
   <div class="card"><h3>Товчоор</h3><ul class="nice">
   <li>${num(p.gr)}-р ангийн ахиц: <b>${num(gp.pct)}%</b>. Чадварлаг ${num(gp.prof)}, Эзэмшсэн ${num(gp.mast)} (${num(gp.n)} сэдвээс). Энэ долоо хоногт Чадварлаг болсон: ${w0.mast} (өмнөх: ${w1.mast}).</li><li>Энэ долоо хоногт ${w0.days} өдөр, ${w0.done} бодлого бодсон. Анхны оролдлогоор зөв: ${w0.acc}%.</li>
   ${strong.length ? `<li>Ангийнхаа түвшинд баттай: ${strong.map(k => SN[k]).join(', ')}.</li>` : ''}${cur ? `<li>Одоо суралцаж буй: <b>${cur.t}</b> (${cur.gr}-р анги, ${SN[MP.dOf(cur.s)]}).</li>` : ''}
@@ -1078,6 +1186,7 @@ V.parent = function () {
   ${r ? `<div class="card"><h3>Салбар бүрийн баттай түвшин</h3><table><tbody>${MP.DKEYS.map(k => `<tr><td>${SN[k]}</td><td class="num">${r.st[k] ? (r.st[k].secure >= 3 ? r.st[k].secure + '-р анги' : '3-р ангиас доош') : '—'}</td></tr>`).join('')}</tbody></table><p class="sm mut">Оношилгоо (${day(r.t)}) ба дадлагын явцаар.</p></div>` : '<div class="card"><p>Хүүхэд оношилгоо өгөөгүй байна.</p></div>'}</div></div>
   <h2 class="sec">Цаг ба гацаа</h2><div class="card">${timeHead(p)}${timeTable(p, 15)}</div>`;
   act.gsw = () => { p.goff = p.goff !== true; save(); V.parent(); };
+  act.dsw = () => { p.doff = p.doff !== true; save(); V.parent(); };
   act.hsw = () => { p.hoff = p.hoff !== true; if (p.hoff !== true && p.pet) { Pet.fix(p.pet); p.pet.hd = Pet.hDay(Date.now()); p.pet.hs = false; } /* days spent hidden are not an absence */ save(); V.parent(); };
 };
 

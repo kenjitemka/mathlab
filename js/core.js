@@ -630,6 +630,234 @@ F.rt = function (o) {
 F.table = function (head, rows) { // HTML хүснэгт (зургийн оронд)
   return `<div class="scroll"><table class="dt"><thead><tr>${head.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 };
+/* ---------- зургийн туслахууд (representations): pure functions returning an SVG string ----------
+   Every colour is a CSS custom property with today's value as the fallback, so the pictures stay readable when the page
+   does not define the tokens and follow the page when it does. All dynamic values go through num() / esc(rtx()), and the
+   markup is assembled with array joins, so no label can break out of an attribute or a text node. Sizes are schematic. */
+const RP = {
+  LW: 1.6, // outline width of every sticker shape (one constant, thinned later by changing this value)
+  line: 'var(--rd-line,#1b2a6b)', grid: 'var(--rd-grid,var(--edge,#7682ad))', text: 'var(--rd-text,var(--ink,#1b2a6b))', bg: 'var(--rd-bg,var(--paper,#ffffff))',
+  rim: 'var(--rd-rim,#ffffff)', u: 'var(--rd-u,#ffc53d)', t: 'var(--rd-t,#ff9f40)', h: 'var(--rd-h,#7fb6ff)', k: 'var(--rd-k,#8fcf6e)',
+  fill: 'var(--rd-fill,#5d8ff0)', part2: 'var(--rd-part2,#f08bb4)', neg: 'var(--rd-neg,#c9b8ff)',
+  hlBg: 'var(--yelS,#fff4d4)', hlLine: 'var(--yelD,#8a5a00)', ok: 'var(--grn,#147a42)', font: 'var(--font-body,system-ui,sans-serif)'
+};
+const rn = x => (typeof x === 'number' || typeof x === 'string' ? +x : NaN); // a number or NaN; never throws (symbols, objects)
+const num = x => { x = rn(x); return isFinite(x) ? Math.round(x * 100) / 100 : 0; }; // finite number, 2 decimals, for attributes
+const rq = s => String(s).replace(/["'`]/g, '\u2019').replace(/[\u0000-\u001f]/g, ' '); // no quotes or control characters in output
+const rtx = s => rq(String(s).slice(0, 40)); // a caller label: bounded length
+const cnt = (x, max) => { x = Math.floor(rn(x)); return isFinite(x) && x > 0 ? Math.min(x, max) : 0; };
+const rf = x => fmt(rn(x)).replace('.', ','); // app number rules: decimal comma, 4725, 12 345, U+2212 minus
+const rlab = s => { // a caller label: numbers and numeric strings follow the number rules, anything else is plain text
+  if (typeof s === 'number') return isFinite(s) ? rf(s) : '';
+  s = String(s).trim();
+  return /^-?\d+(\.\d+)?$/.test(s) ? rf(s) : s;
+};
+function rel(name, a, inner) { // one element; attribute values: numbers via num(), strings via esc(rtx())
+  const p = ['<', name];
+  for (const k of Object.keys(a)) if (a[k] !== undefined && a[k] !== null) p.push(' ', k, '="', typeof a[k] === 'number' ? num(a[k]) : esc(rq(a[k])), '"');
+  if (inner === undefined) p.push('/>'); else p.push('>', inner, '</', name, '>');
+  return p.join('');
+}
+// Sticker shapes: a rim copy is drawn under the body so shapes stay readable on any background.
+const rshape = (acc, name, a, cls, fill) => {
+  acc.rim.push(rel(name, Object.assign({}, a, { fill: RP.rim, stroke: RP.rim, 'stroke-width': 5, 'stroke-linejoin': 'round' })));
+  acc.body.push(rel(name, Object.assign({}, a, { class: cls, fill, stroke: RP.line, 'stroke-width': RP.LW, 'stroke-linejoin': 'round' })));
+};
+const rtext = (x, y, s, fs, o) => { // o: { a: anchor, fill, rot }
+  o = o || {};
+  return rel('text', { x, y, 'text-anchor': o.a || 'middle', fill: o.fill || RP.text, style: 'font:800 ' + num(fs) + 'px ' + RP.font + (o.halo ? ';paint-order:stroke;stroke:' + o.halo + ';stroke-width:4px;stroke-linejoin:round' : ''), transform: o.rot ? 'rotate(-90 ' + num(x) + ' ' + num(y) + ')' : undefined }, esc(rtx(s)));
+};
+const rfrac = (x, y, n, d, fs) => { // stacked fraction n over d, centred on x; y is the fraction line
+  const w = Math.max(String(n).length, String(d).length) * fs * 0.62 + 6;
+  return rtext(x, y - 4, rf(n), fs) + rel('path', { d: 'M' + num(x - w / 2) + ' ' + num(y) + 'h' + num(w), stroke: RP.text, 'stroke-width': 1.6 }) + rtext(x, y + fs, rf(d), fs);
+};
+const rhatch = (x, y, w, h, step) => { // 45-degree hatch lines clipped to a rectangle, as one path
+  let d = '';
+  for (let o = step; o < w + h; o += step) { const x1 = Math.min(o, w), y1 = o - x1, y2 = Math.min(o, h), x2 = o - y2; d += 'M' + num(x + x1) + ' ' + num(y + y1) + 'L' + num(x + x2) + ' ' + num(y + y2); }
+  return rel('path', { d, stroke: RP.line, 'stroke-opacity': 0.45, 'stroke-width': 1.2, fill: 'none' });
+};
+const rsvg = (x, y, w, h, label, body, maxw) => rel('svg', { xmlns: 'http://www.w3.org/2000/svg', class: 'rp', viewBox: [x, y, w, h].map(num).join(' '), role: 'img', 'aria-label': label, focusable: 'false', style: 'display:block;width:100%;height:auto;max-width:' + num(maxw) + 'px' }, body);
+const racc = () => ({ rim: [], body: [] });
+const rout = acc => acc.rim.join('') + acc.body.join('');
+
+// Place-value blocks. Counts are clamped for drawing (k 12, h 12, t 15, u 20); the label states the drawn counts.
+// o.hl: 'k'|'h'|'t'|'u' highlights one place; o.ring: dashed ring around the first ten units (needs u >= 10).
+F.blocks = function (k, h, t, u, o) {
+  o = o || {}; k = cnt(k, 12); h = cnt(h, 12); t = cnt(t, 15); u = cnt(u, 20);
+  const CS = 24, CD = 6, CP = 33, FL = 44, RH = 86, US = 16, UP = 18, GAP = 8, PAD = 8, MINW = 80;
+  const groups = Math.ceil(u / 10), crows = Math.ceil(k / 3);
+  const cw = { k: k ? Math.min(k, 3) * CP + CD - (CP - CS) : 0, h: h ? FL + (h - 1) * 6 : 0, t: t ? t * 9.6 - 1.6 : 0, u: u ? groups * (2 * UP - 2) + (groups - 1) * GAP : 0 };
+  const ch = { k: k ? crows * CP + CD - (CP - CS) : 0, h: h ? FL + (h - 1) * 6 : 0, t: t ? RH : 0, u: u ? 5 * UP - 2 : 0 };
+  const top = 10, H = Math.max(90, ch.k, ch.h, ch.t, ch.u), yb = top + H;
+  const acc = racc(), under = [], front = [], labs = [], cols = { k, h, t, u }, names = { k: 'мянгат', h: 'зуут', t: 'аравт', u: 'нэгж' };
+  let x = 0, W = 0;
+  ['k', 'h', 't', 'u'].forEach(p => {
+    const w = Math.max(MINW, cw[p] + 2 * PAD), cx0 = x + (w - cw[p]) / 2;
+    if (o.hl === p) under.push(rel('rect', { x, y: 0, width: w, height: H + top + 34, rx: 10, fill: RP.hlBg, stroke: RP.hlLine, 'stroke-width': 2, 'stroke-dasharray': '5 4' }));
+    if (p === 'k') for (let i = 0; i < k; i++) {
+      const fx = cx0 + (i % 3) * CP, fy = yb - Math.floor(i / 3) * CP - CS;
+      rshape(acc, 'rect', { x: fx, y: fy, width: CS, height: CS }, 'rp-k', RP.k);
+      rshape(acc, 'path', { d: 'M' + num(fx) + ' ' + num(fy) + 'l' + CD + ' -' + CD + 'h' + CS + 'l-' + CD + ' ' + CD + 'z' }, 'rp-kf', 'var(--rd-k2,#b9e3a3)');
+      rshape(acc, 'path', { d: 'M' + num(fx + CS) + ' ' + num(fy) + 'l' + CD + ' -' + CD + 'v' + CS + 'l-' + CD + ' ' + CD + 'z' }, 'rp-kf', 'var(--rd-k3,#62a94a)');
+    }
+    if (p === 'h') for (let i = 0; i < h; i++) {
+      const fx = cx0 + i * 6, fy = yb - FL - i * 6; let g = '';
+      for (let j = 1; j < 4; j++) g += 'M' + num(fx + j * 11) + ' ' + num(fy) + 'v' + FL + 'M' + num(fx) + ' ' + num(fy + j * 11) + 'h' + FL;
+      rshape(acc, 'rect', { x: fx, y: fy, width: FL, height: FL, rx: 2 }, 'rp-h', RP.h);
+      acc.body.push(rel('path', { d: g, stroke: RP.line, 'stroke-opacity': 0.35, 'stroke-width': 1, fill: 'none' }));
+    }
+    if (p === 't') for (let i = 0; i < t; i++) {
+      const fx = cx0 + i * 9.6, fy = yb - RH; let g = '';
+      for (let j = 1; j < 10; j++) g += 'M' + num(fx) + ' ' + num(fy + j * 8.6) + 'h8';
+      rshape(acc, 'rect', { x: fx, y: fy, width: 8, height: RH, rx: 1.5 }, 'rp-t', RP.t);
+      acc.body.push(rel('path', { d: g, stroke: RP.line, 'stroke-opacity': 0.4, 'stroke-width': 1, fill: 'none' }));
+    }
+    if (p === 'u') {
+      for (let i = 0; i < u; i++) { // columns of five: one column is 5, two columns are 10
+        const g = Math.floor(i / 10), j = i % 10;
+        rshape(acc, 'rect', { x: cx0 + g * (2 * UP - 2 + GAP) + Math.floor(j / 5) * UP, y: yb - 5 * UP + 2 + (j % 5) * UP, width: US, height: US, rx: 2 }, 'rp-u', RP.u);
+      }
+      if (o.ring && u >= 10) front.push(rel('rect', { class: 'rp-ring', x: cx0 - 6, y: yb - 5 * UP - 4, width: 2 * UP - 2 + 12, height: 5 * UP + 10, rx: 9, fill: 'none', stroke: RP.ok, 'stroke-width': 2.5, 'stroke-dasharray': '6 4' }));
+    }
+    labs.push(rtext(x + w / 2, yb + 24, rf(cols[p]) + ' ' + names[p], 15));
+    x += w + 4; W = x - 4;
+  });
+  const label = 'Орны блок: ' + rf(k) + ' мянгат, ' + rf(h) + ' зуут, ' + rf(t) + ' аравт, ' + rf(u) + ' нэгж' + (o.ring && u >= 10 ? ' (аравныг нь тойруулсан)' : '');
+  return rsvg(-2, -2, W + 4, yb + 34 + 4, label, under.join('') + rout(acc) + front.join('') + labs.join(''), 440);
+};
+
+// Rows-and-columns grid of counters: a x b is b rows with a in each row, so F.tor(b, a). o.split: columns before the
+// dashed line use the first colour; o.labels === false hides the side labels, or { row, col } overrides their text.
+F.tor = function (rows, perRow, o) {
+  o = o || {}; rows = cnt(rows, 20); perRow = cnt(perRow, 20);
+  const C = 30, W = perRow * C, H = rows * C, acc = racc(), sp = Math.floor(rn(o.split));
+  const split = isFinite(sp) && sp > 0 && sp < perRow ? sp : 0, lb = o.labels === false ? null : (o.labels || {});
+  for (let r = 0; r < rows; r++) for (let c = 0; c < perRow; c++) rshape(acc, 'circle', { cx: c * C + 15, cy: r * C + 15, r: 11 }, split && c >= split ? 'rp-c rp-c2' : 'rp-c', split && c >= split ? RP.part2 : RP.u);
+  let ex = '';
+  if (split) ex += rel('path', { d: 'M' + num(split * C) + ' -6v' + num(H + 12), stroke: RP.text, 'stroke-width': 2.5, 'stroke-dasharray': '5 4', fill: 'none' });
+  const mx = lb ? 30 : 6, my = lb ? 28 : 6;
+  if (lb) ex += rtext(W / 2, -10, lb.col ? lb.col : 'эгнээ бүрд ' + rf(perRow), 14) + rtext(-14, H / 2 + 5, lb.row ? lb.row : rf(rows) + ' эгнээ', 14, { rot: true });
+  const label = 'Эгнээ ба баганатай тор: ' + rf(rows) + ' эгнээ, эгнээ бүрд ' + rf(perRow) + (split ? '. Тасархай шугам эгнээг ' + rf(split) + ' ба ' + rf(perRow - split) + ' гэж хуваана' : '');
+  return rsvg(-mx, -my, W + mx + 6, H + my + 6, label, rout(acc) + ex, Math.max(150, W + 80));
+};
+
+// 10 x 10 grid with n cells filled column by column (tenths are full columns). o.n2: a second quantity in another colour
+// after the first; o.alt: draw n in the second colour (right-hand grid of a comparison).
+F.grid100 = function (n, o) {
+  o = o || {}; n = cnt(n, 100); const n2 = Math.min(cnt(o.n2, 100), 100 - n), c = 18, S = 180;
+  const acc = racc(); let cells = '';
+  acc.rim.push(rel('rect', { x: 0, y: 0, width: S, height: S, rx: 3, fill: RP.rim, stroke: RP.rim, 'stroke-width': 5 }));
+  acc.body.push(rel('rect', { x: 0, y: 0, width: S, height: S, rx: 3, fill: RP.bg }));
+  for (let i = 0; i < n + n2; i++) {
+    const second = i >= n || o.alt, col = Math.floor(i / 10), row = i % 10;
+    cells += rel('rect', { class: i < n ? (o.alt ? 'rp-g rp-g2' : 'rp-g') : 'rp-g rp-g2', x: col * c, y: row * c, width: c, height: c, fill: second ? RP.part2 : RP.fill });
+  }
+  let lines = ''; for (let i = 1; i < 10; i++) lines += 'M' + i * c + ' 0v' + S + 'M0 ' + i * c + 'h' + S;
+  const body = rout(acc) + cells + rel('path', { d: lines, stroke: RP.grid, 'stroke-width': 1, fill: 'none' }) + rel('rect', { x: 0, y: 0, width: S, height: S, rx: 3, fill: 'none', stroke: RP.line, 'stroke-width': RP.LW });
+  const label = n2 ? '100 нүднээс ' + rf(n) + ' нь нэг өнгөөр, ' + rf(n2) + ' нь нөгөө өнгөөр будсан' : '100 нүднээс ' + rf(n) + ' нь будсан';
+  return rsvg(-6, -6, S + 12, S + 12, label, body, 240);
+};
+
+// Number line 0..1 with tenths ticks. pts: [{ v, l }] (l or label; numbers and "0.3" give the decimal comma). o.ticks: label every tenth.
+F.line01 = function (pts, o) {
+  o = o || {}; const X = v => 20 + v * 300, acc = [];
+  acc.push(rel('path', { d: 'M20 50H322', stroke: RP.text, 'stroke-width': 2.4, fill: 'none' }));
+  for (let i = 0; i <= 10; i++) {
+    const big = i % 5 === 0;
+    acc.push(rel('path', { d: 'M' + num(X(i / 10)) + ' ' + (big ? 41 : 44) + 'v' + (big ? 18 : 12), stroke: RP.text, 'stroke-width': big ? 2.4 : 1.6, fill: 'none' }));
+    if (o.ticks || i === 0 || i === 10) acc.push(rtext(X(i / 10), 78, rf(i / 10), o.ticks ? 12 : 15));
+  }
+  const list = (Array.isArray(pts) ? pts : []).slice(0, 12).map(q => { q = q || {}; const v = Math.min(1, Math.max(0, rn(q.v) || 0)); return { v, l: rlab(q.l != null ? q.l : q.label != null ? q.label : v) }; }).sort((a, b) => a.v - b.v);
+  let lastX = -1e9, lvl = 0;
+  list.forEach(q => {
+    lvl = X(q.v) - lastX < 40 ? (lvl + 1) % 2 : 0; lastX = X(q.v);
+    const ly = 26 - lvl * 18;
+    acc.push(rel('path', { class: 'rp-p', d: 'M' + num(X(q.v)) + ' 50l-9 -16h18z', fill: RP.fill, stroke: RP.line, 'stroke-width': RP.LW, 'stroke-linejoin': 'round' }) + rtext(X(q.v), ly, q.l, 15));
+  });
+  const label = '0-ээс 1 хүртэлх тооны шулуун, аравны тэмдэгтэй' + (list.length ? '. Цэгүүд: ' + list.map(q => rtx(q.l)).join(', ') : '');
+  return rsvg(0, -12, 342, 104, label, acc.join(''), 440);
+};
+
+// Bar cut into d equal parts: a filled in the first colour, then b in the second (a/d + b/d). The second colour is also hatched.
+F.fracBar = function (d, a, b) {
+  d = Math.max(1, cnt(d, 24)); a = Math.min(cnt(a, 24), d); b = Math.min(cnt(b, 24), d - a);
+  const W = 320, w = W / d, BH = 56, acc = racc(); let lines = '', ex = '';
+  acc.rim.push(rel('rect', { x: 0, y: 0, width: W, height: BH, rx: 6, fill: RP.rim, stroke: RP.rim, 'stroke-width': 5 }));
+  acc.body.push(rel('rect', { x: 0, y: 0, width: W, height: BH, rx: 6, fill: RP.bg }));
+  for (let i = 0; i < a + b; i++) {
+    const two = i >= a, rl = i === 0 ? 6 : 0, rr = i === d - 1 ? 6 : 0, x0 = i * w, x1 = (i + 1) * w; // the outer parts follow the rounded outline (no clipPath, so no ids)
+    const pd = 'M' + num(x0 + rl) + ' 0H' + num(x1 - rr) + 'a' + rr + ' ' + rr + ' 0 0 1 ' + rr + ' ' + rr + 'V' + (BH - rr) + 'a' + rr + ' ' + rr + ' 0 0 1 -' + rr + ' ' + rr + 'H' + num(x0 + rl) + 'a' + rl + ' ' + rl + ' 0 0 1 -' + rl + ' -' + rl + 'V' + rl + 'a' + rl + ' ' + rl + ' 0 0 1 ' + rl + ' -' + rl + 'z';
+    acc.body.push(rel('path', { class: two ? 'rp-f rp-f2' : 'rp-f', d: pd, fill: two ? RP.part2 : RP.fill }));
+    if (two) acc.body.push(rhatch(x0 + (rl ? 3 : 0), rl || rr ? 3 : 0, w - (rl ? 3 : 0) - (rr ? 3 : 0), rl || rr ? BH - 6 : BH, 9));
+  }
+  for (let i = 1; i < d; i++) lines += 'M' + num(i * w) + ' 0v' + BH;
+  const grp = (from, n, lab) => { // bracket under a run of parts with its fraction
+    if (!n) return '';
+    const x0 = from * w + 3, x1 = (from + n) * w - 3, cx0 = (x0 + x1) / 2;
+    return rel('path', { d: 'M' + num(x0) + ' ' + (BH + 6) + 'v6h' + num(x1 - x0) + 'v-6', stroke: RP.text, 'stroke-width': 1.8, fill: 'none' }) + rfrac(cx0, BH + 34, lab[0], lab[1], 16);
+  };
+  ex += grp(0, a, [a, d]) + grp(a, b, [b, d]);
+  const label = 'Бутархайн зурвас: ' + rf(d) + ' тэнцүү хэсэг, ' + rf(a) + ' хэсэг нэг өнгөөр' + (b ? ', ' + rf(b) + ' хэсэг нөгөө өнгөөр' : '') + ' будсан';
+  return rsvg(-6, -6, W + 12, BH + 84, label, rout(acc) + rel('path', { d: lines, stroke: RP.grid, 'stroke-width': RP.LW, fill: 'none' }) + rel('rect', { x: 0, y: 0, width: W, height: BH, rx: 6, fill: 'none', stroke: RP.line, 'stroke-width': RP.LW }) + rtext(W / 2, BH + 78, rf(d) + ' тэнцүү хэсэг', 15) + ex, 440);
+};
+
+// «Хэрчим зураг»: one bar of labelled parts with a brace over it for the total. parts: numbers or { v, l }.
+// o.unknown: the index of the part to find, or 'total' for the total; it is drawn dashed and shown as «?».
+F.barModel = function (parts, total, o) {
+  o = o || {}; const ps = (Array.isArray(parts) ? parts : []).slice(0, 8).map(p => (p !== null && typeof p === 'object' ? p : { v: p }));
+  const raw = ps.map(p => (isFinite(rn(p.v)) ? rn(p.v) : 0)), vals = raw.map(x => Math.max(0, x)), sum = raw.reduce((s, x) => s + x, 0);
+  const tot = isFinite(rn(total)) && total !== null && total !== '' ? rn(total) : sum;
+  const W = 320, BH = 52, n = ps.length || 1, MINW = 44, uk = o.unknown, ukTotal = uk === 'total', ukIdx = Number.isInteger(uk) ? uk : -1;
+  const base = vals, bs = base.reduce((s, x) => s + x, 0) || base.length;
+  let ws = base.map(x => Math.max(MINW, (bs ? x / bs : 1 / n) * W)); const sw = ws.reduce((s, x) => s + x, 0) || 1; ws = ws.map(x => x * W / sw);
+  const acc = racc(), fills = [RP.fill, RP.part2, RP.u, RP.t], Y = 36; let x = 0, txt = '';
+  ws.forEach((w, i) => {
+    const q = i === ukIdx, lab = q ? '?' : rlab(ps[i].l != null ? ps[i].l : raw[i]);
+    rshape(acc, 'rect', { x, y: Y, width: w, height: BH, rx: 5 }, q ? 'rp-b rp-bq' : 'rp-b', q ? RP.bg : fills[i % 4]);
+    if (q) acc.body.push(rel('rect', { x: x + 3, y: Y + 3, width: w - 6, height: BH - 6, rx: 3, fill: 'none', stroke: RP.text, 'stroke-width': 1.4, 'stroke-dasharray': '5 4' }));
+    txt += rtext(x + w / 2, Y + BH / 2 + 7, lab, 20, { fill: q ? RP.text : RP.line, halo: q ? undefined : RP.rim }); // the light halo keeps the label readable on the blue part
+    x += w;
+  });
+  const brace = 'M0 ' + (Y - 6) + 'q0 -10 10 -10h' + num(W / 2 - 20) + 'q10 0 10 -10q0 10 10 10h' + num(W / 2 - 20) + 'q10 0 10 10';
+  const tl = ukTotal ? '?' : rlab(tot);
+  const ex = rel('path', { d: brace, stroke: RP.text, 'stroke-width': 2, fill: 'none', 'stroke-linecap': 'round' }) + rtext(W / 2, 8, tl, 20);
+  const plist = ps.map((p, i) => (i === ukIdx ? '?' : rtx(rlab(p.l != null ? p.l : raw[i])))).join(', ');
+  const label = 'Хэрчим зураг: нийт ' + (ukTotal ? '? (олох)' : rtx(rlab(tot))) + ', хэсгүүд ' + plist + (ukIdx >= 0 ? ' (? нь олох тоо)' : '');
+  return rsvg(-6, -14, W + 12, Y + BH + 20, label, rout(acc) + txt + ex, 440);
+};
+
+// Area model for expanding brackets. rows, cols: arrays of terms { c, v } (c coefficient, v an optional one-letter
+// variable). Cells show the products; a negative cell has a different fill, hatching and its «−» sign in the label.
+F.area = function (rows, cols) {
+  const norm = a => (Array.isArray(a) ? a : []).slice(0, 4).map(t => { t = t || {}; const m = /^[a-z]$/i.exec(String(t.v === undefined ? '' : t.v)); return { c: isFinite(rn(t.c)) ? Math.max(-99999, Math.min(99999, rn(t.c))) : 0, v: m ? m[0] : '' }; });
+  const R = norm(rows), C = norm(cols);
+  const len = t => t.v ? Math.min(110, 70 + 12 * (Math.min(Math.abs(t.c), 4) - 1)) : Math.min(100, 30 + 10 * Math.min(Math.abs(t.c), 7));
+  const sup = n => (n === 2 ? '²' : n === 3 ? '³' : n > 3 ? '^' + n : '');
+  const prod = (p, q) => { // product text: coefficient, then variables with exponents
+    const c = p.c * q.c, vs = (p.v + q.v).split('').sort(), cnts = {}; vs.forEach(ch => { cnts[ch] = (cnts[ch] || 0) + 1; });
+    const body = Object.keys(cnts).map(ch => ch + sup(cnts[ch])).join('');
+    return { c, s: (c < 0 ? '−' : '') + (body && Math.abs(c) === 1 ? '' : rf(Math.abs(c))) + body, deg: vs.length };
+  };
+  const tname = t => (t.c < 0 ? '−' : '') + (t.v && Math.abs(t.c) === 1 ? '' : rf(Math.abs(t.c))) + t.v;
+  const acc = racc(); let y = 0, txt = '', side = '';
+  const W = C.reduce((s, t) => s + len(t), 0), H = R.reduce((s, t) => s + len(t), 0);
+  R.forEach(r => {
+    let x = 0; const h = len(r);
+    C.forEach(c => {
+      const w = len(c), p = prod(r, c), neg = p.c < 0, fill = p.deg >= 2 ? RP.h : p.deg === 1 ? RP.t : RP.u;
+      rshape(acc, 'rect', { x, y, width: w, height: h }, neg ? 'rp-a rp-neg' : 'rp-a', neg ? RP.neg : fill);
+      if (neg) acc.body.push(rhatch(x, y, w, h, 9));
+      txt += rtext(x + w / 2, y + h / 2 + 6, p.s, Math.min(18, Math.max(13, Math.min(w, h) / 2.4)), { fill: RP.line, halo: neg ? RP.neg : undefined });
+      x += w;
+    });
+    y += h;
+  });
+  let x = 0; C.forEach(c => { side += rtext(x + len(c) / 2, -10, tname(c), 17); x += len(c); });
+  y = 0; R.forEach(r => { side += rtext(-10, y + len(r) / 2 + 6, tname(r), 17, { a: 'end' }); y += len(r); });
+  const sum = a => a.map((t, i) => (i === 0 ? tname(t) : (t.c < 0 ? ' − ' : ' + ') + tname({ c: Math.abs(t.c), v: t.v }))).join('');
+  const label = 'Талбайн загвар: (' + rtx(sum(R)) + ') × (' + rtx(sum(C)) + '), ' + rf(R.length * C.length) + ' нүд';
+  return rsvg(-60, -34, Math.max(W, 20) + 70, Math.max(H, 20) + 46, label, rout(acc) + txt + side, 400);
+};
 MP.F = F;
 
 /* ---------- сэдэв бүртгэх ---------- */

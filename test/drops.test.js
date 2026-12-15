@@ -162,7 +162,7 @@ for (const f of fs.readdirSync(FIX).filter(x => x.endsWith('.json') && x !== 'ho
   ok(S.failL(5).includes('Юу ч алдагдаагүй.'), 'a failed trial says nothing was lost');
   ok(strs.length > 140 && !hit.length, 'no selling, payment, limited-time, hurry, loss or last-chance wording (' + strs.length + ' strings' + (hit.length ? ': ' + hit.join(' | ') : '') + ')');
   ok(!/<[a-z]/i.test(strs.join('')), 'drop strings carry no markup');
-  const blk = appSrc.slice(appSrc.indexOf('/* ================= Step 16: drops'), appSrc.indexOf('/* ================= МИНИЙ ХӨТӨЛБӨР')); ok(blk.length > 2000 && !BAD.test(blk.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, '')), 'the app drop screens add no forbidden wording of their own');
+  const blk = appSrc.slice(appSrc.indexOf('/* ================= Step 16: drops'), appSrc.indexOf('/* ================= АНГИ: one grade page')); ok(blk.length > 2000 && !BAD.test(blk.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, '')), 'the app drop screens add no forbidden wording of their own');
   ok(!/setInterval|countdown|expire|Date\.now\(\) \+/.test(blk), 'no timers, countdowns or expiry in the drop screens');
   ok(S.odds.includes('60 %') && S.odds.includes('1 %') && S.pity.includes('12'), 'the published odds and the pity rule are plain text'); }
 

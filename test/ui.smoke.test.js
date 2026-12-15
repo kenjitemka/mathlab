@@ -220,7 +220,7 @@ for (const [gr, re] of [[7, /(Дунд шат|Хүнд шат|Чадварлаг
 { const mp = JSON.parse(fixtures.find(f => f[0] === 'mid-practice')[1]);
   const c = boot(JSON.stringify(mp), { role: 'student', id: 'p1x', t: H.NOW }, '#home');
   const num = h => (/<p class="mcount"><b>([^<]+)<\/b>/.exec(h) || [])[1]; const a = render(c, 'home'), b = render(c, 'path');
-  ok(!a.err && !b.err && num(a.html) && num(a.html) === num(b.html), `home and path show the same mastery number (${num(a.html)} / ${num(b.html)})`);
+  const gm = (/id="g-meta"><b>(\d+)<\/b> сэдэв · <b>(\d+)<\/b>/.exec(b.html) || []).slice(1); ok(!a.err && !b.err && num(a.html) && num(a.html) === `${gm[1]} / ${gm[0]}`, `home and the grade page show the same mastery number (${num(a.html)} / ${gm.join(',')})`);
   ok(!/class="sq l\d[^>]*><\/i>/.test(b.html.replace(/aria-hidden="true"/g, '')) || /role="img" aria-label="[^"]+: [^"]+"/.test(b.html), 'path: mastery icons carry a topic and a state label');
   ok(!/yl-now|tag l">Одоо ангид/.test(b.html) && />Одоо</.test(b.html), 'path: «Одоо» is a word, not a red marker');
   // Merged layout (decisions.md): the one primary «Шалгах» heads #btns; hint, worked example, «Мэдэхгүй байна» and the tutor are quiet links below it.
@@ -265,6 +265,44 @@ for (const coarse of [true, false]) {
   ok(!r.err && (r.html.match(/class="btn pri[ "]/g) || []).length === 1 && /class="btn pri blk" data-a="learn"/.test(r.html) && /class="btn o" data-a="go" data-h="mix"/.test(r.html), 'home: «Эхлэх» of the next step is the only primary; the mix button is outline');
   const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'index.html'), 'utf8');
   ok(/html:has\(body\[data-role=student\] \.p1\)\{scroll-padding-bottom:calc\(84px \+ env\(safe-area-inset-bottom\)\)\}/.test(css), 'practice: on phones, scroll padding keeps fields and feedback clear of the tab bar'); }
+// 9m. Redesign phase 2: one «Анги» page (spec-final §3.3). #path, #map and #grade all land on it; its numbers are
+// E.gradeProg's; the legend is shown once; the current unit is open on a phone, every unit on a wide screen.
+{ const cj = fixtures.find(f => f[0] === 'class-of-5')[1];
+  const clickD = (c, ds) => (c.dom.app()._L.click || []).forEach(f => f({ target: { closest: s => (s === '[data-a]' ? { dataset: ds } : null) }, preventDefault() { } }));
+  const c = boot(cj, { role: 'student', id: 'p1x', t: H.NOW }, '#home'); const E = globalThis.MP.E, p = E.load().profs.p1x, gp = E.gradeProg(p), okN = gp.prof + gp.mast + gp.dp;
+  const homeN = (/<p class="mcount"><b>([^<]+)<\/b>/.exec(render(c, 'home').html) || [])[1];
+  const R = {}; for (const v of ['path', 'map', 'grade']) { R[v] = render(c, v); ok(!R[v].err && globalThis.location.hash === '#' + v && /<div class="grade"/.test(R[v].html) && (R[v].html.match(/<h1/g) || []).length === 1, `grade page: #${v} renders the «Анги» page (${R[v].err ? R[v].err.message : globalThis.location.hash})`); }
+  ok(R.path.html === R.map.html && R.map.html === R.grade.html, 'grade page: #path, #map and #grade show the same page for a student');
+  const h = R.path.html, meta = /id="g-meta"><b>(\d+)<\/b> сэдэв · <b>(\d+)<\/b>/.exec(h) || [];
+  ok(+meta[1] === gp.n && +meta[2] === okN && homeN === `${okN} / ${gp.n}`, `grade page: the counts are E.gradeProg's (${meta[1]}/${meta[2]} vs ${gp.n}/${okN}, home ${homeN})`);
+  const rows = [...h.matchAll(/<div class="g-yrow( low)?" role="img" aria-label="[^"]*: (\d+) сэдвээс (\d+) Чадварлаг/g)];
+  ok(rows.filter(m => !m[1]).reduce((a, m) => a + +m[2], 0) === gp.n && rows.filter(m => !m[1]).reduce((a, m) => a + +m[3], 0) === okN, 'grade page: year-grid rows add up to the grade counts');
+  ok((h.match(/class="sq mi ysq l\d/g) || []).length === rows.reduce((a, m) => a + +m[2], 0), 'grade page: one level mark per topic in the year grid');
+  ok((h.match(/class="mleg"/g) || []).length === 1, 'grade page: the level legend is shown once');
+  ok((h.match(/class="btn pri/g) || []).length === 1 && /class="btn pri blk" data-a="learn" data-id="[^"]+">Үргэлжлүүлье/.test(h), 'grade page: one green «Үргэлжлүүлье»');
+  const ups = [...h.matchAll(/<details class="g-up( cur)?" id="u-[^"]+" data-u="[^"]+"( open)?>/g)];
+  ok(ups.length >= 2 && ups.filter(m => m[1]).length === 1 && ups.every(m => !!m[1] === !!m[2]), 'grade page (phone): only the current unit is open');
+  ok(/aria-current="true"[^>]*>|<button class="g-un" data-a="unit" data-u="[^"]+" aria-current="true"/.test(h), 'grade page: the current unit is marked in the unit list');
+  ok(/<button class="g-it" data-a="les" data-id="[^"]+"><span class="ty">/.test(h) && /<button class="g-it" data-a="learn"/.test(h) && !/Сорилт<small>/.test(h), 'grade page: topic rows «Ойлгоё» and «Дасгал» (no per-topic «Сорилт»: the app has none)');
+  // Keyboard order: unit list -> next card -> unit panels; no positive tabindex.
+  const iU = h.indexOf('data-a="unit"'), iN = h.indexOf('class="btn pri'), iP = h.indexOf('<details class="g-up');
+  ok(iU >= 0 && iU < iN && iN < iP && !/tabindex="[1-9]/.test(h), 'grade page: DOM (tab) order is unit list, next card, unit panels');
+  // Accordion state lives in mem only: opening a unit from the list keeps it open on the next render, nothing is saved.
+  const before = c.store['mathchin.v1'], other = ups.find(m => !m[1])[0].match(/data-u="([^"]+)"/)[1];
+  clickD(c, { a: 'unit', u: other }); const h2 = render(c, 'path').html;
+  ok(new RegExp(`data-u="${other}" open>`).test(h2) && c.store['mathchin.v1'] === before && /mem\.gOpen/.test(appSrc), 'grade page: an opened unit stays open (mem only, nothing saved)');
+  // Wide screen: every unit is open.
+  const c2 = boot(cj, { role: 'student', id: 'p1x', t: H.NOW }, '#home'), mm = globalThis.matchMedia; globalThis.matchMedia = q => ({ matches: /min-width:\s*1024px/.test(q), addEventListener() { } });
+  const hw = render(c2, 'path').html; globalThis.matchMedia = mm;
+  const upw = [...hw.matchAll(/<details class="g-up[^"]*" id="u-[^"]+" data-u="[^"]+"( open)?>/g)]; ok(upw.length && upw.every(m => m[1]), 'grade page (wide): every unit is open');
+  // Teacher, parent and guest: grade chips use mem.mapG only; no profile is created and no practice button is shown.
+  const t = boot(cj, { role: 'teacher', name: 'Багш', t: H.NOW }, '#home'); const nP = Object.keys(JSON.parse(t.store['mathchin.v1']).profs).length;
+  let r = render(t, 'map'); ok(!r.err && /<div class="grade"/.test(r.html) && /data-a="g" data-g="7"/.test(r.html) && /Хөтөлбөрийн дэлгэрэнгүй/.test(r.html) && !/class="btn pri/.test(r.html), 'grade page (teacher): grade chips, curriculum details, no green button');
+  clickD(t, { a: 'g', g: '7' }); r = render(t, 'path');
+  ok(!r.err && globalThis.location.hash === '#path' && /<h1 class="h-page">7-р анги/.test(r.html) && /mem\.mapG = \+b\.dataset\.g/.test(appSrc) && Object.keys(JSON.parse(t.store['mathchin.v1']).profs).length === nP, 'grade page (teacher): #path works, switching grade sets mem.mapG only');
+  const g0 = boot(cj, null, '#home'); r = render(g0, 'path'); ok(!r.err && globalThis.location.hash === '#path' && /<div class="grade"/.test(r.html), 'grade page (guest): #path lands on the grade page');
+  const pa = boot(cj, { role: 'parent', id: 'p1x', t: H.NOW }, '#home'); r = render(pa, 'grade'); ok(!r.err && /<h1 class="h-page">4-р анги/.test(r.html) && /id="g-meta"><b>\d+<\/b> сэдэв · <b>\d+<\/b>/.test(r.html) && !/class="btn pri/.test(r.html), 'grade page (parent): the child\'s grade and counts, no practice button');
+  ok(!/classList\.toggle\('solo'|act\.mapAll/.test(appSrc), 'grade page: the old strand-column «solo» map is gone'); }
 console.log(`ui smoke: ${fixtures.length} fixtures, ${ROLES.length} roles, ${VIEWS.length} routable views; ${renders} renders (student/parent iterate every profile), ${total} assertions, ${bad} failed`);
 console.log('distinct views each role really renders (not redirected):', ROLES.map(r => `${r}=${direct[r].size}`).join(' '), '| redirected renders (disallowed pairs, only checked for no-throw):', ROLES.map(r => `${r}=${redirected[r]}`).join(' '));
 console.log('views:', VIEWS.join(' '));

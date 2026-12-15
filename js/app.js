@@ -50,7 +50,7 @@ function dialog(html, acts, cls) { const d = document.createElement('div'), from
   const f = d.querySelector('input,button:not(.dlg-x)') || d.querySelector('button'); if (f) f.focus(); return d; }
 
 /* ---------- жижиг дүрс тэмдэг ---------- */
-const IC = { home: '<path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/>', learn: '<path d="M4 20l1-5L16 4l4 4L9 19zM14 6l4 4"/>', path: '<path d="M7 21V3M17 21V3M7 7h10M7 12h10M7 17h10"/>',
+const IC = { eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>', right: '<path d="M9 5l7 7-7 7"/>', home: '<path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/>', learn: '<path d="M4 20l1-5L16 4l4 4L9 19zM14 6l4 4"/>', path: '<path d="M7 21V3M17 21V3M7 7h10M7 12h10M7 17h10"/>',
   buddy: '<circle cx="6.5" cy="10" r="2"/><circle cx="10" cy="6" r="2"/><circle cx="14" cy="6" r="2"/><circle cx="17.5" cy="10" r="2"/><path d="M12 12c-3.5 0-6 3.5-6 5.5 0 2 2 2.5 3 2.5h6c1 0 3-.5 3-2.5 0-2-2.5-5.5-6-5.5z"/>',
   star: '<path d="M12 3l2.6 5.5 6 .8-4.4 4.1 1.1 6L12 16.6l-5.3 2.8 1.1-6L3.4 9.3l6-.8z"/>', month: '<path d="M5 21V4M5 4h12l-2.5 4L17 12H5"/>',
   parent: '<circle cx="8.5" cy="7.5" r="3"/><circle cx="17" cy="9.5" r="2.3"/><path d="M3 20c0-3.5 2.5-6 5.5-6s5.5 2.5 5.5 6M14.5 20c0-2.6 1.2-4.6 2.6-4.6S21 17.4 21 20"/>',
@@ -140,7 +140,7 @@ const NAVS = { guest: [['home', 'Нүүр', 'home'], ['map', 'Анги', 'map']]
   teacher: [['teacher', 'Самбар', 'teacher'], ['map', 'Анги', 'map'], ['bank', 'Сан', 'bank']],
   admin: [['admin', 'Удирдлага', 'admin'], ['teacher', 'Самбар', 'teacher'], ['map', 'Анги', 'map'], ['bank', 'Сан', 'bank']] };
 const HOMEOF = { guest: 'home', student: 'home', parent: 'parent', teacher: 'teacher', admin: 'admin' };
-const ALLOW = { home: ['guest', 'student'], learn: ['student'], review: ['student'], challenge: ['student'], mix: ['student'], diag: ['student'], result: ['student', 'parent', 'teacher', 'admin'], path: ['student'], profile: ['student'], buddy: ['student'], trial: ['student'], stars: ['student'], month: ['student', 'parent'],
+const ALLOW = { home: ['guest', 'student'], learn: ['student'], review: ['student'], challenge: ['student'], mix: ['student'], diag: ['student'], result: ['student', 'parent', 'teacher', 'admin'], path: '*', grade: '*', profile: ['student'], buddy: ['student'], trial: ['student'], stars: ['student'], month: ['student', 'parent'],
   map: '*', bank: ['teacher', 'admin'], teacher: ['teacher', 'admin'], parent: ['parent', 'teacher', 'admin'], admin: ['admin'], 'in-student': ['guest'], 'in-parent': ['guest'], 'in-teacher': ['guest'], 'in-admin': ['guest', 'teacher'] }; // teacher: first-admin claim (canClaimAdmin)
 function navList() { const r = role(), L = NAVS[r].slice(); if (r === 'student') L[3] = ['buddy', 'Тамагочи', 'buddy']; return L; }
 const V = {};
@@ -163,7 +163,7 @@ function route() {
 function go(h) { if (location.hash === '#' + h) route(); else location.hash = h; }
 addEventListener('hashchange', () => { route(); scrollTo(0, 0); const ae = document.activeElement; if (ae && ae.closest && ae.closest('.dlg')) return; /* never steal focus from an open dialog */ if (app.focus && !(ae && app.contains && app.contains(ae) && ae !== app)) app.focus({ preventScroll: true }); });
 function chrome(h) {
-  const r = role(), p = pr(), L = navList(), cur = h === 'review' || h === 'challenge' || h === 'mix' ? 'learn' : h;
+  const r = role(), p = pr(), L = navList(), GR = ['path', 'map', 'grade'], cur = h === 'review' || h === 'challenge' || h === 'mix' ? 'learn' : GR.includes(h) ? (L.find(x => GR.includes(x[0])) || [h])[0] : h; // the three grade routes light the one «Анги» entry
   document.body.dataset.role = r; document.documentElement.dataset.young = r === 'student' && young(p) ? '1' : ''; document.documentElement.dataset.band = r === 'student' && p ? (young(p) ? 'young' : 'teen') : ''; document.body.dataset.view = h; document.documentElement.style.setProperty('--fs', r === 'student' && p && p.fs ? p.fs : 1);
   // The grade entry is labelled «Анги» (redesign §2); its routes #path / #map are unchanged.
   $('#nav').innerHTML = L.map(([a, t]) => `<a href="#${a}"${a === cur ? ' aria-current="page"' : ''}>${t}</a>`).join('') + (r === 'guest' || r === 'student' ? '' : '<a class="nav-ag" href="arga-zui.html">Арга зүй</a>');
@@ -891,25 +891,78 @@ function dropCard(p) {
     <button class="btn o" data-a="dsw" aria-pressed="${off ? 'true' : 'false'}">${esc(off ? PS.swShow : PS.swHide)}</button></div>`;
 }
 
-/* ================= МИНИЙ ХӨТӨЛБӨР (Khan Academy-ийн курсийн хуудас шиг) ================= */
-V.path = function () {
-  freeRO(); const p = pr(), Yp = MP.Year.plan(p.gr), L = Yp.L, el = MP.skills.filter(k => k.el && k.gr <= p.gr), nx = MP.skills.filter(k => !k.el && k.gr === p.gr + 1);
-  const units = unitsOf(L), mc = mCount(p, Yp);
-  const low = MP.skills.filter(k => k.gr < p.gr && !k.el && (['gap', 'learn'].includes((p.sk[k.id] || {}).st) || p.stack.includes(k.id))).sort((a, b) => a.gr - b.gr || MP.Year.ord(a.id) - MP.Year.ord(b.id));
-  const gp = E.gradeProg(p); // same number as student home, parent and teacher views
-  const btn = (k, lv) => `<button class="chip" data-a="learn" data-id="${k.id}">${lv >= 3 ? 'Давтах' : lv ? 'Үргэлжлүүлэх' : 'Эхлэх'}</button>`;
-  const row = (k, i) => { const lv = E.mlevel(p, k.id); return `<div class="cr${i === Yp.cur ? ' now' : ''}${p.cur === k.id ? ' cur' : ''}">${mi(lv, k.t)}<span class="t">${k.t}<span class="sm mut"> · ${k.c}${i != null ? ' · ' + MP.Year.mon(Yp.when(i)) : ''}</span></span><span class="when">${i == null ? `<span class="tag gap">${num(k.gr)}-р анги</span>` : (p.sk[k.id] || {}).st === 'gap' ? '<span class="tag gap">Нөхөх</span>' : i < Yp.cur ? '' : i === Yp.cur ? '<span class="tag now">Одоо</span>' : '<span class="tag">Удахгүй</span>'}</span><span class="pct sm mut">${esc(E.LVN[lv])}</span>${btn(k, lv)}</div>`; };
-  app.innerHTML = `<div class="course"><aside class="units card"><div class="crs-h"><span class="gr-b">${num(p.gr)}</span><div><b>${num(p.gr)}-р анги</b><p class="sm mut" style="margin:0">${num(units.length)} бүлэг · ${num(L.length)} сэдэв</p></div></div>
-    <nav>${low.length ? `<button data-a="unit" data-u="low" class="un gap">Нөхөх суурь <span class="sm">${num(low.length)}</span></button>` : ''}${units.map((u, i) => { const ok = u.ks.filter(([k]) => E.mlevel(p, k.id) >= 3).length, cur = u.ks.some(([, j]) => j === Yp.cur); return `<button data-a="unit" data-u="${i}" class="un${cur ? ' now' : ''}"><span class="sm mut">БҮЛЭГ ${num(i + 1)}${cur ? ' <span class="tag now">Одоо</span>' : ''}</span><span>${u.n}</span><span class="mini" role="img" aria-label="${num(ok)} / ${num(u.ks.length)} Чадварлаг+"><i style="width:${ok / u.ks.length * 100}%"></i></span></button>`; }).join('')}</nav></aside>
-  <section class="crs"><h1>${num(p.gr)}-р анги · Математик</h1>${mc.html}<p class="lead">Ахиц <b>${num(gp.pct)}%</b> (Чадварлаг ${num(gp.prof)}, Эзэмшсэн ${num(gp.mast)} / ${num(gp.n)} сэдэв). ${Yp.cur >= 0 ? `Ангидаа одоо «<b>${L[Yp.cur].t}</b>»-ийг үзэж байна.` : 'Хичээлийн жил эхлээгүй байна.'} Аль сэдвээс эхлэхээ өөрөө сонгож болно.</p>
-    <div class="card">${yearLine(p, Yp)}${mlegend()}<p class="sm mut">Чадварлаг+ = Чадварлаг эсвэл Эзэмшсэн.</p></div>
-    ${low.length ? `<div class="card unit" id="u-low"><h2>Нөхөх суурь <span class="tag gap">доод анги</span></h2><p class="sm mut">Оношилгоо эсвэл дадлагаар илэрсэн сул суурь. Эдгээрийг эзэмшвэл ангийнхаа сэдвүүд илүү амар болно.</p>${low.map(k => row(k, null)).join('')}</div>` : ''}
-    ${units.map((u, i) => `<div class="card unit" id="u-${i}"><p class="sm mut" style="margin:0">БҮЛЭГ ${num(i + 1)} · ${u.ch}</p><h2>${u.n} <span class="sm mut">· ${num(u.ks.filter(([k]) => E.mlevel(p, k.id) >= 3).length)} / ${num(u.ks.length)} Чадварлаг+</span></h2>${u.ks.map(([k, j]) => row(k, j)).join('')}</div>`).join('')}
-    ${nx.length && mc.ok >= L.length * .8 ? `<div class="card unit"><h2>${num(p.gr + 1)}-р ангийн сэдэв <span class="tag el">урагшлах</span></h2>${nx.map(k => `<div class="cr">${mi(E.mlevel(p, k.id), k.t)}<span class="t">${k.t}</span><span></span><span></span>${btn(k, E.mlevel(p, k.id))}</div>`).join('')}</div>` : ''}
-    ${el.length ? `<div class="card unit"><h2>Сонгон судлах сэдэв <span class="tag el">заавал биш</span></h2>${el.map(k => `<div class="cr">${mi(E.mlevel(p, k.id), k.t)}<span class="t">${k.t}</span><span></span><span></span>${btn(k, E.mlevel(p, k.id))}</div>`).join('')}</div>` : ''}</section></div>`;
-  act.learn = b => { E.start(p, b.dataset.id); save(); mem.it = null; mem.lesson = null; go('learn'); };
-  act.unit = b => { const t = document.getElementById('u-' + b.dataset.u); t && t.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
-};
+/* ================= АНГИ: one grade page for #path, #map and #grade (redesign spec-final §3.3) =================
+   A student sees their own grade: progress (E.gradeProg), the next step with the one green button, and «Ойлгоё» /
+   «Дасгал» rows per topic. Other roles pick a grade with chips (mem.mapG only, no profile is created) and get each
+   topic's curriculum details instead; a parent also sees the child's levels on the child's grade. The per-topic
+   «Сорилт» of the mockup is left out: the app's challenge mode is not per topic (E.challengeItem picks one).
+   Accordion state lives in mem.gOpen only (spec §7: nothing new is saved). */
+function srcOf(k) { if (k.gr <= 5) return `Шинэчилсэн бага боловсролын хөтөлбөр (БШУ-ны сайдын А/46, 2026; 3–5-р ангид 2027–2028 оны хичээлийн жилээс) · код ${esc(k.c)}. Одоо мөрдөж буй 2019 хөтөлбөрт: ${num(k.c19 || k.gr)}-р анги.`; return `${k.gr <= 9 ? 'Суурь' : 'Бүрэн дунд'} боловсролын математикийн суралцахуйн удирдамж (2019) · зорилт ${esc(k.c)}${k.el ? ' · сонгон судлах' : ''}.`; }
+const gWide = () => { try { return !!matchMedia('(min-width:1024px)').matches; } catch (e) { return false; } };
+const ysq = (lv, now) => `<i class="sq mi ysq l${num(lv)}${now ? ' now' : ''}" aria-hidden="true"></i>`;
+function gradePage() {
+  freeRO(); const r = role(), me = r === 'student' ? pr() : null, kid = r === 'parent' ? pr() : null;
+  const g = me ? me.gr : MP.GRADES.includes(mem.mapG) ? mem.mapG : kid ? kid.gr : 3; if (!me) mem.mapG = g;
+  const p = me || (kid && kid.gr === g ? kid : null); // whose levels are drawn; null = the curriculum only
+  const Yp = MP.Year.plan(g), L = Yp.L, units = unitsOf(L), lv = k => (p ? E.mlevel(p, k.id) : 0), okOf = ks => ks.filter(([k]) => lv(k) >= 3).length;
+  const gp = p ? E.gradeProg(p, g) : null, okN = gp ? gp.prof + gp.mast + gp.dp : 0; // mlevel 3+ = Чадварлаг (ok or diagnosed) or Эзэмшсэн
+  const low = me ? MP.skills.filter(k => k.gr < g && !k.el && (['gap', 'learn'].includes((me.sk[k.id] || {}).st) || me.stack.includes(k.id))).sort((a, b) => a.gr - b.gr || MP.Year.ord(a.id) - MP.Year.ord(b.id)) : [];
+  const el = MP.skills.filter(k => k.el && (me ? k.gr <= g : k.gr === g)), nx = me && okOf(L.map(k => [k])) >= L.length * .8 ? MP.skills.filter(k => !k.el && k.gr === g + 1) : [];
+  const G = [].concat(low.length ? [{ key: 'low', lbl: 'Суурь', n: 'Нөхөх суурь', ks: low.map(k => [k, null]), low: true }] : [],
+    units.map((u, i) => ({ key: String(i), lbl: 'Бүлэг ' + (i + 1), n: u.n, ks: u.ks })),
+    nx.length ? [{ key: 'nx', lbl: 'Урагшлах', n: (g + 1) + '-р ангийн сэдэв', ks: nx.map(k => [k, null]) }] : [],
+    el.length ? [{ key: 'el', lbl: 'Заавал биш', n: 'Сонгон судлах сэдэв', ks: el.map(k => [k, null]) }] : []);
+  const dg = me ? me.diags[me.diags.length - 1] : null, tgt = me ? (me.cur ? MP.sk(me.cur) : dg ? E.nextSteps(me, 1)[0] : null) : null;
+  const nowId = tgt ? tgt.id : Yp.cur >= 0 ? L[Yp.cur].id : null, inG = id => G.find(x => x.ks.some(([k]) => k.id === id));
+  const curG = (nowId && inG(nowId)) || G.find(x => !x.low) || G[0], curKey = curG ? curG.key : '';
+  const GO = mem.gOpen = mem.gOpen || {}, O = GO[r + ':' + g] = GO[r + ':' + g] || {}, wide = gWide(), isOpen = k => (Object.hasOwn(O, k) ? O[k] : wide || k === curKey);
+  // Year grid: one row per unit (the make-up row first), one level mark per topic; each row is one sentence for screen readers.
+  const yrow = x => { const M = x.ks.length, K = okOf(x.ks), say = `${x.lbl.toLowerCase()} ${x.n}: ${p ? `${M} сэдвээс ${K} Чадварлаг эсвэл Эзэмшсэн` : `${M} сэдэв`}`;
+    return `<div class="g-yrow${x.low ? ' low' : ''}" role="img" aria-label="${esc(say)}"><span class="ul" aria-hidden="true">${esc(x.n)}</span><span class="sqs" aria-hidden="true">${x.ks.map(([k]) => ysq(lv(k), k.id === nowId)).join('')}</span></div>`; };
+  const year = `<section class="g-year card" aria-labelledby="g-yh"><h2 id="g-yh">Жилийн зураг</h2>${p ? mlegend() : ''}<div class="g-yrows">${G.filter(x => x.low || /^\d+$/.test(x.key)).map(yrow).join('')}</div><p class="meta">${p ? 'Тэмдэг бүр нэг сэдэв. ' : 'Тэмдэг бүр нэг сэдэв, ангийн хуваарийн дарааллаар. '}${Yp.over ? 'Багш хуваарийг тааруулсан.' : 'Хуваарь ойролцоо.'}</p></section>`;
+  const nextCard = () => { const C = (lbl, h, meta, btn) => `<section class="g-next card" aria-labelledby="g-nx"><p class="lbl">${esc(lbl)}</p><h2 id="g-nx">${esc(h)}</h2>${meta}${btn}</section>`;
+    if (me.dg) return C('Оношилгоо', 'Оношилгоо дуусаагүй байна', '<p class="meta">Зогссон газраасаа үргэлжлүүлнэ.</p>', '<button class="btn pri blk" data-a="go" data-h="diag">Үргэлжлүүлье</button>');
+    if (!dg && !me.cur) return C('Эхлээд', 'Богино оношилгоо', '<p class="meta">Хаанаас эхлэхийг олох 1–2 бодлого. Энэ бол шалгалт биш.</p>', '<button class="btn pri blk" data-a="go" data-h="diag">Оношилгоо эхлэх</button>');
+    if (!tgt) return C('Дараагийнх', 'Ангийнхаа бүх сэдвийг эзэмшлээ!', '<p class="meta">Сорилт эсвэл давтлага хийж болно.</p>', '<button class="btn pri blk" data-a="go" data-h="challenge">Сорилт</button>');
+    const x = inG(tgt.id), l = E.mlevel(me, tgt.id), nd = E.need(me, tgt.id), to = nd.next === 'ok' ? 'Чадварлаг' : MP.LV[nd.next] + ' шат';
+    const say = l >= 3 ? 'Давтаж бататгана.' : nd.next && nd.need ? `${nd.need} бодлогыг өөрөө зөв бодвол ${to} болно.` : 'Хялбар шатнаас эхэлнэ.';
+    return C('Дараагийнх' + (x ? ' · ' + x.lbl : ''), tgt.t, `<p class="g-lv">${mch(me, tgt.id)}</p><p class="meta">${esc(say)}</p>`,
+      `<button class="btn pri blk" data-a="learn" data-id="${esc(tgt.id)}">Үргэлжлүүлье ${ico('right')}</button><button class="btn o blk" data-a="les" data-id="${esc(tgt.id)}">${ico('eye')} Ойлгоё</button>`); };
+  const tagOf = (k, i) => (i == null ? (k.gr !== g ? `<span class="tag gap">${num(k.gr)}-р анги</span>` : k.el ? '<span class="tag el">сонгон</span>' : '')
+    : p && (p.sk[k.id] || {}).st === 'gap' ? '<span class="tag gap">Нөхөх</span>' : i === Yp.cur ? '<span class="tag now">Одоо</span>' : '');
+  const doH = k => { const l = lv(k), nd = E.need(me, k.id); return l >= 3 ? 'Давтах' : nd.next && nd.need && l ? `${nd.need} зөв → ${nd.next === 'ok' ? 'Чадварлаг' : MP.LV[nd.next] + ' шат'}` : 'Хялбар шатнаас'; };
+  const skB = ([k, i]) => { const cur = me && me.cur === k.id;
+    return `<div class="g-sk${cur ? ' now' : ''}"><h3><span class="g-skt">${me ? '' : `<span class="meta">${esc(k.c)}</span> `}${esc(k.t)}</span>${p ? mch(p, k.id) : ''}${tagOf(k, i)}</h3>${me
+      ? `<ul class="g-its"><li><button class="g-it" data-a="les" data-id="${esc(k.id)}"><span class="ty">${ico('eye')}</span><span>Ойлгоё<small>Гол санаа, жишээ</small></span></button></li><li><button class="g-it" data-a="learn" data-id="${esc(k.id)}"${cur ? ' aria-current="step"' : ''}><span class="ty">${ico('learn')}</span><span>Дасгал<small>${esc(doH(k))}</small></span></button></li></ul>`
+      : `<details class="g-more" data-id="${esc(k.id)}"><summary>Хөтөлбөрийн дэлгэрэнгүй</summary><div class="body"></div></details>`}</div>`; };
+  const panel = x => `<details class="g-up${x.key === curKey ? ' cur' : ''}" id="u-${esc(x.key)}" data-u="${esc(x.key)}"${isOpen(x.key) ? ' open' : ''}><summary><span class="g-ut"><span class="lbl">${esc(x.lbl)}</span><h2>${esc(x.n)}</h2><span class="meta">${p ? `${num(okOf(x.ks))} / ${num(x.ks.length)} сэдэв Чадварлаг+` : `${num(x.ks.length)} сэдэв`}</span></span></summary>${x.low ? '<p class="meta g-note">Оношилгоо эсвэл дадлагаар илэрсэн сул суурь. Эдгээрийг эзэмшвэл ангийнхаа сэдвүүд илүү амар болно.</p>' : ''}<div class="g-sks">${x.ks.map(skB).join('')}</div></details>`;
+  const meta = p ? `<b>${num(gp.n)}</b> сэдэв · <b>${num(okN)}</b> нь Чадварлаг эсвэл Эзэмшсэн` : `${num(units.length)} бүлэг · ${num(L.length)} сэдэв. Сэдэв бүрийн «Хөтөлбөрийн дэлгэрэнгүй»: эх сурвалж, Cambridge-ийн харгалзаа, өмнөх мэдлэг, түгээмэл буруу ойлголт, жишээ бодлого.`;
+  app.innerHTML = `<div class="grade"><aside class="g-side" aria-label="Анги ба бүлгүүд"><div class="g-card"><span class="g-badge" aria-hidden="true">${num(g)}</span><div><b>${num(g)}-р анги</b><p class="meta">${num(units.length)} бүлэг · ${num(L.length)} сэдэв</p></div></div>
+    ${me ? '' : `<div class="g-grades" role="group" aria-label="Анги сонгох">${MP.GRADES.map(x => `<button class="chip" aria-pressed="${x === g}" data-a="g" data-g="${num(x)}">${num(x)}<span class="vh">-р анги</span></button>`).join('')}</div>`}
+    <nav class="g-units" aria-label="Бүлгүүд">${G.map(x => `<button class="g-un" data-a="unit" data-u="${esc(x.key)}"${x.key === curKey ? ' aria-current="true"' : ''}><span class="lbl">${esc(x.lbl)}</span><span>${esc(x.n)}</span><small>${p ? `${num(okOf(x.ks))} / ${num(x.ks.length)} Чадварлаг+` : `${num(x.ks.length)} сэдэв`}</small></button>`).join('')}</nav></aside>
+  <div class="g-main"><div class="g-head"><nav class="g-crumb" aria-label="Байршил"><a href="#${esc(HOMEOF[r])}">Нүүр</a>${ico('right')}<span aria-current="page">Анги</span></nav><h1 class="h-page">${num(g)}-р анги · Математик</h1><p class="meta" id="g-meta">${meta}</p></div>
+    <div class="${esc(me ? 'g-top' : 'g-top one')}">${year}${me ? nextCard() : ''}</div><div class="g-ups">${G.map(panel).join('')}</div></div></div>`;
+  act.go = b => go(b.dataset.h);
+  act.g = b => { if (!MP.GRADES.includes(+b.dataset.g)) return; mem.mapG = +b.dataset.g; gradePage(); };
+  act.learn = b => { if (!me) return; E.start(me, b.dataset.id); save(); mem.it = null; mem.lesson = null; go('learn'); };
+  act.les = b => { if (!me || !MP.byId[b.dataset.id]) return; E.start(me, b.dataset.id); save(); mem.it = null; mem.lesson = { id: b.dataset.id, k: null }; go('learn'); };
+  act.unit = b => { const k = b.dataset.u, d = document.getElementById('u-' + k); O[k] = true; if (!d) return; d.open = true; d.dataset.o = '1';
+    let rm = false; try { rm = matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { } if (d.scrollIntoView) d.scrollIntoView({ block: 'start', behavior: rm ? 'auto' : 'smooth' });
+    const s = d.querySelector('summary'); if (s && s.focus) s.focus({ preventScroll: true }); };
+  // Remember what the child opened or closed (the initial 'toggle' of a details rendered open changes nothing).
+  app.querySelectorAll('details.g-up').forEach(d => { d.dataset.o = d.open ? '1' : ''; d.addEventListener('toggle', () => { if (!!d.open === !!d.dataset.o) return; d.dataset.o = d.open ? '1' : ''; O[d.dataset.u] = d.open; }); });
+  bindSv(); app.querySelectorAll('details.g-more').forEach(d => d.addEventListener('toggle', () => { if (!d.open || d.dataset.f) return; d.dataset.f = 1; const k = MP.byId[d.dataset.id]; if (!k) return; const ex = E.bank(k.id, 2)[0];
+    d.querySelector('.body').innerHTML = `<div class="kv"><b>Эх сурвалж</b><span>${srcOf(k)}</span><b>Cambridge</b><span>${esc(MP.camb(k))} (ойролцоо)</span>
+    <b>Өмнөх мэдлэг</b><span>${k.p.length ? k.p.map(q => `${T(q)} <span class="sm mut">(${MP.byId[q] ? num(MP.byId[q].gr) + '-р анги' : ''})</span>`).join('; ') : '—'}</span>
+    <b>Түгээмэл буруу ойлголт</b><span>${misOf(k.id).map(esc).join('<br>') || '—'}</span>
+    <b>Хамгийн жижиг нөхөх алхам</b><span>${k.p[0] ? `«${T(k.p[0])}»-ийн Хялбар түвшин, дараа нь энэ сэдвийн Хялбар түвшин` : 'Энэ сэдвийн Хялбар түвшин, зурагтай жишээ'}</span>
+    <b>Ахих нотолгоо</b><span>Түвшин бүрт тусламжгүй 2 дараалсан зөв (Хялбар → Дунд → Хүнд). 3 алдвал Хялбар түвшин рүү, Хялбар дээр 3 алдвал суурь сэдэв рүү. Давтлага 1, 3, 7, 21 хоногийн дараа.</span>
+    <b>Багшид зөвлөгөө</b><span>${k.tip}</span><b>Бодлогын сан</b><span>${num(MP.PER)} × 3 түвшин</span></div>
+    <p style="margin:14px 0 6px"><b>Жишээ бодлого</b></p><div class="ex-box">${itemHTML(ex, { noAns: true })}<details><summary>Алхамтай бодолт</summary>${sv(ex, k, false)}</details></div>`; }));
+}
+V.path = gradePage;
+V.map = gradePage;
+V.grade = gradePage;
 /* ================= ТАМАГОЧИ ================= */
 const pic = id => ico(IC[id] ? id : 'gift');
 const EXCL = [['head2', 'head3'], ['arm2', 'arm3'], ['body2', 'body3']];
@@ -1080,29 +1133,6 @@ V.month = function () {
     + '<div class="card" style="margin-top:18px"><h3>' + (isP ? 'Эцэг эхэд' : 'Санамж') + '</h3><p>' + (isP ? 'Тоо нь зорилго биш, хүүхдийн хичээл зүтгэлийн толь. Долоо хоног бүр шинээр эхэлнэ. Хамтдаа бага зэрэг бодохыг санал болгоорой.' : 'Зөвхөн зөв бодсон бодлого тоологдоно: таамаглаж яарахаас илүү бодож бодох нь хурдан урагшлуулна. Долоо хоног бүр шинээр эхэлнэ.') + '</p></div>';
 };
 
-/* ================= ХӨТӨЛБӨР ================= */
-function srcOf(k) { if (k.gr <= 5) return `Шинэчилсэн бага боловсролын хөтөлбөр (БШУ-ны сайдын А/46, 2026; 3–5-р ангид 2027–2028 оны хичээлийн жилээс) · код ${k.c}. Одоо мөрдөж буй 2019 хөтөлбөрт: ${k.c19 || k.gr}-р анги.`; return `${k.gr <= 9 ? 'Суурь' : 'Бүрэн дунд'} боловсролын математикийн суралцахуйн удирдамж (2019) · зорилт ${k.c}${k.el ? ' · сонгон судлах' : ''}.`; }
-V.map = function () {
-  freeRO(); const g = mem.mapG || (pr() && role() === 'student' ? pr().gr : 3); mem.mapG = g; const ks = MP.skills.filter(k => k.gr === g);
-  app.innerHTML = `<h1>Хөтөлбөрийн зураглал</h1><p class="lead">Анги бүрийн сэдэв, өмнөх мэдлэг, түгээмэл буруу ойлголт, нөхөх хамгийн жижиг алхам, ахих нотолгоо, эх сурвалж. Cambridge-ийн харгалзаа ойролцоо.</p>
-  <div class="tabs" role="group" aria-label="Анги">${MP.GRADES.map(x => `<button class="chip" aria-pressed="${x === g}" data-a="g" data-g="${x}">${x}-р анги</button>`).join('')}</div>
-  <div class="cards2 mapc">${MP.DKEYS.map(s => { const L = ks.filter(k => MP.dOf(k.s) === s); return L.length ? `<div class="card"><h2>${SN[s]}</h2><button type="button" class="btn sm lt solo-x" data-a="mapAll">Бүх салбарыг харах</button>${L.map(k => `<details data-id="${k.id}"><summary><span class="sm mut">${k.c}</span> ${k.t} ${k.el ? '<span class="tag el">сонгон</span>' : ''}</summary><div class="body"></div></details>`).join('')}</div>` : ''; }).join('')}</div>`;
-  act.g = b => { mem.mapG = +b.dataset.g; V.map(); }; bindSv();
-  // An open topic needs the full width to be readable, so the other strand columns step aside until it is closed.
-  // CSS applies this only while the grid really has several columns (container query on .mapc).
-  const wrap = app.querySelector('.cards2'), solo = () => { if (!wrap || !wrap.classList) return; wrap.classList.toggle('solo', !!wrap.querySelector('details[open]')); wrap.querySelectorAll('.card').forEach(c => c.classList.toggle('on', !!c.querySelector('details[open]'))); };
-  act.mapAll = b => { const c = b.closest('.card'); if (c) c.querySelectorAll('details[open]').forEach(d => { d.open = false; }); solo(); };
-  app.querySelectorAll('details').forEach(d => d.addEventListener('toggle', () => { solo(); if (d.open && d.scrollIntoView) d.scrollIntoView({ block: 'nearest' }); if (!d.open || d.dataset.f) return; d.dataset.f = 1; const k = MP.byId[d.dataset.id]; const ex = E.bank(k.id, 2)[0];
-    d.querySelector('.body').innerHTML = `<div class="kv"><b>Эх сурвалж</b><span>${srcOf(k)}</span><b>Cambridge</b><span>${MP.camb(k)} (ойролцоо)</span>
-    <b>Өмнөх мэдлэг</b><span>${k.p.length ? k.p.map(q => `${T(q)} <span class="sm mut">(${MP.byId[q] ? MP.byId[q].gr + '-р анги' : ''})</span>`).join('; ') : '—'}</span>
-    <b>Түгээмэл буруу ойлголт</b><span>${misOf(k.id).map(esc).join('<br>') || '—'}</span>
-    <b>Хамгийн жижиг нөхөх алхам</b><span>${k.p[0] ? `«${T(k.p[0])}»-ийн Хялбар түвшин, дараа нь энэ сэдвийн Хялбар түвшин` : 'Энэ сэдвийн Хялбар түвшин, зурагтай жишээ'}</span>
-    <b>Ахих нотолгоо</b><span>Түвшин бүрт тусламжгүй 2 дараалсан зөв (Хялбар → Дунд → Хүнд). 3 алдвал Хялбар түвшин рүү, Хялбар дээр 3 алдвал суурь сэдэв рүү. Давтлага 1, 3, 7, 21 хоногийн дараа.</span>
-    <b>Багшид зөвлөгөө</b><span>${k.tip}</span><b>Бодлогын сан</b><span>${MP.PER} × 3 түвшин</span></div>
-    <p style="margin:14px 0 6px"><b>Жишээ бодлого</b></p><div class="ex-box">${itemHTML(ex, { noAns: true })}<details><summary>Алхамтай бодолт</summary>${sv(ex, k, false)}</details></div>
-    ${role() === 'student' ? `<button class="btn o" style="margin-top:12px" data-a="learn" data-id="${k.id}">Энэ сэдвээр дасгал хийх</button>` : ''}`; }));
-  act.learn = b => { E.start(pr(), b.dataset.id); save(); mem.it = null; go('learn'); };
-};
 
 /* ================= САН ================= */
 V.bank = function () {

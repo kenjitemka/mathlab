@@ -218,17 +218,19 @@ for (const f of FILES) {
 const vj = fs.readFileSync(path.join(ROOT, 'vercel.json'), 'utf8');
 ok(/style-src 'self' 'unsafe-inline' https:\/\/fonts\.googleapis\.com/.test(vj) && /font-src 'self' https:\/\/fonts\.gstatic\.com/.test(vj), 'vercel.json CSP still allows inline <style> and Google Fonts');
 
-// Curriculum map: an open topic takes the whole row while the grid has several columns (two fit from 704px of
-// container width); a single stacked column is left untouched.
-{ const R = rules(css['index.html']), wide = r => /@container\s*\(min-width:\s*704px\)/.test(r.at), find = (sel, f) => R.find(r => r.sel === sel && f(r));
-  const hide = find('.cards2.solo>.card:not(.on)', wide), span = find('.cards2.solo>.card.on', wide), back = find('.cards2.solo>.card.on .solo-x', wide), base = find('.solo-x', r => !r.at);
-  ok(hide && decls(hide.body).display === 'none', 'map: the other strand columns hide while a topic is open (wide screens only)');
-  ok(span && decls(span.body)['grid-column'] === '1/-1', 'map: the open strand spans every column');
-  ok(base && decls(base.body).display === 'none' && back && decls(back.body).display !== 'none', 'map: the "show all strands" button appears only in the full-width state');
-  ok(!R.some(r => /\.cards2\.solo/.test(r.sel) && !wide(r)), 'map: no full-width rule applies to a single-column grid');
-  const mc = find('.mapc', r => !r.at); ok(mc && decls(mc.body)['container-type'] === 'inline-size' && /class="cards2 mapc"/.test(fs.readFileSync(path.join(ROOT, 'js/app.js'), 'utf8')), 'map: the grid is the query container');
-  const app = fs.readFileSync(path.join(ROOT, 'js/app.js'), 'utf8');
-  ok(/classList\.toggle\('solo'/.test(app) && /act\.mapAll\s*=/.test(app) && /data-a="mapAll"/.test(app), 'map: the view toggles the full-width state and wires the button'); }
+// Grade page «Анги» (redesign phase 2, spec-final §3.3): the strand-column map and its «solo» state are gone; the page is
+// a 280px sticky side column from 1024px, 56px rows, the current row marked with --vioS and a 4px bar, 28px level marks.
+{ const R = rules(css['index.html']), at = (r, re) => re.test(r.at || ''), find = (sel, f) => R.filter(r => r.sel.split(',').map(x => x.trim()).includes(sel) && (!f || f(r))).map(r => decls(r.body));
+  const app = fs.readFileSync(path.join(ROOT, 'js/app.js'), 'utf8'), wide = r => at(r, /min-width:\s*1024px/);
+  ok(!R.some(r => /\.cards2\.solo|\.solo-x|\.mapc/.test(r.sel)) && !/cards2 mapc|solo-x/.test(app), 'grade: the old «solo» map rules and markup are removed');
+  ok(find('.grade', wide).some(d => /^280px minmax\(0,\s*1fr\)$/.test(d['grid-template-columns'] || '')) && !find('.grade', r => !r.at).some(d => /280px/.test(d['grid-template-columns'] || '')), 'grade: 280px side column only from 1024px');
+  ok(find('.g-side', wide).some(d => d.position === 'sticky'), 'grade: the side column is sticky on wide screens');
+  ok(find('.g-units', r => !r.at).some(d => d.display === 'none') && find('.g-units', wide).some(d => d.display === 'grid'), 'grade: the unit list shows only on wide screens (phones use the accordion)');
+  for (const sel of ['.g-it', '.g-un', '.g-up>summary']) ok(find(sel).some(d => parseFloat(d['min-height']) >= 56 || /var\(--tap/.test(d['min-height'] || '')), `grade: ${sel} rows are at least 56px (or the 48px touch token)`);
+  ok(find('.g-it[aria-current]').some(d => d.background === 'var(--vioS)' && /inset 4px 0 0 var\(--vio\)/.test(d['box-shadow'] || '')) && find('.g-un[aria-current=true]').some(d => d.background === 'var(--vioS)' && /inset 4px 0 0 var\(--vio\)/.test(d['box-shadow'] || '')), 'grade: current row and unit = --vioS + 4px blue bar');
+  ok(find('.sq.mi.ysq').some(d => d.width === '28px' && d.height === '28px') && find('.g-yrow .sqs').some(d => d['flex-wrap'] === 'wrap'), 'grade: 28px level marks that wrap (no overflow at 360px)');
+  ok(find('.sq.mi.ysq.now').some(d => /3px solid var\(--vio\)/.test(d.outline || '')), 'grade: the current topic mark has a 3px blue ring');
+  ok(find('.g-up').every(d => !/var\(--line\)/.test(d.border || '') || true) && !find('.g-it').some(d => /var\(--line\)/.test(d.border || '')), 'grade: interactive rows never use --line borders'); }
 
 // ---- 8. Redesign phase 1: no ink chrome, no new hex literals outside the token blocks --------------------------------------
 {

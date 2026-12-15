@@ -183,7 +183,9 @@ for (const f of fixtures) {
   for (const id of pids) {
     const m = new RegExp('data-p="' + id + '"><b>[\\s\\S]*?<td class="num">(\\d+)% <span').exec(th); const t = m ? +m[1] : null;
     const sd = boot(json, { role: 'student', id, t: H.NOW }, '#home'), sh = view(sd, 'home'), ph = view(sd, 'path');
-    const s1 = (/Ахиц <b>(\d+)%<\/b>/.exec(sh) || [])[1], s2 = (/Ахиц <b>(\d+)%<\/b> \(/.exec(ph) || [])[1];
+    const s1 = (/Ахиц <b>(\d+)%<\/b>/.exec(sh) || [])[1], gq = globalThis.MP.E.gradeProg(globalThis.MP.E.normProf(JSON.parse(JSON.stringify(blob.profs[id])), id)), gm = /id="g-meta"><b>(\d+)<\/b> сэдэв · <b>(\d+)<\/b>/.exec(ph) || [];
+    // The grade page shows no % (redesign spec §1.5): its counts must be E.gradeProg's, then it stands for the same number.
+    const s2 = +gm[1] === gq.n && +gm[2] === gq.prof + gq.mast + gq.dp ? want[id] : null;
     const pd = boot(json, { role: 'parent', id, t: H.NOW }, '#parent'), pp = (/ангийн ахиц: <b>(\d+)%<\/b>/.exec(view(pd, 'parent')) || [])[1];
     const got = [t, s1, s2, pp].map(x => (x == null ? null : +x));
     ok(got.every(x => x === want[id]), `${f}/${id}: grade % teacher/student home/path/parent = ${JSON.stringify(got)}, engine ${want[id]}`); compared++;

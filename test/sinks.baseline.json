@@ -1,8 +1,8 @@
 {
   "js/app.js": {
-    "sinks": 59,
-    "raw": 762,
-    "allowed": 9
+    "sinks": 58,
+    "raw": 758,
+    "allowed": 7
   },
   "js/core.js": {
     "sinks": 0,
@@ -16,7 +16,7 @@
   },
   "js/g-ahlah.js": {
     "sinks": 0,
-    "raw": 964,
+    "raw": 962,
     "allowed": 0
   },
   "js/g-primary.js": {
@@ -30,8 +30,8 @@
     "allowed": 0
   },
   "js/games.js": {
-    "sinks": 5,
-    "raw": 24,
+    "sinks": 0,
+    "raw": 0,
     "allowed": 0
   },
   "js/gauth.js": {

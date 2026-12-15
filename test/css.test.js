@@ -135,7 +135,8 @@ const PAIRS = [
   ['on-vio', 'vio', 4.5, 'selected chip label'], ['vio', 'paper', 4.5, 'link text on cards'], ['vio', 'bg', 4.5, 'link text on page'], ['mut', 'vioS', 4.5, 'meta on the current row'], ['focus', 'vioS', 3, 'focus ring on the current row'], ['vio', 'vioS', 3, 'current-row bar'], ['ink-fix', 'l3', 4.5, 'text on level-3 fill'], ['focus', 'grnS', 3, 'focus ring on green-soft'], ['focus', 'redS', 3, 'focus ring on red-soft'], ['focus', 'bluS', 3, 'focus ring on blue-soft'],
 ];
 const report = [];
-for (const f of FILES) for (const theme of ['light', 'dark']) for (const [fg, bg, min, what] of PAIRS) {
+for (const f of FILES) for (const theme of ['light', 'dark']) for (const [fg, bg, min, what, only] of PAIRS) {
+  if (only && only !== f) continue;
   const a = colour(f, fg, theme), b = colour(f, bg, theme);
   if (!a || !b || !/^#[0-9a-f]{3,6}$/i.test(a) || !/^#[0-9a-f]{3,6}$/i.test(b)) { ok(false, `${f} ${theme}: cannot resolve ${fg}/${bg} (${a}/${b})`); continue; }
   const r = ratio(a, b); if (f === 'index.html') report.push(`${theme.padEnd(5)} ${fg}/${bg} ${r.toFixed(2)}`);

@@ -304,6 +304,12 @@ const adminSess = raw => sealed(raw, { role: 'admin', id: undefined, t: H.NOW, v
   { const b = JSON.parse(CLS); b.cur = 'p1x'; const a = boot(JSON.stringify(b), '#home', { sess: { role: 'student', id: 'p2x', t: H.NOW } });
     ok(a.dbg().st.cur === 'p1x' && a.role() === 'guest', 'an unsealed student session does not move cur'); }
 
+  // Profile (origin/main d46a764): a student who sets or removes their own PIN stays signed in (the session is re-sealed).
+  { const a = boot(CLS, '#home', { sess: sealed(CLS, { role: 'student', id: 'p1x', t: H.NOW }) }); await tick(); ok(a.role() === 'student', 'profile setup: student signed in');
+    a.render('profile'); a.click('pin'); await a.pin(lastDlg(a), '1357'); await a.pin(lastDlg(a), '1357');
+    ok(a.dbg().st.profs.p1x.pin === hash(SALT, '1357') && a.role() === 'student', 'profile: setting my PIN keeps me signed in (' + a.role() + ')');
+    a.click('nopin'); await a.pin(lastDlg(a), '1357'); ok(a.dbg().st.profs.p1x.pin === null && a.role() === 'student', 'profile: removing my PIN keeps me signed in (' + a.role() + ')'); }
+
   console.log(`auth: ${total} assertions, ${bad} failed`);
   process.exit(bad ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

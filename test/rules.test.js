@@ -1,5 +1,6 @@
-// Step 8 engine rules (round-table set): 3-of-6 one-level drop, Чадварлаг / Эзэмшсэн, honest progress %, saved-data
-// migration, rollback to older builds, and simulated learners (old rules vs new rules). Run: node test/rules.test.js
+// Step 8 engine rules after the merge with the item-based levelling (origin/dev_era): 3-of-6 one-level drop, Чадварлаг
+// (st 'ok') / Эзэмшсэн (st 'mast', mixed review only), honest progress %, saved-data migration, rollback to older builds,
+// and simulated learners (old rules vs merged rules). Run: node test/rules.test.js
 'use strict';
 process.env.TZ = 'Asia/Ulaanbaatar';
 const fs = require('fs'), path = require('path'), vm = require('vm'), { spawnSync } = require('child_process');
@@ -23,22 +24,22 @@ function at(lv, gr) { const pr = P(gr); E.start(pr, ID); E.S(pr, ID).lv = lv; re
 { // exact boundary: miss, ok, ok, ok, miss, miss -> the 6th item is the 3rd miss in 6 -> drop
   const pr = at(3), s = E.S(pr, ID); let a; for (const c of 'mooom') a = item(pr, c);
   ok(s.lv === 3 && E.winMiss(s) === 2 && s.w.length === 5, 'window: 2 misses in 5 items, no drop');
-  a = item(pr, 'm'); ok(a.act === 'reset' && a.from === 3 && a.lv === 2 && s.lv === 2, 'window: 3rd miss within the last 6 items drops one level (3 -> 2)'); }
+  a = item(pr, 'm'); ok(a.act === 'down' && a.from === 3 && a.lv === 2 && s.lv === 2, 'window: 3rd miss within the last 6 items drops one level (3 -> 2)'); }
 { // the oldest miss slides out: miss, ok x5, miss, miss -> last 6 = ok x4, miss, miss -> no drop
   const pr = at(3), s = E.S(pr, ID); let a; for (const c of 'mooooomm') a = item(pr, c);
-  ok(a.act !== 'reset' && s.lv === 3 && E.winMiss(s) === 2 && s.w.length === 6, 'window: a miss 7 items back no longer counts'); a = item(pr, 'm');
-  ok(a.act === 'reset' && s.lv === 2, 'window: then a 3rd miss inside the 6 drops'); }
+  ok(a.act !== 'down' && s.lv === 3 && E.winMiss(s) === 2 && s.w.length === 8, 'window: a miss 7 items back no longer counts'); a = item(pr, 'm');
+  ok(a.act === 'down' && s.lv === 2, 'window: then a 3rd miss inside the 6 drops'); }
 { // miss, miss, ok x4, miss: with item 1 it would be 3 misses in 7; the last 6 hold only 2
-  const pr = at(2), s = E.S(pr, ID); let a; for (const c of 'mmoooom') a = item(pr, c); ok(s.lv === 2 && a.act !== 'reset' && E.winMiss(s) === 2, 'window: 3 misses spread over 7 items do not drop'); }
+  const pr = at(2), s = E.S(pr, ID); let a; for (const c of 'mmoooom') a = item(pr, c); ok(s.lv === 2 && a.act !== 'down' && E.winMiss(s) === 2, 'window: 3 misses spread over 7 items do not drop'); }
 { // «Мэдэхгүй» and hints are never misses; one item with 3 wrong answers is one miss
   const pr = at(3), s = E.S(pr, ID); for (let i = 0; i < 4; i++) item(pr, 'i'); ok(E.winMiss(s) === 0 && s.lv === 3, '«Мэдэхгүй» on 4 items: no miss, no drop');
-  for (let i = 0; i < 5; i++) item(pr, 'o'); ok(E.winMiss(s) === 0 && s.lv === 3 && s.w.every(x => x === 0), 'hinted correct answers count as solved, not missed');
+  for (let i = 0; i < 5; i++) item(pr, 'o'); ok(E.winMiss(s) === 0 && s.lv === 3 && s.w.every(x => x === 'a'), 'hinted correct answers count as assisted, not missed');
   const a = play(pr, [W, W, W]); ok(a.act === 'reveal' && E.winMiss(s) === 1 && s.lv === 3, 'one item, three wrong answers = one missed item');
   const b = play(pr, [IDK, W, R]); ok(b.act === 'ok' && E.winMiss(s) === 2, '«Мэдэхгүй» then a wrong answer: the wrong answer makes it a miss'); }
 { // format slips never reach E.answer (MP.check returns {bad}); the window resets on every level change
   const pr = at(1), s = E.S(pr, ID); item(pr, 'm'); ok(s.w.length === 1, 'window has the miss'); let a, n = 0; do { a = item(pr, 'c'); n++; } while (a.act !== 'levelup' && n < 20);
   ok(a.act === 'levelup' && s.lv === 2 && s.w.length === 0 && E.winMiss(s) === 0, 'level up: the window starts empty');
-  for (const c of 'mmm') a = item(pr, c); ok(a.act === 'reset' && s.lv === 1 && s.w.length === 0, 'level down: the window starts empty'); }
+  for (const c of 'mmm') a = item(pr, c); ok(a.act === 'down' && s.lv === 1 && s.w.length === 0, 'level down: the window starts empty'); }
 
 /* 2. One level at a time; the lowest level */
 { const pr = at(3), s = E.S(pr, ID), seen = []; for (let k = 0; k < 3; k++) { let a; for (const c of 'mmm') a = item(pr, c); seen.push([a.from, a.lv, a.down || null]); }
@@ -49,48 +50,23 @@ function at(lv, gr) { const pr = P(gr); E.start(pr, ID); E.S(pr, ID).lv = lv; re
   ok(a.act === 'reset' && s.lv === 1 && (a.stuck || a.down) && s.w.length === 0 && a.offer, 'lowest level: one reset, lesson offered, window restarts: ' + JSON.stringify({ stuck: a.stuck, down: a.down })); }
 { const pr = at(2); let a; for (const c of 'mmm') a = item(pr, c); ok(a.offer === ID && !('lesson' in a), 'the theory lesson is an offer after the drop, not a forced detour'); }
 
-/* 3. Чадварлаг -> Эзэмшсэн, calendar days in Asia/Ulaanbaatar; per grade band: 2 clean items on different templates
-   (grades 3-9), 3 items with 2 clean on different templates (10-12) */
+/* 3. Чадварлаг -> Эзэмшсэн (merged rule): finishing Хүнд makes the skill Чадварлаг (st 'ok', 80 %), its review falls due a
+   day later; a clean review moves the box but only the mixed review (E.challengeFinish) makes it Эзэмшсэн (100 %). */
 const UB = (y, mo, d, h, mi) => Date.UTC(y, mo - 1, d, h - 8, mi || 0); // Ulaanbaatar wall time -> epoch
-function toProf(t, gr) { clock.t = t; const pr = at(3, gr); let a, n = 0; do { a = item(pr, 'c'); n++; } while (a.act !== 'mastered' && n < 20); return { pr, a, s: E.S(pr, ID) }; }
-// One review item; lv/ix pick the template (level 2 and level 3 items never share a template).
+function toProf(t, gr) { clock.t = t; const pr = at(3, gr); let a, n = 0; do { a = item(pr, 'c'); n++; } while (a.act !== 'proficient' && n < 20); return { pr, a, s: E.S(pr, ID) }; }
 function review(pr, t, seq, help, lv, ix) { clock.t = t; const p = Object.assign({}, E.bank(ID, lv || 3)[ix || 0], { mode: 'review' }); const x = it(p, help); let a; for (const r of seq) { a = E.answer(pr, x, r); if (a.act !== 'hint') break; } return a; }
-const pass2 = (pr, t) => [review(pr, t, CLEAN, 0, 3), review(pr, t + 60000, CLEAN, 0, 2)];
 { const { pr, a, s } = toProf(UB(2026, 9, 14, 23, 50));
-  ok(a.act === 'mastered' && s.st === 'mast' && s.rv === 0 && E.isProf(pr, ID) && !E.isMast(pr, ID) && E.mlevel(pr, ID) === 3 && E.mpct(pr, ID) === 80, 'level 3 completed -> Чадварлаг (st mast, rv 0), 80%');
+  ok(a.act === 'proficient' && s.st === 'ok' && s.okT === clock.t && E.isProf(pr, ID) && !E.isMast(pr, ID) && E.mlevel(pr, ID) === 3 && E.mpct(pr, ID) === 80, 'level 3 completed -> Чадварлаг (st ok), 80%');
   ok(s.due === UB(2026, 9, 15, 23, 50) && E.okSt(s.st), 'Чадварлаг unlocks dependents and its review is due one day later');
-  const b = review(pr, UB(2026, 9, 14, 23, 58), CLEAN); ok(b.proven === false && !b.more && E.isProf(pr, ID), 'a clean review on the same Ulaanbaatar day does not start the check');
-  const c = review(pr, UB(2026, 9, 15, 0, 10), CLEAN, 0, 3); ok(c.proven === false && c.more === 1 && E.isProf(pr, ID) && E.due(pr).includes(ID), 'grade 7, next Ulaanbaatar day: one clean item is not enough, the skill stays due for a second');
-  const d = review(pr, UB(2026, 9, 15, 0, 12), CLEAN, 0, 2); ok(d.proven === true && E.isMast(pr, ID) && E.mlevel(pr, ID) === 4 && E.mpct(pr, ID) === 100 && !E.due(pr).includes(ID), 'a second clean item on another template: Эзэмшсэн'); }
-{ const { pr } = toProf(UB(2026, 9, 14, 10)); const a1 = review(pr, UB(2026, 9, 15, 10), CLEAN, 0, 3, 0), a2 = review(pr, UB(2026, 9, 15, 11), CLEAN, 0, 3, 0);
-  ok(a1.more === 1 && !a2.proven && !E.isMast(pr, ID) && !E.due(pr).includes(ID), 'two clean items on the SAME template: no proof, the check closes, next review as scheduled'); }
-{ // 00:30 UB = 16:30 UTC the day before: UTC days differ, Ulaanbaatar days do not
-  const { pr } = toProf(UB(2026, 9, 14, 0, 30)); const b = pass2(pr, UB(2026, 9, 14, 23, 30));
-  ok(!b[1].proven && !E.isMast(pr, ID), 'midnight in UTC is not a new day: 00:30 -> 23:30 Ulaanbaatar is the same day');
-  const c = pass2(pr, UB(2026, 9, 15, 0, 5)); ok(c[1].proven && E.isMast(pr, ID), 'the next Ulaanbaatar day counts'); }
-{ const { pr } = toProf(UB(2026, 9, 14, 10)); const b = review(pr, UB(2026, 9, 16, 10), [W, R]); ok(b.act === 'ok' && !b.proven && E.isProf(pr, ID), 'a review fixed after a hint keeps Чадварлаг (not Эзэмшсэн)'); }
-{ const { pr } = toProf(UB(2026, 9, 14, 10), 3); const b = pass2(pr, UB(2026, 9, 15, 10)); ok(b[0].more === 1 && b[1].proven, 'grade 3: review item + a second item on a different template'); }
-{ // grades 10-12: 3 mixed items, 2 clean pass; one missed item is tolerated, two are a failed review
-  const { pr, s } = toProf(UB(2026, 9, 14, 10), 11); const t = UB(2026, 9, 15, 10);
-  const a = review(pr, t, CLEAN, 0, 3), b = review(pr, t + 1, [W, W], 0, 2, 1), c = review(pr, t + 2, CLEAN, 0, 2, 2);
-  ok(a.more === 2 - 1 && b.act === 'reveal' && !b.relearn && s.st === 'mast' && c.proven && E.isMast(pr, ID), 'grade 11: clean, missed, clean -> Эзэмшсэн');
-  const q = toProf(UB(2026, 9, 14, 10), 11), t2 = UB(2026, 9, 15, 10); review(q.pr, t2, [W, W], 0, 3); const f = review(q.pr, t2 + 1, [W, W], 0, 2);
-  ok(f.relearn && q.s.st === 'learn' && q.s.lv === 2, 'grade 11: two missed items -> failed review');
-  const w = toProf(UB(2026, 9, 14, 10), 11), t3 = UB(2026, 9, 15, 10), m1 = review(w.pr, t3, [W, W], 0, 3), m2 = review(w.pr, t3 + 1, CLEAN, 0, 3, 1), m3 = review(w.pr, t3 + 2, CLEAN, 0, 2, 2);
-  ok(!m1.relearn && m3.proven && E.isMast(w.pr, ID), 'grade 11: missed, clean, clean -> Эзэмшсэн (the first item may be the miss)');
-  const v = toProf(UB(2026, 9, 14, 10), 7); const f7 = review(v.pr, UB(2026, 9, 15, 10), [W, W]); ok(f7.relearn, 'grade 7: one missed review item is a failed review'); }
-{ // failed delayed review: Medium, one box back, then 3 clean Medium items -> Чадварлаг again (not the whole ladder)
-  const { pr, s } = toProf(UB(2026, 9, 14, 10)); pass2(pr, UB(2026, 9, 15, 10)); review(pr, UB(2026, 9, 18, 10), CLEAN); const box = s.box;
-  ok(E.isMast(pr, ID) && box === 2, 'proof then one more clean review: Эзэмшсэн, box 2');
-  const f = review(pr, UB(2026, 9, 25, 10), [W, W]); ok(f.act === 'reveal' && f.relearn && s.st === 'learn' && s.lv === 2 && s.rl === 3 && s.box === box - 1 && E.mpct(pr, ID) === 53 && E.mlabel(pr, ID) === 'Сэргээж байна', 'failed review -> practice at Medium, one box back, shown 53% «Сэргээж байна» (not 0)');
-  pr.cur = ID; let a, n = 0; do { a = item(pr, 'c'); n++; } while (a.act !== 'mastered' && n < 30);
-  ok(a.act === 'mastered' && a.relearned && n === 3 && s.lv === 3 && E.isProf(pr, ID) && !E.isMast(pr, ID), 'regained after exactly 3 clean Medium items: Чадварлаг again (n=' + n + ')'); }
-{ // re-practising a skill that is already Эзэмшсэн / legacy (path «Давтах») never lowers it (CTO #1)
-  const { pr, s } = toProf(UB(2026, 9, 14, 10)); pass2(pr, UB(2026, 9, 15, 10)); const g0 = E.gradePct(pr), keep = JSON.stringify([s.mast, s.rv, s.due, s.box]);
-  clock.t = UB(2026, 9, 16, 10); E.start(pr, ID); let a, n = 0; do { a = item(pr, 'c'); n++; } while (a.act !== 'mastered' && n < 20);
-  ok(a.again && a.kept === 'mast' && E.isMast(pr, ID) && E.gradePct(pr) === g0 && JSON.stringify([s.mast, s.rv, s.due, s.box]) === keep, 'Эзэмшсэн + E.start + clean items: still Эзэмшсэн, same % and review date');
-  const q = P(7); q.sk[ID] = { st: 'mast', lv: 3, run: 0, err: 0, n: 9, ok: 9, fails: 0, box: 2, due: clock.t + 5 * DAY, k: {}, mast: clock.t - 20 * DAY, pk: 0.97, nl: 0 }; const q0 = E.gradePct(q);
-  E.start(q, ID); n = 0; do { a = item(q, 'c'); n++; } while (a.act !== 'mastered' && n < 20); ok(a.again && E.isMast(q, ID) && E.gradePct(q) === q0 && q.sk[ID].lg === 1, 'legacy-proof skill + E.start + clean items: still Эзэмшсэн, same %'); }
+  const b = review(pr, UB(2026, 9, 16, 10), CLEAN); ok(b.act === 'ok' && b.review && s.box === 1 && E.isProf(pr, ID) && E.mpct(pr, ID) === 80, 'a clean review moves the box, the skill stays Чадварлаг');
+  const q = P(7), ids = MP.Year.list(7).filter(k => E.bank(k.id, 3).length >= 2).slice(0, 3).map(k => k.id); clock.t = UB(2026, 9, 20, 10);
+  ids.forEach(id => Object.assign(E.S(q, id), { st: 'ok', lv: 3, box: 0, due: clock.t + DAY, okT: clock.t - 2 * DAY, n: 9 })); const g0 = E.gradePct(q);
+  E.challengeItems(q).forEach(x => E.answer(q, it(x), R)); const res = E.challengeFinish(q);
+  ok(res.length === 3 && ids.every(id => E.isMast(q, id) && E.mpct(q, id) === 100) && E.gradePct(q) > g0, 'mixed review 2/2 -> Эзэмшсэн, 100%, grade % rises'); }
+{ // re-practising a skill that is already Эзэмшсэн / Чадварлаг (path «Давтах») never lowers it (CTO #1)
+  for (const st0 of ['mast', 'ok']) { clock.t = UB(2026, 9, 16, 10); const pr = P(7); pr.sk[ID] = { st: st0, lv: 3, run: 0, err: 0, n: 9, ok: 9, fails: 0, box: 2, due: clock.t + 5 * DAY, k: {}, mast: clock.t - 20 * DAY, pk: 0.97, nl: 0, okT: clock.t - 9 * DAY };
+    const s = pr.sk[ID], g0 = E.gradePct(pr), keep = JSON.stringify([s.st, s.mast, s.okT, s.due, s.box]); E.start(pr, ID); let a, n = 0; do { a = item(pr, 'c'); n++; } while (a.act !== 'proficient' && n < 20);
+    ok(a.again && a.kept === st0 && E.gradePct(pr) === g0 && JSON.stringify([s.st, s.mast, s.okT, s.due, s.box]) === keep, st0 + ' + E.start + clean items: same state, same %, same review date'); } }
 
 /* 4. Honest progress weights */
 { const pr = P(7), L = MP.Year.list(7); ok(E.gradePct(pr) === 0, 'new child: 0%');
@@ -108,62 +84,62 @@ const pass2 = (pr, t) => [review(pr, t, CLEAN, 0, 3), review(pr, t + 60000, CLEA
   const pr = at(1, 7); E.S(pr, ID).hi = 3; let a, n = 0, got = null; for (; n < 60 && !got; n++) { a = play(pr, [IDK, R]); if (a.open) got = a; }
   ok(got && n === 40 && got.stuck && pr.flags.some(f => f.why === 'Тусламж хэрэгтэй') && (got.down ? pr.cur === got.down && got.open === got.down : got.open === ID), 'stuck rule fires at item 40: ' + JSON.stringify(got && { down: got.down, open: got.open }));
   const q = at(2); let b = null; for (let i = 0; i < 39; i++) { const r = i % 2 ? play(q, CLEAN) : play(q, [IDK, R]); if (r.open) b = r; } ok(!b, 'a learner who gains a new best level is never stopped by the 40-item rule before item 40'); }
-{ // normSk: rv from the future or absurd is no proof (CTO #3)
-  const mk = rv => { const p = P(7); p.sk[ID] = { st: 'mast', lv: 3, run: 0, err: 0, n: 9, ok: 9, fails: 0, box: 0, due: Date.now() + DAY, k: {}, mast: Date.now() - DAY, pk: 0.9, nl: 0, rv }; E.normProf(p, p.id); return p; };
-  ok(!E.isMast(mk(1e300), ID) && mk(1e300).sk[ID].rv === 1e300, 'rv = 1e300 is not Эзэмшсэн (checked on read, nothing written on load)'); ok(!E.isMast(mk(Date.now() + 3 * DAY), ID), 'rv three days ahead -> not Эзэмшсэн');
-  ok(E.isMast(mk(Date.now() - 1000), ID), 'a real rv just before now stays'); }
-{ // diagnosed skills: one lighter review item, 0.8 until it passes; an older diagnosis keeps 100 %
+{ // saved by the unreleased Step 8 build: Чадварлаг was st 'mast' + rv 0; it is read as 'ok' (counted as a repair)
+  const p = P(7), fx = { n: 0 }; p.sk[ID] = { st: 'mast', lv: 3, run: 0, err: 0, n: 9, ok: 9, fails: 0, box: 0, due: Date.now() + DAY, k: {}, mast: Date.now() - DAY, pk: 0.9, nl: 0, rv: 0, w: [1, 0] };
+  p.sk.g7_lin = { st: 'mast', lv: 3, run: 0, err: 0, n: 9, ok: 9, fails: 0, box: 1, due: Date.now() + DAY, k: {}, mast: Date.now() - 3 * DAY, pk: 0.9, nl: 0, rv: Date.now() - DAY };
+  p.sk.g7_pow = { st: 'mast', lv: 3, run: 0, err: 0, n: 9, ok: 9, fails: 0, box: 0, due: Date.now() + DAY, k: {}, mast: Date.now() - 3 * DAY, pk: 0.9, nl: 0, rv: 0, lg: 1 };
+  E.normProf(p, p.id, fx); const s = p.sk[ID];
+  ok(s.st === 'ok' && s.okT === s.mast && !('rv' in s) && E.mpct(p, ID) === 80 && JSON.stringify(s.w) === '["x","a"]' && fx.n === 2, 'Step 8 Чадварлаг (mast, rv 0) -> ok; 0/1 window -> a/x');
+  ok(p.sk.g7_lin.st === 'mast' && p.sk.g7_pow.st === 'mast', 'Step 8 Эзэмшсэн (rv > mast) and legacy (lg 1) stay Эзэмшсэн'); }
+{ // diagnosed skills: 0.8 until proven, an older diagnosis keeps 100 %; they are not in the daily review, they enter the mixed review
   const pr = P(7); pr.sk.g7_lin = { st: 'dp', lv: 1, run: 0, err: 0, n: 0, ok: 0, fails: 0, box: 0, due: 0, k: {}, mast: 0, pk: 0.3, nl: 0, dv: 1 }; pr.sk.g7_pow = { st: 'dp', lv: 1, run: 0, err: 0, n: 0, ok: 0, fails: 0, box: 0, due: 0, k: {}, mast: 0, pk: 0.3, nl: 0 };
   ok(E.mpct(pr, 'g7_lin') === 80 && E.mpct(pr, 'g7_pow') === 100, 'new diagnosis 80%, diagnosis saved by an older build 100%');
-  const due = E.due(pr); ok(due.includes('g7_lin') && due.includes('g7_pow'), 'diagnosed skills are due for review');
-  const x = E.item(pr, 'review'); ok(x && x.lv === 2, 'their review item is a lighter Medium item');
-  const a = E.answer(pr, it(x), R); ok(a.proven && a.dp && E.isMast(pr, x.id) && E.mpct(pr, x.id) === 100 && !E.due(pr).includes(x.id), 'a clean pass makes it Эзэмшсэн (100%)'); }
+  ok(E.due(pr).length === 0 && E.challengeAvail(pr).have === 2, 'diagnosed skills are not daily reviews; they count toward the mixed review'); }
 { // grades 3-4 open the worked example by themselves after a drop; 5-12 offer it
-  const a3 = (() => { const pr = P(3), id = MP.Year.list(3)[4].id; E.start(pr, id); E.S(pr, id).lv = 2; let a; for (const c of 'mmm') { const x = it(E.item(pr)); a = E.answer(pr, x, W); E.answer(pr, x, R); } return a; })();
-  const a5 = (() => { const pr = P(5), id = MP.Year.list(5)[4].id; E.start(pr, id); E.S(pr, id).lv = 2; let a; for (const c of 'mmm') { const x = it(E.item(pr)); a = E.answer(pr, x, W); E.answer(pr, x, R); } return a; })();
-  ok(a3.act === 'reset' && a3.auto === true && a5.act === 'reset' && a5.auto === false, 'drop: auto-open for grade 3, offer for grade 5');
-  const src = fs.readFileSync(path.join(H.JS, 'app.js'), 'utf8'); ok(/a\.act === 'reset' && a\.auto\)+ mem\.lesson = L0/.test(src) && /data-a="lend">Өөрөө бодъё</.test(src), 'app: auto drops open the lesson, which shows a visible «Өөрөө бодъё» button');
-  ok(/a\.lv === 2 \? 'Дунд түвшний/.test(src), 'app: the drop message names the target level (Hard -> Medium is not «Хялбар хувилбараас»)'); }
+  const a3 = (() => { const pr = P(3), id = MP.Year.list(3)[4].id; E.start(pr, id); E.S(pr, id).lv = 2; let a; for (const c of 'mmm') { const x = it(E.item(pr)); E.answer(pr, x, W); a = E.answer(pr, x, R); } return a; })();
+  const a5 = (() => { const pr = P(5), id = MP.Year.list(5)[4].id; E.start(pr, id); E.S(pr, id).lv = 2; let a; for (const c of 'mmm') { const x = it(E.item(pr)); E.answer(pr, x, W); a = E.answer(pr, x, R); } return a; })();
+  ok(a3.act === 'down' && a3.auto === true && a5.act === 'down' && a5.auto === false, 'drop: auto-open for grade 3, offer for grade 5');
+  const src = fs.readFileSync(path.join(H.JS, 'app.js'), 'utf8'); ok(/\(a\.act === 'reset' \|\| a\.act === 'down'\) && a\.auto\)+ mem\.lesson = L0/.test(src) && /data-a="lend">Өөрөө бодъё</.test(src), 'app: auto drops open the lesson, which shows a visible «Өөрөө бодъё» button');
+  ok(/a\.lv === 2 \? 'Дунд шатны/.test(src), 'app: the drop message names the target level (Hard -> Medium is not «Хялбар хувилбараас»)'); }
 { // review cap: 6 a day, backlog spread, most overdue first; a learner back after 14 days with 15 due skills
   const t0 = UB(2026, 10, 1, 9); clock.t = t0; const pr = P(7), ids = MP.Year.list(7).slice(0, 15).map(k => k.id);
   ids.forEach((id, i) => { pr.sk[id] = { st: 'mast', lv: 3, run: 0, err: 0, n: 9, ok: 9, fails: 0, box: 2, due: t0 - (15 - i) * DAY, k: {}, mast: t0 - 40 * DAY, pk: 0.9, nl: 0, rv: t0 - 30 * DAY }; });
   const days = []; for (let d = 0; d < 4; d++) { clock.t = t0 + d * DAY; let n = 0, x; const first = E.due(pr)[0]; while ((x = E.item(pr, 'review')) && n < 20) { E.answer(pr, it(x), R); n++; } days.push([n, first]); }
   ok(JSON.stringify(days.map(d => d[0])) === '[6,6,3,0]', 'after 14 days away: 6, 6, 3 reviews on the next days (' + JSON.stringify(days.map(d => d[0])) + ')');
   ok(days[0][1] === ids[0], 'the most overdue skill comes first'); }
-{ // proofOf reads compacted rows through a per-profile index (CTO #4)
+{ // grade % stays fast on big profiles (CTO #4)
   const big = []; for (let j = 0; j < 30; j++) { const pr = P(7); pr.logAgg = {}; for (let i = 0; i < 4000; i++) pr.logAgg[(UB(2025, 1, 1, 0) + i * DAY) + '|g7_x' + (i % 50) + '|l'] = [1, 1, 0, 0, 0, 0, 1, 1, 100, {}];
     MP.Year.list(7).forEach(k => { pr.sk[k.id] = { st: 'mast', lv: 3, run: 0, err: 0, n: 9, ok: 9, fails: 0, box: 0, due: 0, k: {}, mast: UB(2026, 1, 1, 0), pk: 0.9, nl: 0 }; }); big.push(pr); }
   const t = process.hrtime.bigint(); big.forEach(pr => E.gradePct(pr)); const ms = Number(process.hrtime.bigint() - t) / 1e6; ok(ms < 400, '30 profiles x 4000 compacted rows: grade % in ' + ms.toFixed(0) + ' ms'); }
 
 /* 4c. Follow-up (CTO re-review) */
-{ // #1 device clock set back: a saved proof survives loads at -400 days and +5 days
-  const { pr } = toProf(UB(2026, 9, 14, 10)); pass2(pr, UB(2026, 9, 15, 10)); const st = E.fresh(); st.profs[pr.id] = pr; st.cur = pr.id; E.save(st);
+{ // #1 device clock set back: a saved Эзэмшсэн survives loads at -400 days and +5 days
+  clock.t = UB(2026, 9, 15, 10); const pr = P(7); pr.sk[ID] = { st: 'mast', lv: 3, run: 0, err: 0, n: 9, ok: 9, fails: 0, box: 1, due: clock.t + 3 * DAY, k: {}, mast: clock.t, pk: 0.9, nl: 0 };
+  const st = E.fresh(); st.profs[pr.id] = pr; st.cur = pr.id; E.save(st);
   const T = clock.t; clock.t = T - 400 * DAY; let a = E.load(); ok(E.isMast(a.profs[pr.id], ID) && E.mpct(a.profs[pr.id], ID) === 100, 'clock 400 days back: still Эзэмшсэн'); E.save(a);
   clock.t = T + 5 * DAY; a = E.load(); ok(E.isMast(a.profs[pr.id], ID) && E.mpct(a.profs[pr.id], ID) === 100, 'then 5 days ahead: still Эзэмшсэн'); clock.t = T; }
 { // #2 practising a diagnosed skill keeps its credit until it drops to Easy
   const mk = dv => { const pr = P(7); pr.sk[ID] = Object.assign({ st: 'dp', lv: 1, run: 0, err: 0, n: 1, ok: 1, fails: 0, box: 0, due: Date.now() + DAY, k: {}, mast: 0, pk: 0.3, nl: 0 }, dv ? { dv: 1 } : {}); return pr; };
   for (const dv of [1, 0]) { const pr = mk(dv), g0 = E.gradePct(pr), m0 = E.mpct(pr, ID); E.start(pr, ID); item(pr, 'c'); ok(E.gradePct(pr) === g0 && E.mpct(pr, ID) === m0 && pr.sk[ID].st === 'dp', `dp${dv ? ' (dv:1)' : ' (legacy)'}: E.start and practice keep ${m0}%`);
     for (const c of 'mmm') item(pr, c); ok(pr.sk[ID].st === 'learn', `dp${dv ? ' (dv:1)' : ' (legacy)'}: 3 of 6 missed at Easy -> practice credit only`); }
-  const pr = mk(0); E.start(pr, ID); let a, n = 0; do { a = item(pr, 'c'); n++; } while (a.act !== 'mastered' && n < 20); ok(a.act === 'mastered' && E.mpct(pr, ID) === 100, 'legacy dp practised to Чадварлаг keeps 100%'); }
+  const pr = mk(0); E.start(pr, ID); let a, n = 0; do { a = item(pr, 'c'); n++; } while (a.act !== 'proficient' && n < 20); ok(a.act === 'proficient' && E.isProf(pr, ID) && E.mpct(pr, ID) === 100, 'legacy dp practised to Чадварлаг keeps 100%'); }
 { // #3 + #6 a diagnosis: review due the next day, only the current grade's dp skills are queued
   clock.t = UB(2026, 10, 5, 10); const pr = E.newProf('D', 4, []); let q = E.diagStart(pr), n = 0; while (q && n++ < 300) { E.diagAnswer(pr, q, { ok: true }, 20000); q = E.diagNext(pr); } E.diagFinish(pr);
   const dps = Object.keys(pr.sk).filter(id => pr.sk[id].st === 'dp'), low = dps.filter(id => MP.byId[id].gr < 4), cur = dps.filter(id => MP.byId[id].gr === 4);
   ok(dps.length && dps.every(id => pr.sk[id].dv === 1), 'every dp written by the diagnosis carries dv:1 (' + dps.length + ', lower grades ' + low.length + ')');
   ok(E.due(pr).length === 0 && !E.item(pr, 'review'), 'no review on the diagnosis day');
-  clock.t += DAY; const due = E.dueAll(pr); ok(cur.length > 0 && (due.length && due.every(id => MP.byId[id].gr === 4)), 'next day: only grade-4 dp skills are due (' + due.length + ')');
-  if (cur.length) { const x = E.item(pr, 'review'), r = E.answer(pr, it(x), R); ok(r.proven && E.isMast(pr, x.id), 'next day: a clean review makes it Эзэмшсэн'); } }
+  clock.t += DAY; ok(E.due(pr).length === 0 && cur.length > 0 && E.challengeAvail(pr).ok, 'next day: diagnosed skills unlock the mixed review (the only path to Эзэмшсэн)'); }
 { // #4 the stronger help flag is never overwritten
   const pr = P(3), id = 'g3_place'; E.start(pr, id); E.S(pr, id).hi = 3; for (let i = 0; i < 46; i++) play(pr, [IDK, R]); const f = pr.flags.find(x => x.id === id && !x.done) || pr.flags.find(x => x.why === 'Тусламж хэрэгтэй');
   ok(f && f.why === 'Тусламж хэрэгтэй', 'after 46 items the open flag still says «Тусламж хэрэгтэй» (' + (f && f.why) + ')'); }
-{ // lows: rolling 20-hour cap (no 12 reviews around midnight); rs.ok bounded; import cannot fake legacy
+{ // lows: rolling 20-hour cap (no 12 reviews around midnight)
   const t0 = UB(2026, 10, 1, 23, 0); clock.t = t0; const pr = P(7), ids = MP.Year.list(7).slice(0, 14).map(k => k.id);
   ids.forEach(id => { pr.sk[id] = { st: 'mast', lv: 3, run: 0, err: 0, n: 9, ok: 9, fails: 0, box: 2, due: t0 - 3 * DAY, k: {}, mast: t0 - 40 * DAY, pk: 0.9, nl: 0, rv: t0 - 30 * DAY }; });
   let n = 0, x; while ((x = E.item(pr, 'review')) && n < 20) { E.answer(pr, it(x), R); n++; } clock.t = t0 + 2 * HR; let m = 0; while ((x = E.item(pr, 'review')) && m < 20) { E.answer(pr, it(x), R); m++; }
   ok(n === 6 && m === 0, 'review cap: 6 at 23:00, none at 01:00 the next calendar day (' + n + ', ' + m + ')'); clock.t = t0 + 21 * HR; ok(E.due(pr).length === 6, 'after 20 hours the next 6 come due');
-  const s = { st: 'mast', lv: 3, mast: E.RULES.s8 + DAY, box: 0, due: 0, k: {}, lg: 1 }, old = { st: 'mast', lv: 3, mast: E.RULES.s8 - 30 * DAY, box: 0, due: 0, k: {} }, p = { sk: { a: s, b: old } }; E.importSk(p);
-  ok(s.rv === 0 && !('lg' in s) && !('rv' in old), 'import: a post-Step-8 mast without rv / with lg is not legacy; a genuine legacy skill is untouched'); }
+}
 
-/* 5. Saved data: legacy 'mast' -> Чадварлаг / Эзэмшсэн (lazy, byte for byte on load) */
+/* 5. Saved data: older builds' states keep their meaning and weight (byte for byte on load) */
 // Old-rule per-skill percentage (HEAD before Step 8), to show the re-labelling per fixture.
 const oldPct = s => !s ? 0 : (s.st === 'mast' || s.st === 'dp' || s.st === 'ok') ? 100 : Math.round(((s.lv - 1) + Math.min(1, (s.pk || 0.3) / 0.95)) / 3 * 100);
 const stage = (pr, id) => { const s = pr.sk[id]; return E.isMast(pr, id) ? 'Эзэмшсэн' : E.isProf(pr, id) ? 'Чадварлаг' : s.st === 'dp' ? 'оношилгоогоор' : s.st; };
@@ -177,9 +153,7 @@ for (const f of fixtures) {
     const before = (src.profs || {})[pid] || {}; let oldG = 0, n = 0;
     for (const id of Object.keys(pr.sk)) {
       const s = pr.sk[id], k = s.st + ' -> ' + stage(pr, id); map[k] = (map[k] || 0) + 1;
-      if (s.st === 'mast') { ok(E.okSt(s.st) && (E.isMast(pr, id) || E.isProf(pr, id)), `${f}/${pid}/${id}: an old 'mast' keeps its unlock and is Чадварлаг or Эзэмшсэн`);
-        const hasProof = (pr.log || []).some(l => l.id === id && l.m === 'r' && l.ok && E.ubDay(l.t) > E.ubDay(s.mast)) || s.box >= 1;
-        ok(E.isMast(pr, id) === hasProof, `${f}/${pid}/${id}: Эзэмшсэн exactly when its history proves a later-day review (box ${s.box})`); }
+      if (s.st === 'mast') ok(E.okSt(s.st) && E.isMast(pr, id), `${f}/${pid}/${id}: an old 'mast' keeps its unlock and stays Эзэмшсэн`);
       const b = (before.sk || {})[id]; if (b && typeof b === 'object') ok(b.st === s.st, `${f}/${pid}/${id}: stored st unchanged (${b.st})`);
       if (s.st === 'mast' || s.st === 'dp' || s.st === 'ok') ok(E.mpct(pr, id) === oldPct(s), `${f}/${pid}/${id}: grandfathered ${s.st} keeps ${oldPct(s)}% (got ${E.mpct(pr, id)})`);
       else ok(E.mpct(pr, id) <= oldPct(s), `${f}/${pid}/${id}: ${s.st} never rises without new work`);
@@ -193,20 +167,6 @@ for (const f of fixtures) {
   console.log(`migration ${f}: ` + JSON.stringify(map));
 }
 console.log('grade % old -> new per profile: ' + table.map(r => `${r[0]}/${r[1]} ${r[2]}->${r[3]}`).join(', '));
-{ // constructed legacy histories
-  const base = UB(2026, 9, 1, 10), mk = (s, log) => { const pr = P(7); pr.sk[ID] = Object.assign({ st: 'mast', lv: 3, run: 0, err: 0, n: 9, ok: 9, fails: 0, box: 0, due: base + DAY, k: {}, mast: base, pk: 0.97, nl: 0 }, s); pr.log = log || []; return pr; };
-  ok(E.isMast(mk({}, [{ t: base + 30 * HR, id: ID, m: 'r', ok: true }]), ID), 'legacy: a correct review logged on a later day -> Эзэмшсэн');
-  ok(!E.isMast(mk({}, [{ t: base + 2 * HR, id: ID, m: 'r', ok: true }]), ID), 'legacy: a correct review the same day -> Чадварлаг');
-  ok(!E.isMast(mk({}, [{ t: base + 30 * HR, id: ID, m: 'r', ok: false }]), ID), 'legacy: only a failed review -> Чадварлаг');
-  ok(E.isMast(mk({ box: 2, due: base + 10 * DAY }), ID), 'legacy: box 2 without log (compacted away) -> Эзэмшсэн');
-  ok(!E.isMast(mk({ box: 0 }), ID) && E.isProf(mk({ box: 0 }), ID), 'legacy: box 0 without log -> Чадварлаг, review still due');
-  const pa = mk({}); pa.logAgg = { [E.dayStart(base + 2 * DAY) + '|' + ID + '|r']: [1, 1, 0, 0, 0, 0, 1, 1, 9000, {}] }; ok(E.isMast(pa, ID), 'legacy: a compacted correct-review row two days later -> Эзэмшсэн');
-  const pb = mk({}, [{ t: base + 30 * HR, id: ID, m: 'r', ok: true }]), j = JSON.stringify(pb); E.normProf(pb, pb.id); ok(JSON.stringify(pb) === j && !('rv' in pb.sk[ID]), 'legacy: normProf writes nothing (migration is read-time)');
-  ok(E.mpct(mk({ box: 0 }), ID) === 100 && E.isLegacy(mk({ box: 0 }), ID), 'legacy Чадварлаг is grandfathered at 100%');
-  clock.t = base + 5 * DAY; const pc = mk({ box: 0 }); const r1 = review(pc, clock.t, CLEAN, 0, 3); ok(pc.sk[ID].rv === 0 && pc.sk[ID].lg === 1 && r1.more === 1 && E.mpct(pc, ID) === 100, 'legacy Чадварлаг + one clean review: rv 0 and lg 1 written, still 100%');
-  const r2 = review(pc, clock.t + 1, CLEAN, 0, 2); ok(r2.proven && E.isMast(pc, ID) && !('lg' in pc.sk[ID]), 'legacy Чадварлаг + second template -> Эзэмшсэн');
-  const pf = mk({ box: 1, due: base + 2 * DAY }); review(pf, base + 3 * DAY, [W, W]); ok(pf.sk[ID].st === 'learn' && !E.isLegacy(pf, ID) && pf.sk[ID].lv === 2, 'legacy skill failing its review follows the normal rule');
-  const pd = mk({ box: 2, due: base + 10 * DAY }); review(pd, base + 11 * DAY, CLEAN); ok(pd.sk[ID].rv > base && E.isMast(pd, ID), 'legacy Эзэмшсэн: the first write keeps it Эзэмшсэн (rv materialised from the history)'); }
 
 /* 6. Same percentage in student, parent and teacher views (and the path view) for every fixture profile */
 const appSrc = fs.readFileSync(path.join(H.JS, 'app.js'), 'utf8');
@@ -233,29 +193,30 @@ ok(compared >= 10, 'compared percentages for ' + compared + ' profiles');
 
 /* 7. Rollback: older builds load data saved by this build (additive fields only, st values they know) */
 const git = (...a) => spawnSync('git', a, { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 << 20 });
-const OLD = ['402a401', '8fdcb59', 'aaab45a', '721f4dc', 'b60cf64', '5ffae04', '9e99e77'];
+const OLD = ['9a5d9bf', '402a401', '8fdcb59', 'aaab45a', '721f4dc', 'b60cf64', '5ffae04', '9e99e77'];
 function oldBuild(rev) {
   const src = ['core', 'g-primary', 'g-suuri', 'g-ahlah', 'engine'].map(f => git('show', rev + ':js/' + f + '.js')); if (src.some(r => r.status !== 0)) return null;
   const store = {}; const ctx = vm.createContext({ console, localStorage: { _s: store, getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; }, get length() { return Object.keys(store).length; }, key: i => Object.keys(store)[i] ?? null } });
   vm.runInContext('globalThis.self = globalThis; globalThis.window = globalThis;', ctx); src.forEach((r, i) => vm.runInContext(r.stdout, ctx, { filename: rev + '-' + i + '.js' })); return { E: vm.runInContext('MP.E', ctx), store, ctx };
 }
-// A blob saved by this build with every new kind of state: window, Чадварлаг, Эзэмшсэн, relearn after a failed review.
+// A blob saved by this build with every new kind of state: window, Чадварлаг, Эзэмшсэн, make-up set, stuck counters, diagnosis marker.
 let newBlob; { H.installDeterminism(3, H.NOW); H.installStorage(); delete globalThis.MP; H.loadFiles(H.ENGINE); const E2 = globalThis.MP.E; const c2 = { t: H.NOW };
   const st = E2.fresh(), pr = E2.newProf('R', 7, []); st.profs[pr.id] = pr; st.cur = pr.id; E2.start(pr, ID); const x = { p: E2.item(pr), tries: 0, help: 0, t0: Date.now() - 9000 }; E2.answer(pr, x, W); E2.answer(pr, x, R);
-  E2.start(pr, 'g7_lin'); for (let i = 0; i < 12 && pr.sk.g7_lin.st !== 'mast'; i++) E2.answer(pr, { p: E2.item(pr), tries: 0, help: 0, t0: Date.now() - 9000 }, R);
-  pr.sk.g7_pow = { st: 'mast', lv: 3, run: 0, err: 0, n: 9, ok: 9, fails: 0, box: 1, due: H.NOW + 3 * DAY, k: {}, mast: H.NOW - 2 * DAY, pk: 0.97, nl: 0, rv: H.NOW - DAY, w: [] };
-  pr.sk.g7_frac_div = { st: 'learn', lv: 2, run: 0, err: 1, n: 12, ok: 9, fails: 0, box: 0, due: 0, k: { sign: 1 }, mast: H.NOW - 9 * DAY, pk: 0.3, nl: 0, rv: 0, w: [1, 0], rl: 2, nc: 3, ng: 17, hi: 3 };
+  E2.start(pr, 'g7_lin'); for (let i = 0; i < 12 && pr.sk.g7_lin.st !== 'ok'; i++) E2.answer(pr, { p: E2.item(pr), tries: 0, help: 0, t0: Date.now() - 9000 }, R);
+  pr.sk.g7_pow = { st: 'mast', lv: 3, run: 0, err: 0, n: 9, ok: 9, fails: 0, box: 1, due: H.NOW + 3 * DAY, k: {}, mast: H.NOW - 2 * DAY, pk: 0.97, nl: 0, w: [] };
+  pr.sk.g7_frac_div = { st: 'learn', lv: 2, run: 0, err: 1, n: 12, ok: 9, fails: 0, box: 0, due: 0, k: { sign: 1 }, mast: H.NOW - 9 * DAY, pk: 0.3, nl: 0, w: ['x', 'a'], nc: 3, ng: 17, hi: 3 };
   pr.sk.g7_ratio3 = { st: 'dp', lv: 1, run: 0, err: 0, n: 1, ok: 1, fails: 0, box: 0, due: 0, k: {}, mast: 0, pk: 0.3, nl: 0, dv: 1 };
-  pr.sk.g7_circle = { st: 'mast', lv: 3, run: 0, err: 0, n: 9, ok: 9, fails: 0, box: 0, due: H.NOW, k: {}, mast: H.NOW - 3 * DAY, pk: 0.97, nl: 0, rv: 0, lg: 1, rs: { d: E2.ubDay(H.NOW), n: 1, ok: ['3|x'] } };
+  pr.sk.g7_circle = { st: 'mast', lv: 3, run: 0, err: 0, n: 9, ok: 9, fails: 0, box: 0, due: H.NOW, k: {}, mast: H.NOW - 3 * DAY, pk: 0.97, nl: 0, okT: H.NOW - 3 * DAY, mk: 2, rm: 0 };
   E2.save(st); newBlob = globalThis.localStorage._s['mathchin.v1']; void c2;
-  ok(Array.isArray(pr.sk[ID].w) && pr.sk.g7_lin.st === 'mast' && pr.sk.g7_lin.rv === 0, 'new build saved a window, a Чадварлаг skill and an Эзэмшсэн skill'); }
+  pr.sk.g7_circle.st = 'ok'; E2.save(st); newBlob = globalThis.localStorage._s['mathchin.v1'];
+  ok(Array.isArray(pr.sk[ID].w) && pr.sk.g7_lin.st === 'ok' && pr.sk.g7_lin.okT > 0, 'new build saved a window, a Чадварлаг skill and an Эзэмшсэн skill'); }
 let rolled = 0;
 for (const rev of OLD) {
   let B; try { B = oldBuild(rev); } catch (e) { ok(false, `${rev}: old build failed to load: ${e.message}`); continue; } if (!B) { console.log(`note: ${rev} not in this clone, rollback check skipped`); continue; }
   B.store['mathchin.v1'] = newBlob; let st, err = null; try { st = B.E.load(); } catch (e) { err = e; }
   const src = JSON.parse(newBlob), id = src.cur, a = st && st.profs && st.profs[id], b = src.profs[id];
   ok(!err && a && !B.E.recovery, `${rev}: loads data saved by the new build${err ? ' (threw ' + err.message + ')' : ''}`);
-  if (a) { for (const k of Object.keys(b.sk)) ok(a.sk[k] && a.sk[k].st === b.sk[k].st && a.sk[k].lv === b.sk[k].lv && JSON.stringify(a.sk[k].w) === JSON.stringify(b.sk[k].w) && a.sk[k].rv === b.sk[k].rv && ['rl', 'nc', 'ng', 'hi', 'dv', 'lg', 'rs'].every(f => JSON.stringify(a.sk[k][f]) === JSON.stringify(b.sk[k][f])), `${rev}: ${k} keeps st ${b.sk[k].st}, lv and every Step 8 field`);
+  if (a) { for (const k of Object.keys(b.sk)) ok(a.sk[k] && a.sk[k].st === b.sk[k].st && a.sk[k].lv === b.sk[k].lv && JSON.stringify(a.sk[k].w) === JSON.stringify(b.sk[k].w) && ['okT', 'mk', 'rm', 'nc', 'ng', 'hi', 'dv'].every(f => JSON.stringify(a.sk[k][f]) === JSON.stringify(b.sk[k][f])), `${rev}: ${k} keeps st ${b.sk[k].st}, lv and every Step 8 field`);
     let e2 = null; try { B.E.start(a, ID); const p = B.E.item(a); B.E.answer(a, { p, tries: 0, help: 0, t0: Date.now() - 9000 }, { ok: false }); B.E.save(st); } catch (e) { e2 = e; }
     ok(!e2, `${rev}: practises on a skill that carries the new fields${e2 ? ' (threw ' + e2.message + ')' : ''}`);
     // ... and this build reads the old build's save back
@@ -265,21 +226,21 @@ for (const rev of OLD) {
 ok(rolled >= 1 || !fs.existsSync(path.join(ROOT, '.git')), 'rollback checked against at least one older build');
 console.log(`rollback: ${rolled}/${OLD.length} older builds loaded the new save, practised on it, and saved data this build reads back`);
 
-/* 8. Simulated learners: old rules (8fdcb59 engine) vs new rules, fixed seeds */
+/* 8. Simulated learners: old rules (8fdcb59 engine) vs merged rules, fixed seeds (reached = Хүнд finished) */
 const mulberry = H.installDeterminism.length >= 0 && (a => function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; });
 const KINDS = { strong: { base: [0.95, 0.9, 0.85], idk: 0, gain: 0.003 }, average: { base: [0.85, 0.72, 0.6], idk: 0.03, gain: 0.003 }, struggling: { base: [0.65, 0.5, 0.35], idk: 0.1, gain: 0.003 } };
 const SIM_ID = 'g7_eq', CAP = 600;
 function simulate(EE, setRandom, kind, seed) {
   const K = KINDS[kind], rnd = mulberry(seed * 7919 + 1); setRandom(mulberry(seed)); const pr = EE.newProf('S', 7, []); EE.start(pr, SIM_ID);
-  const o = { items: 0, reached: false, drops: 0, toEasy: 0, skip: 0, theory: 0, offers: 0, opened: 0, stuck: 0, pre: 0, maxDrop: 0, grind: 0 }; const best = {}, since = {}; const done = new Set(['ok', 'levelup', 'mastered', 'reveal', 'reset']);
+  const o = { items: 0, reached: false, drops: 0, toEasy: 0, skip: 0, theory: 0, offers: 0, opened: 0, stuck: 0, pre: 0, maxDrop: 0, grind: 0 }; const best = {}, since = {}; const done = new Set(['ok', 'levelup', 'mastered', 'proficient', 'reveal', 'reset', 'down']);
   while (o.items < CAP) {
     const p = EE.item(pr); if (!p) break; const s = pr.sk[pr.cur], lv0 = s.lv; o.items++;
     const pc = Math.min(0.97, K.base[p.lv - 1] + K.gain * o.items); const x = { p, tries: 0, help: 0, t0: Date.now() - 9000 }; let a;
     for (let t = 0; t < 4; t++) { const r = t === 0 && rnd() < K.idk ? { ok: false, idk: true } : rnd() < (t === 0 ? pc : 0.5) ? { ok: true } : { ok: false }; if (r.idk) x.idk = true; a = EE.answer(pr, x, r); if (done.has(a.act)) break; }
-    const cs = pr.sk[p.id]; if (cs) { since[p.id] = (since[p.id] || 0) + 1; if ((cs.st === 'mast' ? 4 : cs.lv) > (best[p.id] || 1)) { best[p.id] = cs.st === 'mast' ? 4 : cs.lv; since[p.id] = 0; } o.grind = Math.max(o.grind, since[p.id]); }
-    if (a.offer && !(a.act === 'reset' && a.auto)) o.offers++; if (a.open || (a.act === 'reset' && a.auto)) o.opened++; if (a.stuck && a.open) { o.stuck++; since[p.id] = 0; }
-    if (a.act === 'reset') { o.drops++; const to = a.down ? null : pr.sk[p.id].lv; if (a.down) o.pre++; else { const d = lv0 - to; o.maxDrop = Math.max(o.maxDrop, d); if (to === 1 && lv0 > 1) o.toEasy++; if (d > 1) o.skip++; } if (a.lesson) o.theory++; }
-    if (pr.sk[SIM_ID] && pr.sk[SIM_ID].st === 'mast') { o.reached = true; break; }
+    const cs = pr.sk[p.id]; if (cs) { since[p.id] = (since[p.id] || 0) + 1; const top = cs.st === 'mast' || cs.st === 'ok' ? 4 : cs.lv; if (top > (best[p.id] || 1)) { best[p.id] = top; since[p.id] = 0; } o.grind = Math.max(o.grind, since[p.id]); }
+    const dr = a.act === 'reset' || a.act === 'down'; if (a.offer && !(dr && a.auto)) o.offers++; if (a.open || (dr && a.auto)) o.opened++; if (a.stuck && a.open) { o.stuck++; since[p.id] = 0; }
+    if (dr) { o.drops++; const to = a.down ? null : pr.sk[p.id].lv; if (a.down) o.pre++; else { const d = lv0 - to; o.maxDrop = Math.max(o.maxDrop, d); if (to === 1 && lv0 > 1) o.toEasy++; if (d > 1) o.skip++; } if (a.lesson) o.theory++; }
+    if (pr.sk[SIM_ID] && (pr.sk[SIM_ID].st === 'mast' || pr.sk[SIM_ID].st === 'ok')) { o.reached = true; break; } // old build: 'mast', merged: Чадварлаг 'ok'
   }
   return o;
 }

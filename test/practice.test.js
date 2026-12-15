@@ -49,7 +49,7 @@ for (const [kind, item] of CASES) {
   const html = boot(true, 'g7_int').render(item); // a fresh app per item: a started item is kept until answered
   ok(!GONE.test(html), kind + ': removed controls are absent from the practice markup: ' + (html.match(GONE) || [''])[0]);
   ok(/<div class="qbar"><a class="ibtn" href="#home" aria-label="[^"]+">/.test(html) && /<h1 class="ttl">/.test(html) && /class="dots" role="img"/.test(html) && (html.match(/<i class="[a-z ]*"><\/i>/g) || []).length === 5, kind + ': one header line: close, skill name, five dots');
-  ok((html.match(/data-a="submit"/g) || []).length === 1 && /<div class="quiet" id="qlk"><button class="lnk" data-a="hint">Зөвлөгөө<\/button><button class="lnk" data-a="idk">Мэдэхгүй<\/button><button class="lnk" data-a="ai">Хамт бодъё<\/button>/.test(html), kind + ': one «Шалгах», quiet «Зөвлөгөө» / «Мэдэхгүй» / «Хамт бодъё»');
+  ok((html.match(/data-a="submit"/g) || []).length === 1 && /<div class="quiet" id="qlk"><button class="lnk" data-a="exv">Жишээ үзэх<\/button><button class="lnk" data-a="hint">Зөвлөгөө<\/button><button class="lnk idk" data-a="idk">Мэдэхгүй байна<\/button><button class="lnk nomix" data-a="ai">Хамт бодъё<\/button>/.test(html), kind + ': one «Шалгах», quiet «Жишээ үзэх» / «Зөвлөгөө» / «Мэдэхгүй байна» / «Хамт бодъё»');
   ok(/data-a="submit">Шалгах</.test(html) && html.indexOf('class="quiet"') > html.indexOf('data-a="submit"'), kind + ': the quiet links come after the primary button');
   if (kind === 'mc') ok(!/class="apad"/.test(html) && /class="opt"/.test(html), 'mc: choices stay, no pad');
   else {

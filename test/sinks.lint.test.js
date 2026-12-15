@@ -238,7 +238,7 @@ for (const f of FILES) {
 // Concatenation check: strict, no baseline, every linted file. Files with a gate in RAW_EXEMPT (js/pet.js) are skipped
 // while that gate test exists and still contains its marker. A /* sink-ok */ marker in a chain is counted per file and
 // may not exceed CONCAT_OK (raise a cap only as a reviewed edit; prefer esc()/num() or letting the lint follow a builder).
-const CONCAT_OK = { 'js/app.js': 2, 'js/core.js': 1 };
+const CONCAT_OK = { 'js/app.js': 1, 'js/core.js': 1 };
 const gateOK = f => { const ex = RAW_EXEMPT[f]; if (!ex) return false; const g = path.join(ROOT, ex.gate); return fs.existsSync(g) && fs.readFileSync(g, 'utf8').includes(ex.marker); };
 const capState = (f, n) => { const cap = CONCAT_OK[f] || 0; return n > cap ? 'over' : n < cap ? 'under' : null; };
 const concatOks = {};

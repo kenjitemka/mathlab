@@ -371,11 +371,15 @@ const mk = (M2, id, lv, seed) => { const p = M2.byId[id].g(new M2.R(seed), lv); 
 { // 4d. a format slip is not an error: nothing is saved, no try is used; a wrong value is; the right form then passes
   const b = boot(true, 'g5_frac_equiv'); const item = mk(b.M, 'g5_frac_equiv', 1, 2), [n, d] = item.ans; b.render(item);
   const before = b.store['mathchin.v1'], typed = (v) => { b.inputs()[0].value = v; b.click('submit'); };
+  // origin/dev_era E.fmtNote: a format slip is logged once per item as { m: 'f', ok: null, k: 'not' } for the teacher's
+  // notation count. That note is the only change allowed: no skill state, no try, no error.
+  const notes = s => { const o = JSON.parse(s); let n = 0; Object.values(o.profs || {}).forEach(p => { if (Array.isArray(p.log)) { n += p.log.filter(l => l && l.m === 'f').length; p.log = p.log.filter(l => !(l && l.m === 'f' && l.ok === null && l.k === 'not')); } }); return { n, rest: JSON.stringify(o) }; };
+  const sameBut = (now, was) => notes(now).rest === notes(was).rest;
   for (let i = 0; i < 5; i++) typed(2 * n + '/' + 2 * d); // five unreduced answers in a row: three errors would reset the skill
-  ok(b.store['mathchin.v1'] === before, 'five lowest-terms slips leave the saved data untouched (no error, no try)');
+  ok(sameBut(b.store['mathchin.v1'], before) && notes(b.store['mathchin.v1']).n - notes(before).n === 1, 'five lowest-terms slips leave the saved data untouched (no error, no try) apart from one notation note');
   ok(/Гэхдээ бутархай бүр хураагдана/.test(b.fb()) && !/class="fb ok|class="fb no|class="fb ex/.test(b.fb()), 'the slip shows the calm hint: ' + String(b.fb()).slice(0, 90));
   ok(b.inputs()[0].value === 2 * n + '/' + 2 * d, 'the typed text stays in the field');
-  typed('abc'); typed(''); ok(b.store['mathchin.v1'] === before, 'unreadable input is a slip too');
+  const afterSlips = b.store['mathchin.v1']; typed('abc'); typed(''); ok(b.store['mathchin.v1'] === afterSlips && sameBut(afterSlips, before), 'unreadable input is a slip too');
   typed((n + d) + '/' + d); ok(b.store['mathchin.v1'] !== before && /class="fb no/.test(b.fb()), 'a different value is still an error and is recorded');
   const b2 = boot(true, 'g5_frac_equiv'); const it2 = mk(b2.M, 'g5_frac_equiv', 1, 2); b2.render(it2); const before2 = b2.store['mathchin.v1'];
   b2.inputs()[0].value = it2.ans[0] + '/' + it2.ans[1]; b2.click('submit'); ok(b2.store['mathchin.v1'] !== before2 && /class="fb ok/.test(b2.fb()), 'the right form is accepted and saved');

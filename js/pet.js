@@ -325,41 +325,42 @@ function wearHead(K, A, W, L, skipHat) {
 const sealDet = (x, y, k) => `<circle cx="${f(x)}" cy="${f(y)}" r="${f(8 * k)}" fill="${GOLD}" stroke="${INK}" stroke-width="1.8"/>` + ulzii(f(x), f(y), f(.45 * k), INK, 2.6);
 /* ================= botgo: approved, plus the cute variant (o.cute) ================= */
 const BOT4 = [
-  { hx: 124, hy: 108, hr: 41, bx: 78, by: 148, brx: 36, bry: 23, hump: 7, lw: 13, pr: -.58, pf: -.12 },
-  { hx: 136, hy: 86, hr: 37, bx: 84, by: 131, brx: 45, bry: 27, hump: 12, lw: 13, pr: -.54, pf: -.02 },
-  { hx: 140, hy: 74, hr: 35.5, bx: 85, by: 124.5, brx: 48.5, bry: 29, hump: 17, lw: 13.5, pr: -.45, pf: .1 },
-  { hx: 144, hy: 62, hr: 34, bx: 86, by: 118, brx: 52, bry: 31, hump: 20, lw: 14, pr: -.4, pf: .16 }
+  { hx: 131, hy: 99.4, hr: 41, bx: 70, by: 131, brx: 39.8, bry: 22.2, hump: 8.2, lw: 10.0 },
+  { hx: 137, hy: 83.7, hr: 37, bx: 74, by: 122, brx: 45.2, bry: 24.1, hump: 11.8, lw: 10.4 },
+  { hx: 143, hy: 71.5, hr: 35.5, bx: 71, by: 115.6, brx: 50, bry: 23.5, hump: 16.4, lw: 10.8 },
+  { hx: 146, hy: 60.5, hr: 34, bx: 70, by: 108.5, brx: 54.5, bry: 24.5, hump: 20.0, lw: 11.2 }
 ];
 function botgoC(o) {
   const K = kitC(o.W || 4, o.key === false ? 0 : 5), { sh, ln, out } = K, c = o.c, m = o.mood, F = o.F, s = F === 0 ? 0 : F === 3 ? 2 : 1, G = 182, W = o.wear || [];
-  let { hx, hy, hr, bx, by, brx, bry, hump, lw, pr, pf } = tblN(BOT4, o.t); const sleep = m === 'sleep', hoof = o.polish > 1 ? GOLD : '#6b4423';
+  let { hx, hy, hr, bx, by, brx, bry, hump, lw } = tblN(BOT4, o.t); const sleep = m === 'sleep', hoof = o.polish > 1 ? GOLD : '#6b4423';
   if (o.cute) { hr *= 1.17; hy += hr * .1; bry *= 1.08; brx *= .93; by += 5; lw *= 1.2; hump *= 1.1; }
   if (sleep) { by = G - bry + 2; hx = bx + brx + hr * .42; hy = G - hr * .84; }
   if (o.cute && sleep) hx = Math.min(hx, 194 - hr);
   const dy = m === 'happy' ? -8 : 0, L = [];
   const legTop = by + bry * .35;
-  const leg = (x, col, tf) => { const p = [sh('rect', rc(x - lw / 2, legTop, lw, G - 4 - legTop, lw / 2), col), sh('rect', rc(x - lw / 2 - 2.5, G - 10, lw + 5, 10, 5), hoof)]; return tf ? { parts: p, tf } : { parts: p }; };
+  /* tapered leg: thigh lw wide, ankle .82 lw, then a wider hoof; its top hides behind the body */
+  const leg = (x, col, tf) => { const tp = lw * .09, p = [sh('path', `d="M${f(x - lw / 2)} ${f(legTop)}L${f(x - lw / 2 + tp)} ${G - 8}L${f(x + lw / 2 - tp)} ${G - 8}L${f(x + lw / 2)} ${f(legTop)}Z"`, col), sh('rect', rc(x - lw / 2 - 2, G - 10, lw + 4, 10, 5), hoof)]; return tf ? { parts: p, tf } : { parts: p }; };
   const fx1 = bx - brx * .52, fx2 = bx + brx * .56;
   L.push({ parts: [ln(`M${f(bx - brx * .9)} ${f(by - 4)}q${-14} ${2} ${-13} ${18}`, 5, c.dark), sh('ellipse', el(bx - brx * .9 - 13, by + 17, 5, 7), c.dark)] });
   const liftA = m === 'cheer' ? -24 : m === 'hungry' ? -14 : 0;
   if (!sleep) { L.push(leg(fx1 + 11, c.dark)); L.push(leg(fx2 + 11, c.dark, liftA ? `rotate(${liftA} ${f(fx2 + 11)} ${f(legTop + 4)})` : '')); }
-  /* one back contour: rump, rear hump, soft valley (the saddle seat), front hump (8 % lower), withers; peaks sit left of the head */
-  const w = (pf - pr) / 2, X = u => f(bx + brx * u), Y = v => f(by + v), T = by - bry, h = hump;
-  const back = `M${X(-1)} ${Y(0)}C${X(-1)} ${Y(-bry * .85)} ${X(pr - w * 1.15)} ${f(T - h)} ${X(pr)} ${f(T - h)}` +
-    `C${X(pr + w * .5)} ${f(T - h)} ${X(pr + w * .62)} ${f(T - h * .3)} ${X(pr + w)} ${f(T - h * .3)}` +
-    `C${X(pr + w * 1.38)} ${f(T - h * .3)} ${X(pf - w * .5)} ${f(T - h * .92)} ${X(pf)} ${f(T - h * .92)}` +
-    `C${X(pf + w * .55)} ${f(T - h * .92)} ${X(pf + w * .85)} ${f(T - h * .1)} ${X(pf + w * 1.25)} ${f(T + bry * .1)}` +
-    `C${X(.88)} ${Y(-bry * .72)} ${X(1)} ${Y(-bry * .4)} ${X(1)} ${Y(0)}` +
-    `C${X(1)} ${Y(bry * .78)} ${X(.55)} ${Y(bry)} ${X(0)} ${Y(bry)}C${X(-.55)} ${Y(bry)} ${X(-1)} ${Y(bry * .78)} ${X(-1)} ${Y(0)}Z`;
-  const body = [sh('path', `d="${back}"`, c.body)];
+  const humpD = (bx, by, brx, bry, h) => { const X = u => f(bx + brx * u), Y = v => f(by + v), T = by - bry;
+    return `M${X(-1)} ${Y(0)}C${X(-1)} ${Y(-bry * .72)} ${X(-.9)} ${Y(-bry * .92)} ${X(-.74)} ${f(T + bry * .06)}` +
+      `C${X(-.62)} ${f(T - h * .85)} ${X(-.5)} ${f(T - h)} ${X(-.36)} ${f(T - h)}` +
+      `C${X(-.22)} ${f(T - h)} ${X(-.16)} ${f(T - h * .3)} ${X(-.05)} ${f(T - h * .3)}` +
+      `C${X(.06)} ${f(T - h * .3)} ${X(.12)} ${f(T - h * .92)} ${X(.26)} ${f(T - h * .92)}` +
+      `C${X(.4)} ${f(T - h * .92)} ${X(.5)} ${f(T - h * .1)} ${X(.64)} ${f(T + bry * .1)}` +
+      `C${X(.88)} ${Y(-bry * .72)} ${X(1)} ${Y(-bry * .4)} ${X(1)} ${Y(0)}` +
+      `C${X(1)} ${Y(bry * .78)} ${X(.55)} ${Y(bry)} ${X(0)} ${Y(bry)}C${X(-.55)} ${Y(bry)} ${X(-1)} ${Y(bry * .78)} ${X(-1)} ${Y(0)}Z`; };
+  const body = [sh('path', `d="${humpD(bx, by, brx, bry, hump)}"`, c.body)];
   let bdet = `<ellipse ${el(bx - 2, by + bry * .5, brx * .78, bry * .42)} fill="${c.dark}" opacity=".28"/>` +
-    [[pr, 1], [pf, .92]].map(([a, b]) => `<path d="M${f(bx + brx * (a - w * .45))} ${f(T - h * b + 4.5)}q${f(brx * w * .45)} ${f(-3.5)} ${f(brx * w * .9)} 0" stroke="${c.light}" stroke-width="3" stroke-linecap="round" fill="none"/>`).join('');
+    [[-.36 - .1, 1], [.26 - .1, .92]].map(([a, b]) => `<path d="M${f(bx + brx * a - 3)} ${f(by - bry - hump * b + 5)}q${f(brx * .1)} ${f(-4)} ${f(brx * .2)} 0" stroke="${c.light}" stroke-width="3" stroke-linecap="round" fill="none"/>`).join('');
   bdet += markings('botgo', o.seed, { bx, by, brx, bry }, c) + dKheeOf(o, { bx, by, brx, bry }) + (o.polish ? sealDet(bx - brx * .55, by + bry * .05, bry / 30) : '');
-  L.push({ parts: body, det: bdet, cls: 'pe-body' });
-  const A = { kind: 'botgo', hx, hy, hr, top: hy - hr * .86, body: { bx, by, brx, bry }, back: [bx + brx * (pr + w), T - h * .3], backK: Math.max(.72, Math.min(1.05, 2 * w * brx * .85 / 42)), nk: [hx - hr * .3, hy + hr * .8], foot: fx2, lw, held: [Math.max(16, bx - brx - 8), G - 2] };
-  wearBody(K, A, W, L); dropWear(K, A, o, L, 'body');
   if (!sleep) { L.push(leg(fx1, c.body)); L.push(leg(fx2, c.body)); }
-  else L.push({ parts: [sh('ellipse', el(bx - brx * .5, G - 5, 13, 6), c.body), sh('ellipse', el(bx + brx * .3, G - 5, 13, 6), c.body)] });
+  L.push({ parts: body, det: bdet, cls: 'pe-body' });
+  const A = { kind: 'botgo', hx, hy, hr, top: hy - hr * .86, body: { bx, by, brx, bry }, back: [bx - brx * .05, by - bry - hump * .3], backK: brx * .62 / 44, nk: [hx - hr * .3, hy + hr * .8], foot: fx2, lw, held: [Math.max(16, bx - brx - 8), G - 2] };
+  wearBody(K, A, W, L); dropWear(K, A, o, L, 'body');
+  if (sleep) L.push({ parts: [sh('ellipse', el(bx - brx * .5, G - 5, 13, 6), c.body), sh('ellipse', el(bx + brx * .3, G - 5, 13, 6), c.body)] });
   if (s > 0 && !sleep) {
     const nd = `M${f(bx + brx * .66)} ${f(by - bry * .1)}Q${f(bx + brx * 1.02)} ${f(by - bry * .5)} ${f(hx - 5)} ${f(hy + hr * .45)}`;
     const np = [ln(nd, s === 2 ? 25 : 23, c.body)];

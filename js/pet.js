@@ -325,49 +325,48 @@ function wearHead(K, A, W, L, skipHat) {
 const sealDet = (x, y, k) => `<circle cx="${f(x)}" cy="${f(y)}" r="${f(8 * k)}" fill="${GOLD}" stroke="${INK}" stroke-width="1.8"/>` + ulzii(f(x), f(y), f(.45 * k), INK, 2.6);
 /* ================= botgo: approved, plus the cute variant (o.cute) ================= */
 const BOT4 = [
-  { hx: 136, hy: 95.7, hr: 36.8, bx: 70, by: 131, brx: 39.8, bry: 22.2, hump: 8.2, lw: 10.0 },
-  { hx: 139, hy: 81.9, hr: 35.0, bx: 74, by: 122, brx: 45.2, bry: 24.1, hump: 11.8, lw: 10.4 },
-  { hx: 144, hy: 70.0, hr: 33.8, bx: 71, by: 115.6, brx: 50, bry: 23.5, hump: 16.4, lw: 10.8 },
-  { hx: 148, hy: 59.2, hr: 32.5, bx: 70, by: 108.5, brx: 54.5, bry: 24.5, hump: 20.0, lw: 11.2 }
+  { hx: 124, hy: 108, hr: 41, bx: 78, by: 148, brx: 36, bry: 23, hump: 7, lw: 13, pr: -.58, pf: -.12 },
+  { hx: 136, hy: 86, hr: 37, bx: 84, by: 131, brx: 45, bry: 27, hump: 12, lw: 13, pr: -.54, pf: -.02 },
+  { hx: 140, hy: 74, hr: 35.5, bx: 85, by: 124.5, brx: 48.5, bry: 29, hump: 17, lw: 13.5, pr: -.45, pf: .1 },
+  { hx: 144, hy: 62, hr: 34, bx: 86, by: 118, brx: 52, bry: 31, hump: 20, lw: 14, pr: -.4, pf: .16 }
 ];
 function botgoC(o) {
   const K = kitC(o.W || 4, o.key === false ? 0 : 5), { sh, ln, out } = K, c = o.c, m = o.mood, F = o.F, s = F === 0 ? 0 : F === 3 ? 2 : 1, G = 182, W = o.wear || [];
-  let { hx, hy, hr, bx, by, brx, bry, hump, lw } = tblN(BOT4, o.t); const sleep = m === 'sleep', hoof = o.polish > 1 ? GOLD : '#6b4423';
+  let { hx, hy, hr, bx, by, brx, bry, hump, lw, pr, pf } = tblN(BOT4, o.t); const sleep = m === 'sleep', hoof = o.polish > 1 ? GOLD : '#6b4423';
   if (o.cute) { hr *= 1.17; hy += hr * .1; bry *= 1.08; brx *= .93; by += 5; lw *= 1.2; hump *= 1.1; }
   if (sleep) { by = G - bry + 2; hx = bx + brx + hr * .42; hy = G - hr * .84; }
   if (o.cute && sleep) hx = Math.min(hx, 194 - hr);
   const dy = m === 'happy' ? -8 : 0, L = [];
   const legTop = by + bry * .35;
-  /* tapered leg: thigh lw wide, ankle .82 lw, then a wider hoof; its top hides behind the body */
-  const leg = (x, col, tf) => { const tp = lw * .09, p = [sh('path', `d="M${f(x - lw / 2)} ${f(legTop)}L${f(x - lw / 2 + tp)} ${G - 8}L${f(x + lw / 2 - tp)} ${G - 8}L${f(x + lw / 2)} ${f(legTop)}Z"`, col), sh('rect', rc(x - lw / 2 - 2, G - 10, lw + 4, 10, 5), hoof)]; return tf ? { parts: p, tf } : { parts: p }; };
+  const leg = (x, col, tf) => { const p = [sh('rect', rc(x - lw / 2, legTop, lw, G - 4 - legTop, lw / 2), col), sh('rect', rc(x - lw / 2 - 2.5, G - 10, lw + 5, 10, 5), hoof)]; return tf ? { parts: p, tf } : { parts: p }; };
   const fx1 = bx - brx * .52, fx2 = bx + brx * .56;
   L.push({ parts: [ln(`M${f(bx - brx * .9)} ${f(by - 4)}q${-14} ${2} ${-13} ${18}`, 5, c.dark), sh('ellipse', el(bx - brx * .9 - 13, by + 17, 5, 7), c.dark)] });
   const liftA = m === 'cheer' ? -24 : m === 'hungry' ? -14 : 0;
   if (!sleep) { L.push(leg(fx1 + 11, c.dark)); L.push(leg(fx2 + 11, c.dark, liftA ? `rotate(${liftA} ${f(fx2 + 11)} ${f(legTop + 4)})` : '')); }
-  const humpD = (bx, by, brx, bry, h) => { const X = u => f(bx + brx * u), Y = v => f(by + v), T = by - bry;
-    return `M${X(-1)} ${Y(0)}C${X(-1)} ${Y(-bry * .72)} ${X(-.9)} ${Y(-bry * .92)} ${X(-.74)} ${f(T + bry * .06)}` +
-      `C${X(-.62)} ${f(T - h * .85)} ${X(-.5)} ${f(T - h)} ${X(-.36)} ${f(T - h)}` +
-      `C${X(-.22)} ${f(T - h)} ${X(-.16)} ${f(T - h * .3)} ${X(-.05)} ${f(T - h * .3)}` +
-      `C${X(.06)} ${f(T - h * .3)} ${X(.12)} ${f(T - h * .92)} ${X(.26)} ${f(T - h * .92)}` +
-      `C${X(.4)} ${f(T - h * .92)} ${X(.5)} ${f(T - h * .1)} ${X(.64)} ${f(T + bry * .1)}` +
-      `C${X(.88)} ${Y(-bry * .72)} ${X(1)} ${Y(-bry * .4)} ${X(1)} ${Y(0)}` +
-      `C${X(1)} ${Y(bry * .78)} ${X(.55)} ${Y(bry)} ${X(0)} ${Y(bry)}C${X(-.55)} ${Y(bry)} ${X(-1)} ${Y(bry * .78)} ${X(-1)} ${Y(0)}Z`; };
-  const body = [sh('path', `d="${humpD(bx, by, brx, bry, hump)}"`, c.body)];
+  /* one back contour: rump, rear hump, soft valley (the saddle seat), front hump (8 % lower), withers; peaks sit left of the head */
+  const w = (pf - pr) / 2, X = u => f(bx + brx * u), Y = v => f(by + v), T = by - bry, h = hump;
+  const back = `M${X(-1)} ${Y(0)}C${X(-1)} ${Y(-bry * .85)} ${X(pr - w * 1.15)} ${f(T - h)} ${X(pr)} ${f(T - h)}` +
+    `C${X(pr + w * .5)} ${f(T - h)} ${X(pr + w * .62)} ${f(T - h * .3)} ${X(pr + w)} ${f(T - h * .3)}` +
+    `C${X(pr + w * 1.38)} ${f(T - h * .3)} ${X(pf - w * .5)} ${f(T - h * .92)} ${X(pf)} ${f(T - h * .92)}` +
+    `C${X(pf + w * .55)} ${f(T - h * .92)} ${X(pf + w * .85)} ${f(T - h * .1)} ${X(pf + w * 1.25)} ${f(T + bry * .1)}` +
+    `C${X(.88)} ${Y(-bry * .72)} ${X(1)} ${Y(-bry * .4)} ${X(1)} ${Y(0)}` +
+    `C${X(1)} ${Y(bry * .78)} ${X(.55)} ${Y(bry)} ${X(0)} ${Y(bry)}C${X(-.55)} ${Y(bry)} ${X(-1)} ${Y(bry * .78)} ${X(-1)} ${Y(0)}Z`;
+  const body = [sh('path', `d="${back}"`, c.body)];
   let bdet = `<ellipse ${el(bx - 2, by + bry * .5, brx * .78, bry * .42)} fill="${c.dark}" opacity=".28"/>` +
-    [[-.36 - .1, 1], [.26 - .1, .92]].map(([a, b]) => `<path d="M${f(bx + brx * a - 3)} ${f(by - bry - hump * b + 5)}q${f(brx * .1)} ${f(-4)} ${f(brx * .2)} 0" stroke="${c.light}" stroke-width="3" stroke-linecap="round" fill="none"/>`).join('');
+    [[pr, 1], [pf, .92]].map(([a, b]) => `<path d="M${f(bx + brx * (a - w * .45))} ${f(T - h * b + 4.5)}q${f(brx * w * .45)} ${f(-3.5)} ${f(brx * w * .9)} 0" stroke="${c.light}" stroke-width="3" stroke-linecap="round" fill="none"/>`).join('');
   bdet += markings('botgo', o.seed, { bx, by, brx, bry }, c) + dKheeOf(o, { bx, by, brx, bry }) + (o.polish ? sealDet(bx - brx * .55, by + bry * .05, bry / 30) : '');
-  if (!sleep) {
-    const n = Math.min(1, o.t / 3), B1 = [bx + brx * .3, by - bry * .7], B2 = [bx + brx * (.97 - .05 * n), by - bry * .3 * n], T2 = [hx - hr * (.1 + .06 * n), hy + hr * (.62 + .1 * n)], T1 = [hx - hr * .6, hy];
-    const C = [B2[0] + 6 + 16 * n, T2[1] + (B2[1] - T2[1]) * .62];
-    const nd = `M${f(B1[0])} ${f(B1[1])}L${f(T1[0])} ${f(T1[1])}L${f(T2[0])} ${f(T2[1])}Q${f(C[0])} ${f(C[1])} ${f(B2[0])} ${f(B2[1])}Z`;
-    const wool = F >= 2 ? [0, 1, 2].map(i => { const u = .25 + i * .25, x = T2[0] + (B2[0] - T2[0]) * u + 2 * n - 7, y = T2[1] + (B2[1] - T2[1]) * u; return `<path d="M${f(x)} ${f(y - 5)}q5 2 4 7" stroke="${c.dark}" stroke-width="3" fill="none" stroke-linecap="round" opacity=".6"/>`; }).join('') : '';
-    L.push({ parts: [sh('path', `d="${nd}"`, c.body)], det: wool });
-  }
-  if (!sleep) { L.push(leg(fx1, c.body)); L.push(leg(fx2, c.body)); }
   L.push({ parts: body, det: bdet, cls: 'pe-body' });
-  const A = { kind: 'botgo', hx, hy, hr, top: hy - hr * .86, body: { bx, by, brx, bry }, back: [bx - brx * .05, by - bry - hump * .3], backK: brx * .62 / 44, nk: [hx - hr * .3, hy + hr * .8], foot: fx2, lw, held: [Math.max(16, bx - brx - 8), G - 2] };
+  const A = { kind: 'botgo', hx, hy, hr, top: hy - hr * .86, body: { bx, by, brx, bry }, back: [bx + brx * (pr + w), T - h * .3], backK: Math.max(.72, Math.min(1.05, 2 * w * brx * .85 / 42)), nk: [hx - hr * .3, hy + hr * .8], foot: fx2, lw, held: [Math.max(16, bx - brx - 8), G - 2] };
   wearBody(K, A, W, L); dropWear(K, A, o, L, 'body');
-  if (sleep) L.push({ parts: [sh('ellipse', el(bx - brx * .5, G - 5, 13, 6), c.body), sh('ellipse', el(bx + brx * .3, G - 5, 13, 6), c.body)] });
+  if (!sleep) { L.push(leg(fx1, c.body)); L.push(leg(fx2, c.body)); }
+  else L.push({ parts: [sh('ellipse', el(bx - brx * .5, G - 5, 13, 6), c.body), sh('ellipse', el(bx + brx * .3, G - 5, 13, 6), c.body)] });
+  if (s > 0 && !sleep) {
+    const nd = `M${f(bx + brx * .66)} ${f(by - bry * .1)}Q${f(bx + brx * 1.02)} ${f(by - bry * .5)} ${f(hx - 5)} ${f(hy + hr * .45)}`;
+    const np = [ln(nd, s === 2 ? 25 : 23, c.body)];
+    if (s === 2) [[.86, .28, 8], [1.02, -.06, 7.5], [1.1, -.42, 6.5]].forEach(([a, b, r]) => np.unshift(sh('circle', `cx="${f(bx + brx * a + 6)}" cy="${f(by + bry * b)}" r="${r}"`, c.dark)));
+    if (F === 2) [[.92, .12, 6], [1.06, -.24, 5.5]].forEach(([a, b, r]) => np.unshift(sh('circle', `cx="${f(bx + brx * a + 6)}" cy="${f(by + bry * b)}" r="${r}"`, c.dark)));
+    L.push({ parts: np });
+  }
   wearNeck(K, A, W, L); dropWear(K, A, o, L, 'neck');
   const tilt = m === 'cheer' ? `rotate(-7 ${hx} ${f(hy + hr * .6)})` : m === 'hungry' ? 'translate(0 -3)' : '';
   const hat = hasHeadwear(W) || dHasHat(o), top = hy - hr * .86;
@@ -425,10 +424,10 @@ function markings(kind, seed, B, c) {
 /* baby proportions in every form: big head (hr), short thick legs, small round body */
 const SP = {};
 SP.unaga = { T: [
-  { hx: 130, hy: 96, hr: 41, bx: 78, by: 142, brx: 34, bry: 24, lw: 12 },
-  { hx: 137, hy: 82, hr: 39, bx: 80, by: 131, brx: 40, bry: 27, lw: 13 },
-  { hx: 143, hy: 71, hr: 37.5, bx: 82, by: 122, brx: 46, bry: 29, lw: 13.5 },
-  { hx: 147, hy: 62, hr: 36, bx: 84, by: 115, brx: 50, bry: 31, lw: 14 }], horse: 1 };
+  { hx: 126, hy: 96, hr: 42, bx: 80, by: 145, brx: 33, bry: 21, lw: 14 },
+  { hx: 132, hy: 86, hr: 40, bx: 82, by: 139, brx: 38, bry: 23, lw: 14.5 },
+  { hx: 138, hy: 77, hr: 38, bx: 84, by: 133, brx: 43, bry: 25, lw: 15 },
+  { hx: 142, hy: 70, hr: 37, bx: 85, by: 129, brx: 47, bry: 27, lw: 15.5 }], horse: 1 };
 SP.hiimori = { T: [
   { hx: 130, hy: 96, hr: 41, bx: 78, by: 142, brx: 34, bry: 24, lw: 11.5 },
   { hx: 137, hy: 82, hr: 39, bx: 80, by: 131, brx: 40, bry: 27, lw: 12.5 },
@@ -500,18 +499,20 @@ function quadC(kind, o) {
   const bdet = belly + markings(kind, seed, B, c) + dKheeOf(o, B) + (o.polish ? sealDet(bx - brx * .5, by + bry * .02, bry / 28) : '') +
     (kind === 'hurga' ? [[-.45, .1], [.05, -.25], [.4, .2], [-.1, .35]].map(([a, b]) => `<path d="M${f(bx + brx * a - 4)} ${f(by + bry * b)}q4-5 8 0" stroke="${mixHex(c.body, c.dark, .25)}" stroke-width="2.2" fill="none" stroke-linecap="round"/>`).join('') + `<path d="M${f(bx - brx * .5)} ${f(by - bry * .62)}q${f(brx * .25)} ${f(-bry * .2)} ${f(brx * .5)} ${f(-bry * .1)}" stroke="#fff" stroke-width="3.5" stroke-linecap="round" fill="none"/>` : `<path d="M${f(bx - brx * .55)} ${f(by - bry * .7)}q${f(brx * .3)} ${f(-bry * .22)} ${f(brx * .6)} ${f(-bry * .2)}" stroke="${c.light}" stroke-width="3" stroke-linecap="round" fill="none" opacity=".9"/>`);
   if (kind === 'hurga' && !sleep) { L.push(leg(fx1, c.body, 2)); L.push(leg(fx2, c.body, 3)); }
-  /* --- neck and mane (horses), behind the body so no seam crosses the chest --- */
-  if (sp.horse && !sleep) {
+  /* --- neck and mane (horses): hiimori draws it behind the body (no seam across the chest); unaga keeps the original order, on top --- */
+  const horseNeck = () => {
     const nd = `M${f(bx + brx * .5)} ${f(by - bry * .35)}Q${f(hx - hr * .55)} ${f(by - bry * .8)} ${f(hx - hr * .15)} ${f(hy + hr * .4)}`;
     const P = [], n = 3 + F; for (let i = 0; i < n; i++) { const t = i / (n - 1), x = (hx - hr * .62) * (1 - t) + (bx + brx * .28) * t, y = (hy - hr * .2) * (1 - t) + (by - bry * .7) * t, rr = hr * (.27 - t * .08); P.push(sh('circle', `cx="${f(x)}" cy="${f(y)}" r="${f(rr)}"`, maneCols[i % maneCols.length])); }
     P.push(ln(nd, hr * .62, c.body)); L.push({ parts: P });
-  }
+  };
+  if (sp.horse && !sleep && kind !== 'unaga') horseNeck();
   L.push({ parts: body, det: bdet, cls: 'pe-body' });
   const A = { kind, hx, hy, hr, top: hy - hr * .84, body: B, back: [bx - brx * .05, by - bry * (kind === 'hurga' ? .72 : .95)], nk: [hx - hr * .34, hy + hr * .78], foot: fx2, lw, held: [Math.max(16, bx - brx - 8), G - 2] };
   wearBody(K, A, W, L); dropWear(K, A, o, L, 'body');
   if (!sleep && kind !== 'hurga') { L.push(leg(fx1, c.body, 2)); L.push(leg(fx2, c.body, 3)); }
   else if (sleep) L.push({ parts: [sh('ellipse', el(bx - brx * .45, G - 5, 12, 6), kind === 'hurga' ? c.dark : c.body), sh('ellipse', el(bx + brx * .35, G - 5, 12, 6), kind === 'hurga' ? c.dark : c.body)] });
   if (kind === 'irves' && sleep) L.push(tailL);
+  if (sp.horse && !sleep && kind === 'unaga') horseNeck();
   wearNeck(K, A, kind === 'hurga' ? W.filter(x => x !== 'bell') : W, L); if (!(kind === 'hurga' && dOf(o, 'tack') && dOf(o, 'tack').sh === 'bell')) dropWear(K, A, o, L, 'neck');
   /* --- head --- */
   const tilt = m === 'cheer' ? `rotate(-7 ${f(hx)} ${f(hy + hr * .6)})` : m === 'hungry' ? 'translate(0 -3)' : sleep ? `rotate(6 ${f(hx)} ${f(hy + hr * .6)})` : '';

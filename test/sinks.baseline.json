@@ -44,6 +44,11 @@
     "raw": 244,
     "allowed": 0
   },
+  "js/pet3d.js": {
+    "sinks": 0,
+    "raw": 0,
+    "allowed": 0
+  },
   "js/snd.js": {
     "sinks": 0,
     "raw": 0,

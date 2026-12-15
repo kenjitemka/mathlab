@@ -149,7 +149,7 @@ function route() {
   if (h === 'home' && r !== 'guest' && r !== 'student') h = HOMEOF[r];
   const a = Object.hasOwn(ALLOW, h) ? ALLOW[h] : null; if (a !== '*' && !(a || []).includes(r)) { h = HOMEOF[r]; history.replaceState(null, '', '#' + h); }
   E.set = st.set; const pp = pr(); { const pid = r === 'student' && pp ? pp.id : null; if (mem.sessPid !== pid) { mem.sessPid = pid; mem.sess = { n: 0 }; mem.meal = {}; mem.trial = null; } } /* a new child (or sign-out) starts a new session */ if (r === 'student' && h !== 'diag') hungerTouch(pp); MP.Snd.on = !(r === 'student' && pp && pp.snd === false);
-  mem.view = h; chrome(h); act = {}; V[h](); Tu.show(r === 'student' && h !== 'diag' && h !== 'trial'); /* «Ур сорил» has no hints */ Tu.changed();
+  mem.view = h; chrome(h); act = {}; Pet.live.leave(); /* the 3D pet never outlives its screen */ V[h](); Tu.show(r === 'student' && h !== 'diag' && h !== 'trial'); /* «Ур сорил» has no hints */ Tu.changed();
   if (r === 'student' && pp && Pet.night() && h !== 'diag' && (!mem.nightAt || Date.now() - mem.nightAt > 3600e3)) { mem.nightAt = Date.now(); setTimeout(bedtime, 400); }
 }
 function go(h) { if (location.hash === '#' + h) route(); else location.hash = h; }
@@ -863,13 +863,15 @@ V.path = function () {
 /* ================= ТАМАГОЧИ ================= */
 const pic = id => ico(IC[id] ? id : 'gift');
 const EXCL = [['head2', 'head3'], ['arm2', 'arm3'], ['body2', 'body3']];
-function openPet() { const d = dialog('<div id="proom"></div>', {}, 'wide room-dlg'); petRoom(d.querySelector('#proom'), true, () => { d.remove(); const p = pr(), mp = app.querySelector('.mini-pet'); if (mp && p.pet) mp.innerHTML = `${Pet.view(p.pet, { grade: p.gr, context: 'avatar' })}<span class="sm">${esc(p.pet.name)}</span>`; const pc = app.querySelector('.pts b'); if (pc) pc.textContent = fmtN(p.pts || 0); }); }
+function openPet() { const d = dialog('<div id="proom"></div>', {}, 'wide room-dlg'), rm = d.remove; d.remove = () => { Pet.live.leave(); rm(); }; /* every way out (button, Escape, backdrop) frees the 3D pet */ petRoom(d.querySelector('#proom'), true, () => { d.remove(); const p = pr(), mp = app.querySelector('.mini-pet'); if (mp && p.pet) mp.innerHTML = `${Pet.view(p.pet, { grade: p.gr, context: 'avatar' })}<span class="sm">${esc(p.pet.name)}</span>`; const pc = app.querySelector('.pts b'); if (pc) pc.textContent = fmtN(p.pts || 0); }); }
 function petRoom(host, modal, onClose) {
-  const p = pr(); host.innerHTML = '<div class="room-h"></div>'; const H = host.firstChild; let stopG = null;
+  const p = pr(); host.innerHTML = '<div class="room-h"></div>'; const H = host.firstChild; let stopG = null, hero = null;
+  // The hero is always drawn as the sticker first; Pet.live swaps a 3D pet in over it when it can (see js/pet.js).
+  const live = () => { const w = H.querySelector('#pw'); if (w && hero && H.isConnected !== false) Pet.live.mount(w, hero[0], hero[1]); };
   const fx = (sym, n) => { const f = H.querySelector('#fx'); if (!f) return; for (let i = 0; i < n; i++) { const e = document.createElement('span'); e.className = 'fxi fx-' + sym; e.style.left = 20 + Math.random() * 60 + '%'; e.style.animationDelay = i * 0.08 + 's'; f.append(e); setTimeout(() => e.remove(), 1600); } };
-  const anim = c => { const w = H.querySelector('#pw'); if (!w) return; w.classList.remove('eat', 'dance', 'wash', 'morph', 'love'); void w.offsetWidth; w.classList.add(c); };
+  const anim = c => { const w = H.querySelector('#pw'); if (!w) return; w.classList.remove('eat', 'dance', 'wash', 'morph', 'love'); void w.offsetWidth; w.classList.add(c); Pet.live.act(c); };
   const sayIt = m => { mem.psay = m; const b = H.querySelector('#bub'); if (b) { b.textContent = m; b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); } };
-  function adopt(sw) { let pick = sw ? p.pet.kind : 'robot';
+  function adopt(sw) { let pick = sw ? p.pet.kind : 'robot'; hero = null; Pet.live.leave();
     H.innerHTML = `<h1>${sw ? 'Өөр тамагочи сонгох' : 'Өөрийн тамагочиг сонго'}</h1><p class="lead">${sw ? 'Өсөлт, оноо, худалдаж авсан бүх зүйл хадгалагдана.' : 'Зөв бодсон бодлого бүр 1 амттан, 5–10 оноо болно. Амттнаар хооллох тусам өсөж, оноогоор хувцас, өнгө, эд анги авч, тоглоом тоглоно. Санаа зоволтгүй: хэзээ ч өлсөж үхэхгүй.'}</p>
     <div class="adopt-grid">${Object.entries(Pet.KINDS).map(([k, v]) => `<button class="adopt-c" data-r="kind" data-k="${k}" aria-pressed="${k === pick}">${Pet.view(k, { stage: 2, context: 'list' })}<b>${v.n}</b><span class="sm mut">${v.d}</span></button>`).join('')}</div>
     <form class="row" style="margin-top:20px" id="af">${sw ? '' : '<label class="f">Нэр өгөх <input id="an" maxlength="20" autocomplete="off" placeholder="жишээ нь Цоохор, Бобо"></label>'}<button class="btn big-b" type="submit">${sw ? 'Солих' : 'Үрчлэх'}</button>${modal || sw ? '<button class="btn lt" type="button" data-r="back">Буцах</button>' : ''}</form>`;
@@ -905,7 +907,7 @@ function petRoom(host, modal, onClose) {
       <div class="tabs room-tabs" role="tablist">${[['shop', ico('shop') + ' Дэлгүүр'], ['wear', ico('shirt') + ' Шүүгээ' + dDot(p)]].concat(young(p) || E.gamesOn(p) ? [['game', ico('pad') + ' Тоглоом']] : []).map(([k, t]) => `<button role="tab" aria-selected="${k === tab}" data-r="tab" data-t="${k}">${t}</button>`).join('')}</div>
       <div class="tabc">${tabHTML(tab, pt, night)}</div>
       <p class="sm" style="margin-top:14px">${modal ? '<button class="btn" data-r="close">← Бодлого руугаа буцах</button> ' : '<a class="btn" href="#learn">Дасгал хийж оноо цуглуулах</a> '}<button class="lnk" data-r="rename">Нэр солих</button> · <button class="lnk" data-r="switch">Өөр тамагочи</button>${!young(p) ? ' · <a href="#stars">Мэдлэгийн одон орон</a>' : ''}</p></div></div>`;
-    H.onclick = click;
+    H.onclick = click; hero = [pt, { state: mood, grade: p.gr, context: 'room' }]; live();
   }
   function click(e) {
     const b = e.target.closest('[data-r]'); if (!b || b.disabled) return; const pt = p.pet, r = b.dataset.r, id = b.dataset.id;
@@ -936,7 +938,7 @@ function petRoom(host, modal, onClose) {
     if (r === 'switch') return adopt(true);
     if (r === 'game') { const g = MP.Games.LIST.find(x => x.id === b.dataset.g); if (!g || Pet.night()) return draw('game'); const c = E.gamePay(p, g.id); if (!c.ok) return draw('game'); save();
       // One pay/cap path for the first round and «Дахин»; the shell's stop runs exactly once (leave or restart), the shell draws start / result cards.
-      const d = dialog('<div id="gmh"></div>', {}, 'wide gmd');
+      Pet.live.leave(); const d = dialog('<div id="gmh"></div>', {}, 'wide gmd'), rm = d.remove; d.remove = () => { rm(); live(); }; // one WebGL scene at a time: the room's pet rests while a game runs
       const kill = () => { if (stopG) { const f = stopG; stopG = null; f(); } };
       const launch = () => { const host = d.querySelector('#gmh'); host.innerHTML = '';
         stopG = MP.Games.run(g.id, host, pt, sc => { const nb = sc > (pt.best[g.id] || 0); if (nb) pt.best[g.id] = sc; Pet.addJoy(pt, 15); save(); MP.Snd.level(); toast(fmtN(num(sc)) + ' оноо' + (nb ? ' · Шинэ дээд амжилт!' : '')); },

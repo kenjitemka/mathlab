@@ -330,10 +330,12 @@ const BOT4 = [
   { hx: 143, hy: 71.5, hr: 35.5, bx: 71, by: 115.6, brx: 50, bry: 23.5, hump: 16.4, lw: 10.8 },
   { hx: 146, hy: 60.5, hr: 34, bx: 70, by: 108.5, brx: 54.5, bry: 24.5, hump: 20.0, lw: 11.2 }
 ];
+/* The «Илүү өхөөрдөм» calf at growth t (0..3): the one set of numbers both renderers read, so the 3D calf (js/pet3d.js)
+   grows exactly like the sticker. */
+const botCute = t => { const d = tblN(BOT4, t); d.hr *= 1.17; d.hy += d.hr * .1; d.bry *= 1.08; d.brx *= .93; d.by += 5; d.lw *= 1.2; d.hump *= 1.1; return d; };
 function botgoC(o) {
   const K = kitC(o.W || 4, o.key === false ? 0 : 5), { sh, ln, out } = K, c = o.c, m = o.mood, F = o.F, s = F === 0 ? 0 : F === 3 ? 2 : 1, G = 182, W = o.wear || [];
-  let { hx, hy, hr, bx, by, brx, bry, hump, lw } = tblN(BOT4, o.t); const sleep = m === 'sleep', hoof = o.polish > 1 ? GOLD : '#6b4423';
-  if (o.cute) { hr *= 1.17; hy += hr * .1; bry *= 1.08; brx *= .93; by += 5; lw *= 1.2; hump *= 1.1; }
+  let { hx, hy, hr, bx, by, brx, bry, hump, lw } = o.cute ? botCute(o.t) : tblN(BOT4, o.t); const sleep = m === 'sleep', hoof = o.polish > 1 ? GOLD : '#6b4423';
   if (sleep) { by = G - bry + 2; hx = bx + brx + hr * .42; hy = G - hr * .84; }
   if (o.cute && sleep) hx = Math.min(hx, 194 - hr);
   const dy = m === 'happy' ? -8 : 0, L = [];
@@ -756,6 +758,65 @@ Pet.view = (pet, opts) => {
   return Pet.svg(pet, { mood: opts.state != null ? opts.state : opts.mood, grade: opts.grade, stage: opts.stage, wear: opts.wear, size: opts.size, head: opts.head, game: opts.context === 'game', still: opts.reducedMotion === true || opts.still === true, car: opts.car, fly: opts.fly, drops: opts.drops });
 };
 Pet.of = (pet, o) => Pet.svg(pet, o);
+/* What the 3D renderer is given: the same normalised look the sticker is drawn from, as numbers and table values only.
+   Stored strings never get here: ids are catalogue keys that lookOf / dropList matched, colours come from the tables
+   above, the name is not part of it. rs is the numeric seed of an item's own generator (the one dLook builds). */
+Pet.look3d = (kp, o) => {
+  const n = lookOf(kp, o); if (!n) return null;
+  const a = age(n.grade != null ? { grade: n.grade } : { stage7: n.stage });
+  const dd = n.dd.map(([id, s, fz]) => { const L = dLook(DC[id], s, fz); return { id: L.id, ty: L.ty, sh: L.sh, t: L.t, f: L.f, s: L.s, v: L.v, c1: L.c1, c2: L.c2, c3: L.c3, tr: L.tr, rs: (hash(L.id) ^ Math.imul(L.s + 1, 2654435761)) | 0 || 1 }; });
+  const dc = dd.find(d => d.ty === 'col'), c = dc ? { body: dc.c1, dark: dc.c2, light: dc.c3 } : own(Pet.COLS, n.col) ? Pet.COLS[n.col] : PAL[n.kind];
+  return { kind: n.kind, t: a.t, F: a.F, polish: a.polish, mood: n.mood, seed: n.seed, wear: n.wear, dd, c: { body: c.body, dark: c.dark, light: c.light }, dims: n.kind === 'botgo' ? botCute(a.t) : null, label: Pet.KINDS[n.kind].d };
+};
+/* ---------- the live 3D pet (pet room only) ----------
+   Pet.view always returns the sticker. Pet.live.mount(host, pet, opts) then upgrades that one hero in place: a canvas is
+   laid over the sticker and the sticker is hidden (it stays in the page as the fallback and keeps the box's size).
+   3D is used only when ALL of these hold; otherwise nothing happens and the page is exactly the 2D one:
+     context 'room' · the kind is in KINDS · this session has not failed before (off) · WebGL2 exists · js/pet3d.js and
+     vendor/three/r187 loaded · the builder draws every worn thing (supports) · the first frames are fast enough (the stage
+     measures them; over SLOW_MS median it calls fail). With prefers-reduced-motion the stage draws one still frame.
+   Nothing of pet3d.js or three.js is requested before the first mount() that passes the cheap checks. mount returns the
+   decision as a word (tests read it): '3d', 'loading', or why it stayed 2D. */
+const L3 = Pet.live = { KINDS: ['botgo'], SLOW_MS: 34, PROBE: 60, off: false, why: '', gl: null, ready: false, loading: null, stage: null, want: null, t0: 0, ttf: 0 };
+// 33.3 ms is a healthy 30 Hz display (battery savers cap there); a median over 34 ms means frames are being missed.
+L3.glOK = () => { try { const g = document.createElement('canvas').getContext('webgl2'); if (!g) return false; const x = g.getExtension && g.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); return true; } catch (e) { return false; } };
+L3.load = () => import('./pet3d.js').then(() => MP.Pet3D.load());
+L3.reduce = () => !!(globalThis.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+L3.now = () => (globalThis.performance ? performance.now() : Date.now());
+// prefers-reduced-motion can flip while the room is open (the OS switch, a battery saver): the pet is then rebuilt as
+// a still or as a moving one. Listened to only while a stage exists.
+L3.mq = null;
+L3.flip = () => { if (!L3.want || !L3.stage) return; const s = L3.stage; L3.stage = null; s.dispose(); L3.show(); if (!L3.stage) L3.watch(false); };
+L3.watch = on => {
+  const m = L3.mq; L3.mq = null; if (m) m.removeEventListener('change', L3.flip);
+  if (!on || !globalThis.matchMedia) return; const q = matchMedia('(prefers-reduced-motion: reduce)');
+  if (q && q.addEventListener && q.removeEventListener) { q.addEventListener('change', L3.flip); L3.mq = q; } // old Safari has neither: no live switch there
+};
+L3.drop = () => { L3.watch(false); const s = L3.stage; L3.stage = null; if (s) s.dispose(); };
+// A failure is for the whole session: a device that was too slow, lost its context or could not load the code once
+// is not asked again until the page is reloaded.
+L3.fail = why => { L3.off = true; L3.why = why; L3.want = null; L3.drop(); };
+L3.leave = () => { L3.want = null; L3.drop(); };
+L3.act = name => { if (L3.stage) L3.stage.act(name); };
+L3.show = () => {
+  const w = L3.want, P3 = MP.Pet3D; if (!w || !w.host || w.host.isConnected === false) return 'gone';
+  if (!P3.supports(w.look)) { L3.drop(); return 'item'; } // never a 3D pet with a piece of clothing missing
+  try {
+    if (L3.stage && L3.stage.dead()) L3.stage = null; // it gave itself back after its canvas left the page
+    if (!L3.stage) { const st = L3.stage = P3.stage({ reduce: L3.reduce(), slowMs: L3.SLOW_MS, probe: L3.PROBE, onFail: L3.fail, onGone: () => { if (L3.stage === st) { L3.stage = null; L3.watch(false); } } }); L3.watch(true); }
+    L3.stage.mount(w.host, w.look); if (!L3.ttf) L3.ttf = L3.now() - L3.t0; return '3d';
+  } catch (e) { L3.fail('error'); return 'error'; }
+};
+L3.mount = (host, pet, opts) => {
+  opts = opts && typeof opts === 'object' ? opts : {};
+  const look = opts.context === 'room' ? Pet.look3d(pet, { mood: opts.state != null ? opts.state : opts.mood, grade: opts.grade, stage: opts.stage, wear: opts.wear, drops: opts.drops }) : null;
+  const why = !host ? 'host' : !look ? 'context' : !L3.KINDS.includes(look.kind) ? 'kind' : L3.off ? L3.why : (L3.gl == null && (L3.gl = L3.glOK()), !L3.gl) ? 'webgl' : '';
+  if (why) { L3.leave(); return why; }
+  L3.want = { host, look };
+  if (L3.ready) return L3.show();
+  if (!L3.loading) { L3.t0 = L3.now(); L3.loading = Promise.resolve().then(L3.load).then(() => { L3.ready = true; L3.show(); }, () => L3.fail('load')); }
+  return 'loading';
+};
 /* ================= Step 16 drops: catalogue, art, rolls, inventory =================
    A parametric catalogue on top of the drawn pieces: 8 types x a few shapes x curated colourways; the tier decides the
    finish (plain -> two-tone -> patterned trim -> gold trim -> gold trim plus sparkles); a per-instance seed (0..9999) shifts

@@ -984,9 +984,13 @@ V.map = function () {
   freeRO(); const g = mem.mapG || (pr() && role() === 'student' ? pr().gr : 3); mem.mapG = g; const ks = MP.skills.filter(k => k.gr === g);
   app.innerHTML = `<h1>Хөтөлбөрийн зураглал</h1><p class="lead">Анги бүрийн сэдэв, өмнөх мэдлэг, түгээмэл буруу ойлголт, нөхөх хамгийн жижиг алхам, ахих нотолгоо, эх сурвалж. Cambridge-ийн харгалзаа ойролцоо.</p>
   <div class="tabs" role="group" aria-label="Анги">${MP.GRADES.map(x => `<button class="chip" aria-pressed="${x === g}" data-a="g" data-g="${x}">${x}-р анги</button>`).join('')}</div>
-  <div class="cards2">${MP.DKEYS.map(s => { const L = ks.filter(k => MP.dOf(k.s) === s); return L.length ? `<div class="card"><h2>${SN[s]}</h2>${L.map(k => `<details data-id="${k.id}"><summary><span class="sm mut">${k.c}</span> ${k.t} ${k.el ? '<span class="tag el">сонгон</span>' : ''}</summary><div class="body"></div></details>`).join('')}</div>` : ''; }).join('')}</div>`;
+  <div class="cards2 mapc">${MP.DKEYS.map(s => { const L = ks.filter(k => MP.dOf(k.s) === s); return L.length ? `<div class="card"><h2>${SN[s]}</h2><button type="button" class="btn sm lt solo-x" data-a="mapAll">Бүх салбарыг харах</button>${L.map(k => `<details data-id="${k.id}"><summary><span class="sm mut">${k.c}</span> ${k.t} ${k.el ? '<span class="tag el">сонгон</span>' : ''}</summary><div class="body"></div></details>`).join('')}</div>` : ''; }).join('')}</div>`;
   act.g = b => { mem.mapG = +b.dataset.g; V.map(); }; bindSv();
-  app.querySelectorAll('details').forEach(d => d.addEventListener('toggle', () => { if (!d.open || d.dataset.f) return; d.dataset.f = 1; const k = MP.byId[d.dataset.id]; const ex = E.bank(k.id, 2)[0];
+  // An open topic needs the full width to be readable, so the other strand columns step aside until it is closed.
+  // CSS applies this only while the grid really has several columns (container query on .mapc).
+  const wrap = app.querySelector('.cards2'), solo = () => { if (!wrap || !wrap.classList) return; wrap.classList.toggle('solo', !!wrap.querySelector('details[open]')); wrap.querySelectorAll('.card').forEach(c => c.classList.toggle('on', !!c.querySelector('details[open]'))); };
+  act.mapAll = b => { const c = b.closest('.card'); if (c) c.querySelectorAll('details[open]').forEach(d => { d.open = false; }); solo(); };
+  app.querySelectorAll('details').forEach(d => d.addEventListener('toggle', () => { solo(); if (d.open && d.scrollIntoView) d.scrollIntoView({ block: 'nearest' }); if (!d.open || d.dataset.f) return; d.dataset.f = 1; const k = MP.byId[d.dataset.id]; const ex = E.bank(k.id, 2)[0];
     d.querySelector('.body').innerHTML = `<div class="kv"><b>Эх сурвалж</b><span>${srcOf(k)}</span><b>Cambridge</b><span>${MP.camb(k)} (ойролцоо)</span>
     <b>Өмнөх мэдлэг</b><span>${k.p.length ? k.p.map(q => `${T(q)} <span class="sm mut">(${MP.byId[q] ? MP.byId[q].gr + '-р анги' : ''})</span>`).join('; ') : '—'}</span>
     <b>Түгээмэл буруу ойлголт</b><span>${misOf(k.id).map(esc).join('<br>') || '—'}</span>

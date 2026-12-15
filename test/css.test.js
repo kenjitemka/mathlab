@@ -194,5 +194,17 @@ for (const f of FILES) {
 const vj = fs.readFileSync(path.join(ROOT, 'vercel.json'), 'utf8');
 ok(/style-src 'self' 'unsafe-inline' https:\/\/fonts\.googleapis\.com/.test(vj) && /font-src 'self' https:\/\/fonts\.gstatic\.com/.test(vj), 'vercel.json CSP still allows inline <style> and Google Fonts');
 
+// Curriculum map: an open topic takes the whole row while the grid has several columns (two fit from 704px of
+// container width); a single stacked column is left untouched.
+{ const R = rules(css['index.html']), wide = r => /@container\s*\(min-width:\s*704px\)/.test(r.at), find = (sel, f) => R.find(r => r.sel === sel && f(r));
+  const hide = find('.cards2.solo>.card:not(.on)', wide), span = find('.cards2.solo>.card.on', wide), back = find('.cards2.solo>.card.on .solo-x', wide), base = find('.solo-x', r => !r.at);
+  ok(hide && decls(hide.body).display === 'none', 'map: the other strand columns hide while a topic is open (wide screens only)');
+  ok(span && decls(span.body)['grid-column'] === '1/-1', 'map: the open strand spans every column');
+  ok(base && decls(base.body).display === 'none' && back && decls(back.body).display !== 'none', 'map: the "show all strands" button appears only in the full-width state');
+  ok(!R.some(r => /\.cards2\.solo/.test(r.sel) && !wide(r)), 'map: no full-width rule applies to a single-column grid');
+  const mc = find('.mapc', r => !r.at); ok(mc && decls(mc.body)['container-type'] === 'inline-size' && /class="cards2 mapc"/.test(fs.readFileSync(path.join(ROOT, 'js/app.js'), 'utf8')), 'map: the grid is the query container');
+  const app = fs.readFileSync(path.join(ROOT, 'js/app.js'), 'utf8');
+  ok(/classList\.toggle\('solo'/.test(app) && /act\.mapAll\s*=/.test(app) && /data-a="mapAll"/.test(app), 'map: the view toggles the full-width state and wires the button'); }
+
 console.log(`\ncss.test: ${total - bad}/${total} checks passed`);
 process.exit(bad ? 1 : 0);

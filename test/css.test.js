@@ -47,7 +47,7 @@ const T = {}; for (const f of FILES) T[f] = tokens(f);
 
 // ---- 1. every var(--x) is defined; dynamic ones are set from JS ------------------------------------------------------
 const jsSrc = fs.readdirSync(path.join(ROOT, 'js')).map(n => fs.readFileSync(path.join(ROOT, 'js', n), 'utf8')).join('\n');
-const DYNAMIC = { '--fs': /setProperty\('--fs'/, '--c': /style="--c:/ }; // set at runtime by app.js / games.js
+const DYNAMIC = { '--fs': /setProperty\('--fs'/, '--c': /style="--c:/, '--abar-h': /setProperty\('--abar-h'/ }; // set at runtime by app.js / games.js
 for (const f of FILES) {
   const declared = new Set([...css[f].matchAll(/(--[\w-]+)\s*:/g)].map(m => m[1]));
   const used = new Set([...css[f].matchAll(/var\(\s*(--[\w-]+)/g)].map(m => m[1]));
@@ -105,6 +105,18 @@ const DSET = ['bg', 'paper', 'paper2', 'ink', 'ink-fix', 'mut', 'line', 'edge', 
 for (const n of CORE) {
   const a = T['index.html'], b = T['arga-zui.html'], k = '--' + n;
   ok(JSON.stringify([a.plain[k], a.ld[k]]) === JSON.stringify([b.plain[k], b.ld[k]]) && a.plain[k], `token ${k} differs between index.html and arga-zui.html`);
+}
+
+// privacy.html (CTO merge fix): the theme tokens are the same block as index.html, and its own rules use only var() colours.
+{
+  const pv = fs.readFileSync(path.join(ROOT, 'privacy.html'), 'utf8'); src['privacy.html'] = pv; css['privacy.html'] = strip(styleOf(pv));
+  const a = T['index.html'], b = tokens('privacy.html'), keys = o => Object.keys(o).sort().join(' ');
+  ok(keys(a.plain) === keys(b.plain) && keys(a.ld) === keys(b.ld) && b.plainFirst, 'privacy.html declares the same theme tokens as index.html');
+  for (const k of Object.keys(a.plain)) ok(JSON.stringify([a.plain[k], a.ld[k]]) === JSON.stringify([b.plain[k], b.ld[k]]), `privacy.html token ${k} differs from index.html`);
+  const own = rules(css['privacy.html']).filter(r => r.sel !== ':root' && !/^:root\[/.test(r.sel));
+  ok(own.length >= 4 && own.every(r => !/#[0-9a-fA-F]{3,8}\b|rgba?\(/.test(r.body)), 'privacy.html page rules use tokens, not colour literals');
+  const used = new Set([...css['privacy.html'].matchAll(/var\(\s*(--[\w-]+)/g)].map(m => m[1])), decl = new Set([...css['privacy.html'].matchAll(/(--[\w-]+)\s*:/g)].map(m => m[1]));
+  for (const u of used) ok(decl.has(u), `privacy.html: var(${u}) is used but never defined`);
 }
 
 // ---- 4. WCAG contrast ------------------------------------------------------------------------------------------------

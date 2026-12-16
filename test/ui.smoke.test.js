@@ -174,17 +174,17 @@ for (const [fx, json] of fixtures.filter(f => f[0] !== 'hostile')) {
   ok(audit('<button class="x"><svg></svg></button>', { noH1: true }).length === 1 && audit('<button aria-label="x"></button>', { noH1: true }).length === 0 && audit('<i title="t"></i>', { noH1: true }).length === 1 && audit('<p style="color:#fff">a</p>', { noH1: true }).length === 1 && audit('<input id="a">', { noH1: true }).length === 1, 'audit(): catches unnamed buttons, title-only names, hard-coded inline colours and unlabelled fields');
 }
 
-// 4m. Mixed review «Холимог давтлага» end to end: entry card on home, a run of 6 items without hints, results applied once.
+// 4m. Mixed review «Холимог давтлага» end to end: entry card on home, a run of 9 items (3 per skill) without hints, results applied once.
 { const mp = JSON.parse(fixtures.find(f => f[0] === 'mid-practice')[1]), p = mp.profs.p1x, D = 864e5;
   ['g7_eq', 'g6_ratio', 'g7_int'].forEach(id => { p.sk[id] = Object.assign({ st: 'ok', lv: 3, run: 0, err: 0, n: 9, ok: 9, fails: 0, box: 0, due: H.NOW + D, k: {}, mast: 0, pk: 0.9, nl: 0 }, { okT: H.NOW - 2 * D }); });
   const c = boot(JSON.stringify(mp), { role: 'student', id: 'p1x', t: H.NOW }, '#home');
   const click = a => (c.dom.app()._L.click || []).forEach(f => f({ target: { closest: s => (s === '[data-a]' ? { dataset: { a } } : null) }, preventDefault() { } }));
   let r = render(c, 'home'); ok(!r.err && /data-h="mix"/.test(r.html) && /Холимог давтлага/.test(r.html), 'mix: home shows the entry card when 3 skills are proficient for a day');
-  r = render(c, 'mix'); ok(!r.err && /Холимог давтлага · 1\/6/.test(r.html) && !/E\.mpct|% эзэмшил/.test(r.html), 'mix: run starts at item 1/6 ' + (r.err ? r.err.message : ''));
-  let n = 0; for (let i = 0; i < 6; i++) { click('idk'); n += /Энэ бодлогын бодолтыг харъя/.test(c.dom.els['#fb'] ? c.dom.els['#fb'].innerHTML : '') ? 1 : 0; click('next'); }
+  r = render(c, 'mix'); ok(!r.err && /Холимог давтлага · 1\/9/.test(r.html) && !/E\.mpct|% эзэмшил/.test(r.html), 'mix: run starts at item 1/9 ' + (r.err ? r.err.message : ''));
+  let n = 0; for (let i = 0; i < 9; i++) { click('idk'); n += /Энэ бодлогын бодолтыг харъя/.test(c.dom.els['#fb'] ? c.dom.els['#fb'].innerHTML : '') ? 1 : 0; click('next'); }
   const html = c.dom.app().innerHTML, st = JSON.parse(c.store['mathchin.v1']), q = st && st.profs.p1x;
-  ok(/Холимог давтлага дууслаа/.test(html) && n === 6, `mix: six final answers, then the result card (${n})`);
-  ok(q && q.mix && q.mix.done && q.mix.r.join('') === '000000' && [...new Set(q.mix.q.map(x => x[0]))].every(id => q.sk[id].st === 'learn' && q.sk[id].lv === 3), 'mix: 0/2 on each proficient (or diagnostic-solid) skill -> back to Хүнд practice, saved');
+  ok(/Холимог давтлага дууслаа/.test(html) && n === 9, `mix: nine final answers, then the result card (${n})`);
+  ok(q && q.mix && q.mix.done && q.mix.r.join('') === '000000000' && [...new Set(q.mix.q.map(x => x[0]))].every(id => q.sk[id].st === 'learn' && q.sk[id].lv === 3), 'mix: 0/3 on each proficient (or diagnostic-solid) skill -> back to Хүнд practice, saved');
   r = render(c, 'home'); ok(!r.err && !/data-h="mix"/.test(r.html), 'mix: once a day, no entry card after the run');
   r = render(c, 'mix'); ok(!r.err && /хийгдсэн|дууслаа/.test(c.dom.app().innerHTML), 'mix: reopening today shows that it is done'); }
 
@@ -200,12 +200,13 @@ for (const [fx, json] of fixtures.filter(f => f[0] !== 'hostile')) {
 // 4o. A correct answer that ends in a level reset (cto-engine.md L4) is shown as correct, not as a solution walk-through.
 { const mp = JSON.parse(fixtures.find(f => f[0] === 'mid-practice')[1]); const c = boot(JSON.stringify(mp), { role: 'student', id: 'p1x', t: H.NOW }, '#home');
   const click = a => (c.dom.app()._L.click || []).forEach(f => f({ target: { closest: s => (s === '[data-a]' ? { dataset: { a } } : null) }, preventDefault() { } }));
-  const r = render(c, 'learn'), E = globalThis.MP.E, orig = E.answer; E.answer = () => ({ act: 'reset', solved: true, pts: 5, k: 'unk', down: 'g6_eq', lesson: 'g6_eq' });
-  click('idk'); E.answer = orig; const fb = (c.dom.els['#fb'] || {}).innerHTML || '';
-  ok(!r.err && /<b>Зөв!<\/b>/.test(fb) && !/Энэ бодлогын бодолтыг харъя/.test(fb) && /g6_eq|суурь сэдэв/.test(fb), 'reset after a correct answer: «Зөв!», no solution walk-through'); }
+  const r = render(c, 'learn'), E = globalThis.MP.E, orig = E.answer, ck = globalThis.MP.check; E.answer = () => ({ act: 'reset', solved: true, pts: 5, k: 'unk', down: 'g6_eq', lesson: 'g6_eq' }); globalThis.MP.check = () => ({ ok: true });
+  click('submit'); E.answer = orig; globalThis.MP.check = ck; const fb = (c.dom.els['#fb'] || {}).innerHTML || '';
+  const stx = (c.dom.els['#stx'] || {}).innerHTML || '';
+  ok(!r.err && /<b>Зөв!<\/b>/.test(fb) && !/Энэ бодлогын бодолтыг харъя/.test(fb + stx) && /g6_eq|суурь сэдэв/.test(stx), 'reset after a correct answer: «Зөв!», no solution walk-through'); }
 
 // 5m. Practice header: the exact counter from E.need in grade-dependent words, no BKT % for the student, hint pre-warning.
-for (const [gr, re] of [[7, /(Дунд шат|Хүнд шат|Чадварлаг) хүртэл: \d+ зөв/], [5, /Дахиад \d+ бодлогыг өөрөө зөв бод → (Дунд шат|Хүнд шат|Чадварлаг)/]]) {
+for (const [gr, re] of [[7, /(Дунд шат|Хүнд шат|Чадварлаг) хүртэл: \d+ зөв/], [5, /Өөрөө зөв бодсон дахиад \d+ бодлого → (Дунд шат|Хүнд шат|Чадварлаг)/]]) {
   const mp = JSON.parse(fixtures.find(f => f[0] === 'mid-practice')[1]); mp.profs.p1x.gr = gr;
   const c = boot(JSON.stringify(mp), { role: 'student', id: 'p1x', t: H.NOW }, '#home'); const r = render(c, 'learn');
   ok(!r.err && re.test(r.html) && !/% эзэмшил|class="errs"/.test(r.html) && /id="hw"/.test(r.html), `learn header for grade ${gr}: counter ${re}, no %, hint pre-warning ${r.err ? r.err.message : ''}`); }
@@ -213,7 +214,7 @@ for (const [gr, re] of [[7, /(Дунд шат|Хүнд шат|Чадварлаг
 // 5n. The hint pre-warning goes away once the child has answered or asked for help (it stays only before the first attempt).
 { const mp = JSON.parse(fixtures.find(f => f[0] === 'mid-practice')[1]); const c = boot(JSON.stringify(mp), { role: 'student', id: 'p1x', t: H.NOW }, '#home');
   const click = a => (c.dom.app()._L.click || []).forEach(f => f({ target: { closest: s => (s === '[data-a]' ? { dataset: { a } } : null) }, preventDefault() { } }));
-  const r = render(c, 'learn'), hw0 = c.dom.app().querySelector('#hw'); click('idk'); const hw = c.dom.app().querySelector('#hw');
+  const r = render(c, 'learn'), hw0 = c.dom.app().querySelector('#hw'), ck = globalThis.MP.check; globalThis.MP.check = () => ({ ok: false }); click('submit'); globalThis.MP.check = ck; const hw = c.dom.app().querySelector('#hw');
   ok(!r.err && hw0 && (!hw || hw.hidden || hw.isConnected === false || hw._removed), `hint pre-warning is gone after the first answer (${hw ? 'still shown' : 'removed'})`); }
 
 // 6m. Khan UI pass: one mastery number, new practice header and action bar, figure labels, teacher cards and grid.
@@ -223,12 +224,16 @@ for (const [gr, re] of [[7, /(Дунд шат|Хүнд шат|Чадварлаг
   const gm = (/id="g-meta"><b>(\d+)<\/b> сэдэв · <b>(\d+)<\/b>/.exec(b.html) || []).slice(1); ok(!a.err && !b.err && num(a.html) && num(a.html) === `${gm[1]} / ${gm[0]}`, `home and the grade page show the same mastery number (${num(a.html)} / ${gm.join(',')})`);
   ok(!/class="sq l\d[^>]*><\/i>/.test(b.html.replace(/aria-hidden="true"/g, '')) || /role="img" aria-label="[^"]+: [^"]+"/.test(b.html), 'path: mastery icons carry a topic and a state label');
   ok(!/yl-now|tag l">Одоо ангид/.test(b.html) && />Одоо</.test(b.html), 'path: «Одоо» is a word, not a red marker');
-  // Merged layout (decisions.md): the one primary «Шалгах» heads #btns; hint, worked example, «Мэдэхгүй байна» and the tutor are quiet links below it.
-  const L = render(c, 'learn'); ok(!L.err && /id="btns"><button class="btn" data-a="submit">Шалгах<\/button><\/div>/.test(L.html) && (L.html.match(/data-a="submit"/g) || []).length === 1 && /class="lnk" data-a="hint"/.test(L.html) && /class="lnk" data-a="exv"/.test(L.html), 'practice: one primary (Шалгах) in #btns, Зөвлөгөө and Жишээ үзэх as quiet links');
-  ok(L.html.indexOf('id="btns"') < L.html.indexOf('id="fb"') && !/snd-b|class="mbar"|class="errs"|mst-w/.test(L.html), 'practice: feedback under the action row; sound, month bar and error dots are not in the header');
-  ok(/class="lnk idk" data-a="idk">Мэдэхгүй байна/.test(L.html), 'practice: «Мэдэхгүй байна» is a text button');
+  // Phase 3 layout (spec §3.4): the one primary «Шалгах» sits in the bottom bar (#btns) after the #fb status box and the quiet
+  // «Мэдэхгүй»; «Зөвлөгөө» and «Жишээ үзэх» links are gone (a miss offers the first step, a second miss the worked example).
+  const L = render(c, 'learn'), bar = L.html.slice(L.html.indexOf('id="abar"'));
+  ok(!L.err && /<span id="btns"><button class="btn pri" data-a="submit" id="nx">Шалгах<\/button><\/span>/.test(bar) && (L.html.match(/data-a="submit"/g) || []).length === 1 && !/data-a="hint"|data-a="exv"/.test(L.html), 'practice: one primary (Шалгах) in the bar, no hint or example links');
+  ok(bar.indexOf('id="fb"') > 0 && bar.indexOf('id="fb"') < bar.indexOf('id="btns"') && !/snd-b|class="mbar"|class="errs"|mst-w/.test(L.html), 'practice: feedback box in the bar; sound, month bar and error dots are not in the header');
+  ok(/<button class="ex-skip" type="button" data-a="idk"[^>]*>Мэдэхгүй<\/button>/.test(bar), 'practice: «Мэдэхгүй» is a quiet button in the bar');
   const click = (c2, a2) => (c2.dom.app()._L.click || []).forEach(f => f({ target: { closest: s => (s === '[data-a]' ? { dataset: { a: a2 } } : null) }, preventDefault() { } }));
-  click(c, 'exv'); ok(/Төстэй жишээг хамт харъя/.test((c.dom.els['#fb'] || {}).innerHTML || ''), 'practice: «Жишээ үзэх» opens a worked example in the feedback area');
+  const log0 = JSON.parse(c.store['mathchin.v1']).profs.p1x.log.length;
+  click(c, 'idk'); const stx = (c.dom.els['#stx'] || {}).innerHTML || '';
+  ok(/<p class="n">Алхам 1 \/ \d+<\/p>/.test(stx) && JSON.parse(c.store['mathchin.v1']).profs.p1x.log.length === log0, 'practice: «Мэдэхгүй» opens step 1 of N in the column and logs nothing (' + stx.slice(0, 60) + ')');
   // Every figure of a sampled problem is a labelled image.
   const E = globalThis.MP.E, ids = globalThis.MP.skills.filter(k => [1, 2, 3].some(lv => E.bank(k.id, lv).some(p => p.fig))).map(k => k.id); let seen = 0, bad2 = [];
   for (const id of ids.filter((_, i) => i % 3 === 0)) { const mp2 = JSON.parse(JSON.stringify(mp)); const pp = mp2.profs.p1x; pp.cur = id; pp.sk[id] = pp.sk[id] || { st: 'learn', lv: 1, run: 0, err: 0, n: 0, ok: 0, fails: 0, box: 0, due: 0, k: {}, mast: 0, pk: 0.3, nl: 0 };
@@ -303,6 +308,15 @@ for (const coarse of [true, false]) {
   const g0 = boot(cj, null, '#home'); r = render(g0, 'path'); ok(!r.err && globalThis.location.hash === '#path' && /<div class="grade"/.test(r.html), 'grade page (guest): #path lands on the grade page');
   const pa = boot(cj, { role: 'parent', id: 'p1x', t: H.NOW }, '#home'); r = render(pa, 'grade'); ok(!r.err && /<h1 class="h-page">4-р анги/.test(r.html) && /id="g-meta"><b>\d+<\/b> сэдэв · <b>\d+<\/b>/.test(r.html) && !/class="btn pri/.test(r.html), 'grade page (parent): the child\'s grade and counts, no practice button');
   ok(!/classList\.toggle\('solo'|act\.mapAll/.test(appSrc), 'grade page: the old strand-column «solo» map is gone'); }
+// 10m. Promo months are Ulaanbaatar months (CTO merge fix): the first «Сар» option of the admin promo form is E.monthKey(),
+// whatever the device's time zone. new Date(y, m, 1) in Seoul is 23:00 of the previous day in Ulaanbaatar.
+for (const tz of ['Asia/Seoul', 'Asia/Ulaanbaatar']) for (const t of [H.NOW, Date.UTC(2026, 11, 31, 16, 30), Date.UTC(2027, 0, 31, 15, 30)]) {
+  process.env.TZ = tz; const c = boot(fixtures.find(f => f[0] === 'class-of-5')[1], { role: 'admin', t: H.NOW }, '#home'); c.clock.t = t;
+  const r = render(c, 'admin'), sel = /<select id="pnm">([\s\S]*?)<\/select>/.exec(r.html || ''), first = sel && (/<option value="([^"]+)"/.exec(sel[1]) || [])[1];
+  const vals = sel ? [...sel[1].matchAll(/<option value="([^"]+)"/g)].map(m => m[1]) : [], mk = globalThis.MP.E.monthKey();
+  ok(!r.err && first === mk && vals.length === 3 && vals.every((v, i) => !i || v > vals[i - 1]), `promo months in ${tz} at ${new Date(t).toISOString()}: first option ${first} === E.monthKey() ${mk}, then ${vals.slice(1)}`);
+}
+process.env.TZ = 'Asia/Ulaanbaatar';
 console.log(`ui smoke: ${fixtures.length} fixtures, ${ROLES.length} roles, ${VIEWS.length} routable views; ${renders} renders (student/parent iterate every profile), ${total} assertions, ${bad} failed`);
 console.log('distinct views each role really renders (not redirected):', ROLES.map(r => `${r}=${direct[r].size}`).join(' '), '| redirected renders (disallowed pairs, only checked for no-throw):', ROLES.map(r => `${r}=${redirected[r]}`).join(' '));
 console.log('views:', VIEWS.join(' '));

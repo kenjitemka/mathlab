@@ -125,7 +125,7 @@ Tu.init = function (fn) {
   mode(); const cl = window.claude;
   if (cl && cl.use) { cl.use('sample').then(s => { sample = s || null; mode(); if (sample && sample.limits) sample.limits().then(l => { imgOK = !!(l && l.images); mode(); }).catch(() => { }); }).catch(() => { }); cl.use('tts').then(t => { tts = t || null; }).catch(() => { }); }
 };
-Tu.toggle = function (v) { open = v == null ? !open : v; $('.tu-p').hidden = !open; $('.tu-fab').setAttribute('aria-expanded', open); box.classList.toggle('on', open); if (open) { refreshCtx(); setTimeout(() => $('#tu-in').focus({ preventScroll: true }), 50); } else if (ac) ac.abort(); };
+Tu.toggle = function (v) { open = v == null ? !open : v; $('.tu-p').hidden = !open; $('.tu-fab').setAttribute('aria-expanded', open); box.classList.toggle('on', open); document.body.classList.toggle('tu-open', open); /* the exercise action bar hides while the panel is open */ if (open) { refreshCtx(); setTimeout(() => $('#tu-in').focus({ preventScroll: true }), 50); } else if (ac) ac.abort(); };
 Tu.show = function (v) { box.hidden = !v; if (!v && open) Tu.toggle(false); };
 Tu.changed = function () { if (open) refreshCtx(); };
 Tu.speak = function (text) { if (tts) return tts.speak(String(text).slice(0, 1900)).catch(() => { }); };

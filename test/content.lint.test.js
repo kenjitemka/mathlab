@@ -33,6 +33,7 @@ const walkText = p => { // every user-visible string of a problem, labelled
   if (p.fig) out.push(['fig', p.fig]);
   if (p.opts) p.opts.forEach((o, i) => { out.push(['opt' + i, o.h]); if (o.mis) out.push(['opt' + i + '.mis', o.mis]); });
   for (const s of [].concat(p.sol || [])) out.push(['sol', s]);
+  for (const s of [].concat(p.hs || [])) { out.push(['hs', Array.isArray(s) ? s[0] : s]); if (Array.isArray(s) && s[1]) out.push(['hs.fig', s[1]]); }
   if (p.errs) p.errs.forEach(e => { if (e && e[1]) out.push(['err', e[1]]); });
   if (p.fs) p.fs.forEach(f => { if (f.l) out.push(['fs.l', f.l]); });
   if (p.unit) out.push(['unit', p.unit]);

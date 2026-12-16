@@ -370,6 +370,31 @@ body[data-view=learn] .tu,body[data-view=review] .tu,body[data-view=challenge] .
 body[data-prac] .tu-fab{display:none}
 .fb{border-radius:var(--r-m);padding:var(--s4)}
 .fb p:last-child{margin-bottom:0}
+/* exercise screen (phase 3, spec §3.4-3.6): one narrow column, a bottom action bar, a lesson sidebar from 1024px */
+.exw{display:grid;gap:var(--s5);align-items:start}.exw .colx{width:100%;max-width:600px;margin:0 auto}.lside{display:none}
+body[data-prac]{padding-bottom:calc(var(--abar-h, 96px) + 16px)}body[data-prac] main{padding-bottom:var(--s4)}body[data-prac] #tabbar{display:none}
+body[data-prac] .tu{bottom:calc(var(--abar-h, 96px) + 12px)}
+.abar{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--paper);border-top:1px solid var(--line);box-shadow:var(--sh-up);padding:var(--s3) max(var(--s4),calc((100% - 600px) / 2)) calc(var(--s3) + env(safe-area-inset-bottom))}
+.abar .abin{display:grid;grid-template-columns:auto 1fr auto;gap:var(--s2) var(--s3);align-items:center}
+.abar .aprog{grid-column:1;display:flex;flex-direction:column;gap:var(--s1);font-size:var(--t-xs);font-weight:700;color:var(--mut)}
+.abar #fb{grid-column:1/-1;grid-row:1}.abar #fb:empty{display:none}.abar #btns{grid-column:3;display:flex;flex-wrap:wrap;gap:var(--s2);justify-content:flex-end}.abar .btn.pri{min-width:168px;margin:0}
+.ex-skip{all:unset;box-sizing:border-box;grid-column:2;justify-self:end;cursor:pointer;min-height:var(--tap);padding:0 var(--s3);border-radius:var(--r-pill);font-weight:700;color:var(--vio);text-decoration:underline;text-underline-offset:3px;display:inline-flex;align-items:center}
+.ex-skip[hidden]{display:none}.ex-skip:focus-visible,.lside .tog:focus-visible{outline:var(--focus-w) solid var(--focus);outline-offset:var(--focus-off)}
+@media (max-width:519px){.abar .abin{grid-template-columns:1fr auto}.abar .aprog{grid-column:1/-1;flex-direction:row;align-items:center;gap:var(--s2)}.ex-skip{grid-column:1;justify-self:start;padding-left:var(--s1)}.abar #btns{grid-column:2}.abar .btn.pri{min-width:0;padding-inline:22px}.nudge .t{flex-basis:100%}}
+body.kb-up .abar{position:static;margin-top:var(--s4);padding-inline:0;border:0;box-shadow:none;background:none}body[data-prac].kb-up{padding-bottom:var(--s4)}
+body.tu-open .abar{display:none}
+.nudge{display:flex;gap:var(--s3);align-items:center;flex-wrap:wrap;padding:10px 12px 10px 14px;border-radius:var(--r-m);background:var(--bluS);border:1px solid var(--line);font-weight:700;color:var(--ink)}
+.nudge .t{flex:1;min-width:150px}.nudge .t small{display:block;margin-top:2px;font-weight:600;color:var(--mut)}.nudge.ok{background:var(--grnS)}.nudge .btn{min-height:var(--tap)}.nudge p{margin:var(--s1) 0 0}
+.stx:empty{display:none}.stx{margin-top:var(--s4)}
+.stepx{display:grid;gap:10px;padding:4px 0 4px 16px;border-left:4px solid var(--vio)}.stepx .n{margin:0;font:800 var(--t-s) var(--font-head);color:var(--vio)}.stepx p{margin:0;font-size:var(--t-l);font-weight:600}.stepx .btn{justify-self:start}.stepx .sfig svg{max-width:100%;height:auto}
+.p1 .ans input.in.try,.p1 .fl input.in.try{border-color:var(--blu);background:var(--bluS)}
+@media (min-width:1024px){
+ .exw.ws{grid-template-columns:280px minmax(0,1fr)}.exw.ws.closed{grid-template-columns:56px minmax(0,1fr)}
+ .lside{display:grid;gap:10px;position:sticky;top:16px;align-content:start;background:var(--paper);border:1px solid var(--line);border-radius:var(--r-l);padding:12px;box-shadow:var(--sh1)}
+ .exw.closed .lside>:not(.lhd),.exw.closed .lside .lhd>:not(.tog){display:none}
+ .lside .lhd{display:flex;align-items:flex-start;gap:8px}.lside .lhd div{flex:1}.lside .lhd p{margin:0}
+ .lside .tog{all:unset;cursor:pointer;display:grid;place-items:center;width:var(--tap);height:var(--tap);border-radius:var(--r-m);color:var(--ink);flex:none}.lside .tog:hover{background:var(--paper2)}.lside .tog .flip{transform:scaleX(-1)}
+}
 /* tables: cards on phones, sticky first column on wide screens */
 .rh{font-size:inherit;color:var(--ink);font-weight:inherit}.sortbar{display:none;flex-wrap:wrap;gap:var(--s2);margin:var(--s2) 0 var(--s3)}
 th .sortb{margin:0 calc(-1 * var(--s1))}.sortb{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:var(--s1);min-height:var(--tap);font:inherit;font-weight:800;color:var(--mut);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px}.sortb[aria-pressed=true]{color:var(--ink);text-decoration-thickness:3px}

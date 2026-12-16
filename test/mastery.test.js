@@ -58,30 +58,30 @@ for (const [gr, id, mk] of [[4, 'g4_addsub', 2], [8, 'g8_factor', 3]]) {
 { const p = E.newProf('T', 7, []), s = E.S(p, 'g7_eq'); Object.assign(s, { st: 'mast', box: 0, due: 0 }); item(p, 2, { mode: 'review' }); ok(s.box === 0 && s.st === 'ok', 'review miss at box 0 stays box 0'); }
 { const p = E.newProf('T', 7, []), s = E.S(p, 'g7_eq'); Object.assign(s, { st: 'mast', box: 2, due: 0 }); const a = item(p, 2, { mode: 'review', idk: true });
   ok(a.act === 'reveal' && !a.forgot && s.box === 2 && s.st === 'mast' && s.due > Date.now(), 'review «Мэдэхгүй» only: no miss, same box, back tomorrow'); }
-// 7. Mixed review: unlock, size, once a day, first attempt only, 2/2 -> Эзэмшсэн, 1/2 same, 0/2 one step down.
+// 7. Mixed review: unlock, size, once a day, first attempt only, 3/3 -> Эзэмшсэн, 1-2/3 same, 0/3 one step down.
 const prof = (gr, ids, ago) => { const p = E.newProf('T', gr, []); ids.forEach((id, i) => Object.assign(E.S(p, id), { st: 'ok', lv: 3, box: 0, due: Date.now() + DAY, okT: Date.now() - (ago == null ? 2 : ago) * DAY, n: 9 })); return p; };
 { const g7 = Object.keys(MP.byId).filter(id => MP.byId[id].gr === 7 && !MP.byId[id].el && E.bank(id, 3).length >= 2).slice(0, 4);
   ok(!E.challengeAvail(prof(7, g7.slice(0, 2))).ok, 'grade 7: 2 proficient skills are not enough');
   ok(!E.challengeAvail(prof(7, g7.slice(0, 3), 0)).ok, 'grade 7: skills proficient for less than a day do not count');
-  const p = prof(7, g7.slice(0, 3)); const av = E.challengeAvail(p); ok(av.ok && av.size === 6 && av.need === 3, 'grade 7: 3 skills -> unlocked, 6 items');
+  const p = prof(7, g7.slice(0, 3)); const av = E.challengeAvail(p); ok(av.ok && av.size === 9 && av.need === 3 && E.RULES.mixPer === 3, 'grade 7: 3 skills -> unlocked, 9 items');
   const items = E.challengeItems(p), by = {}; items.forEach(q => { by[q.id] = (by[q.id] || 0) + 1; });
-  ok(items.length === 6 && Object.values(by).every(n => n === 2) && items.every(q => q.mode === 'mix' && q.lv === 3), '6 items, 2 per skill, Хүнд');
+  ok(items.length === 9 && Object.values(by).every(n => n === 3) && items.every(q => q.mode === 'mix' && q.lv === 3), '9 items, 3 per skill, Хүнд');
   ok(E.challengeAvail(p).resume && E.challengeItems(p).map(q => q.id + q.ix).join() === items.map(q => q.id + q.ix).join(), 'an open run resumes with the same items');
-  const [A, B, C] = Object.keys(by), plan = { [A]: [1, 1], [B]: [1, 0], [C]: [0, 0] }, seen = {};
+  const [A, B, C] = Object.keys(by), plan = { [A]: [1, 1, 1], [B]: [1, 0, 1], [C]: [0, 0, 0] }, seen = {};
   E.S(p, A).st = 'ok'; E.S(p, B).st = 'mast'; E.S(p, B).box = 2; const bBox = 2;
   items.forEach(q => { const j = seen[q.id] = (seen[q.id] || 0); seen[q.id]++; const x = it(q); const a = E.answer(p, x, plan[q.id][j] ? R : W); ok(a.mix && a.act === (plan[q.id][j] ? 'ok' : 'reveal'), 'mix answer is final: ' + a.act);
     if (!plan[q.id][j]) E.answer(p, x, R); });
-  ok(p.mix.r.join('') .length === 6, 'only the first attempt of each item is recorded');
+  ok(p.mix.r.join('') .length === 9, 'only the first attempt of each item is recorded');
   const res = E.challengeFinish(p), r = id => res.find(x => x.id === id);
-  ok(E.S(p, A).st === 'mast' && E.S(p, A).box === 1 && E.S(p, A).mast > 0 && r(A).to === 'mast', '2/2 -> Эзэмшсэн, box +1');
-  ok(E.S(p, B).st === 'mast' && E.S(p, B).box === bBox, '1/2 -> unchanged');
-  ok(E.S(p, C).st === 'learn' && E.S(p, C).lv === 3, '0/2 on Чадварлаг -> back to Хүнд practice');
+  ok(E.S(p, A).st === 'mast' && E.S(p, A).box === 1 && E.S(p, A).mast > 0 && r(A).to === 'mast', '3/3 -> Эзэмшсэн, box +1');
+  ok(E.S(p, B).st === 'mast' && E.S(p, B).box === bBox, '2/3 -> unchanged');
+  ok(E.S(p, C).st === 'learn' && E.S(p, C).lv === 3, '0/3 on Чадварлаг -> back to Хүнд practice');
   ok(E.challengeFinish(p) === null && !E.challengeAvail(p).ok && E.challengeAvail(p).done && E.challengeItems(p) === null, 'once a day: finished, not available again today');
   // 0/2 on Эзэмшсэн -> Чадварлаг
   const q = prof(7, g7.slice(0, 3)); const its = E.challengeItems(q); const M = its[0].id; Object.assign(E.S(q, M), { st: 'mast', box: 3 });
-  its.forEach(x => E.answer(q, it(x), x.id === M ? W : R)); E.challengeFinish(q); ok(E.S(q, M).st === 'ok' && E.S(q, M).box === 2, '0/2 on Эзэмшсэн -> Чадварлаг'); }
+  its.forEach(x => E.answer(q, it(x), x.id === M ? W : R)); E.challengeFinish(q); ok(E.S(q, M).st === 'ok' && E.S(q, M).box === 2, '0/3 on Эзэмшсэн -> Чадварлаг'); }
 { const g3 = Object.keys(MP.byId).filter(id => MP.byId[id].gr === 3 && !MP.byId[id].el && E.bank(id, 3).length >= 2).slice(0, 2); const p = prof(3, g3); const av = E.challengeAvail(p);
-  ok(av.ok && av.size === 4 && E.challengeItems(p).length === 4, 'grade 3: 2 skills -> 4 items'); }
+  ok(av.ok && av.size === 6 && E.challengeItems(p).length === 6, 'grade 3: 2 skills -> 6 items'); }
 { const pick = g => Object.keys(MP.byId).filter(id => MP.byId[id].gr === g && !MP.byId[id].el && E.bank(id, 3).length >= 2);
   const p = prof(11, pick(11).slice(0, 5).concat(pick(8).slice(0, 1))); const ids = [...new Set(E.challengeItems(p).map(q => q.id))];
   ok(ids.length === 3 && ids.some(id => MP.byId[id].gr >= 7 && MP.byId[id].gr <= 9), 'grade 11: one of the 3 skills is from grades 7-9'); }
@@ -118,14 +118,14 @@ for (const f of fs.readdirSync(FIX).filter(f => f.endsWith('.json') && f !== 'ho
   const full = (p, k) => { const c = {}; p.mix.q.forEach(([id], i) => { c[id] = c[id] || [0, 0]; c[id][0]++; if (i < k) c[id][1]++; }); return c; };
   // M1: walked away after 3 wrong answers; the next day's first challengeAvail judges them before a new run.
   { const p = prof(7, g7); answered(p, 3); const c = full(p, 3); p.mix.d = Y; const old = p.mix; E.challengeAvail(p);
-    const two = Object.keys(c).filter(id => c[id][1] === 2), rest = Object.keys(c).filter(id => c[id][1] < 2);
+    const two = Object.keys(c).filter(id => c[id][1] === c[id][0]), rest = Object.keys(c).filter(id => c[id][1] < c[id][0]);
     ok(old.done && two.length === 1 && rest.length === 2 && two.every(id => E.S(p, id).st === 'learn' && E.S(p, id).lv === 3) && rest.every(id => E.S(p, id).st === 'ok'),
-      `M1: abandoned run (3 wrong) judged next day: ${two.length} skill(s) with 2 answered drop, the rest stay Чадварлаг`); }
+      `M1: abandoned run (3 wrong) judged next day: ${two.length} skill(s) fully answered drop, the rest stay Чадварлаг`); }
   { const p = prof(7, g7); answered(p, 3); p.mix.d = Y; const old = p.mix, its = E.challengeItems(p); ok(old.done && (its === null || p.mix !== old), 'M1: challengeItems never overwrites an unjudged run'); }
   { const p = prof(7, g7); answered(p, 2); p.mix.d = Y; const res = E.mixSettle(p); ok(Array.isArray(res) && res.length >= 1 && p.mix.done && E.mixSettle(p) === null, 'M1: midnight rollover: E.mixSettle returns the results once'); }
   { const p = prof(7, g7); E.challengeItems(p); p.mix.d = Y; ok(E.mixSettle(p) === null && !('mix' in p) && E.challengeAvail(p).ok, 'M1: a stale run with no answers is cleared, today is free'); }
   // L1: unanswered items are not scored as 0.
-  { const p = prof(7, g7); answered(p, 1); E.challengeFinish(p); ok(g7.every(id => E.S(p, id).st === 'ok'), 'L1: finishing after 1 of 6 answers changes no skill'); }
+  { const p = prof(7, g7); answered(p, 1); E.challengeFinish(p); ok(g7.every(id => E.S(p, id).st === 'ok'), 'L1: finishing after 1 of 9 answers changes no skill'); }
   { const p = prof(7, g7); answered(p, 1); const r = E.challengeFinish(p); ok(r.length === 1 && r[0].part === true && r[0].n === 1, 'L1: a half-answered skill is reported as part, untouched ones are not listed'); }
   // L2: the run vanished while an item was on screen.
   { const p = prof(7, g7); const its = E.challengeItems(p); delete p.mix; let a, err = null; try { a = E.answer(p, it(its[0]), R); } catch (e) { err = e; }
@@ -145,9 +145,9 @@ for (const f of fs.readdirSync(FIX).filter(f => f.endsWith('.json') && f !== 'ho
     const av = E.challengeAvail(p); ok(av.ok && av.have === 3, 'a: due mast + dp + ok count toward the unlock (' + av.have + ')');
     const its = E.challengeItems(p); ok(new Set(its.map(x => x.id)).size === 3, 'a: all three enter the run');
     its.forEach(x => E.answer(p, it(x), x.id === g7[1] ? R : W)); E.challengeFinish(p);
-    ok(E.S(p, g7[1]).st === 'mast' && E.S(p, g7[1]).box === 1, 'a: dp 2/2 -> Эзэмшсэн'); ok(E.S(p, g7[0]).st === 'ok' && E.S(p, g7[0]).box === 1, 'a+b: mast 0/2 -> Чадварлаг, box 2 -> 1'); }
+    ok(E.S(p, g7[1]).st === 'mast' && E.S(p, g7[1]).box === 1, 'a: dp 3/3 -> Эзэмшсэн'); ok(E.S(p, g7[0]).st === 'ok' && E.S(p, g7[0]).box === 1, 'a+b: mast 0/3 -> Чадварлаг, box 2 -> 1'); }
   { const p = E.newProf('T', 7, []); Object.assign(E.S(p, g7[0]), { st: 'mast', box: 2, due: Date.now() + 5 * DAY }); ok(E.challengeAvail(p).have === 0, 'a: a mast skill not yet due is not in the run'); }
-  { const p = E.newProf('T', 7, []); g7.forEach(id => { E.S(p, id).st = 'dp'; }); E.challengeItems(p).forEach(x => E.answer(p, it(x), W)); E.challengeFinish(p); ok(g7.every(id => E.S(p, id).st === 'learn' && E.S(p, id).lv === 3), 'a: dp 0/2 -> Хүнд practice like Чадварлаг'); }
+  { const p = E.newProf('T', 7, []); g7.forEach(id => { E.S(p, id).st = 'dp'; }); E.challengeItems(p).forEach(x => E.answer(p, it(x), W)); E.challengeFinish(p); ok(g7.every(id => E.S(p, id).st === 'learn' && E.S(p, id).lv === 3), 'a: dp 0/3 -> Хүнд practice like Чадварлаг'); }
   // Owner decision b: a review miss never takes a box below 1.
   { const p = E.newProf('T', 7, []), s = E.S(p, 'g7_eq'); Object.assign(s, { st: 'ok', box: 2, due: 1 }); item(p, 2, { mode: 'review' }); s.due = 1; item(p, 2, { mode: 'review' });
     ok(s.box === 1 && s.mk === 3, 'b: two review misses from box 2 -> box 1 (not 0), make-up set owed'); }
@@ -156,7 +156,7 @@ for (const f of fs.readdirSync(FIX).filter(f => f.endsWith('.json') && f !== 'ho
 { const g7 = Object.keys(MP.byId).filter(id => MP.byId[id].gr === 7 && !MP.byId[id].el && E.bank(id, 3).length >= 2).slice(0, 3);
   // A resumed run whose unanswered item no longer exists: answered skills are judged (only fully answered ones change).
   { const p = prof(7, g7); E.challengeItems(p); p.mix.q.sort((u, v) => (u[0] < v[0] ? -1 : u[0] > v[0] ? 1 : 0)); E.challengeItems(p).slice(0, 3).forEach(x => E.answer(p, it(x), W));
-    const A = p.mix.q[0][0], B = p.mix.q[2][0], old = p.mix; p.mix.q[5][2] = 99999; const its = E.challengeItems(p);
+    const A = p.mix.q[0][0], B = p.mix.q[3][0], old = p.mix; p.mix.q[8][2] = 99999; const its = E.challengeItems(p);
     ok(old.done && E.S(p, A).st === 'learn' && E.S(p, B).st === 'ok', `lost item: run judged before it is dropped (A ${E.S(p, A).st}, B ${E.S(p, B).st}, done ${!!old.done})`);
     ok(its === null || p.mix !== old, 'lost item: the judged run is not resumed'); }
   // The unreduced-fraction nudge: k 'not' in the log for teachers, no attempt, no miss, no mastery change.
@@ -171,4 +171,34 @@ for (const f of fs.readdirSync(FIX).filter(f => f.endsWith('.json') && f !== 'ho
     for (let i = 0; i < 4; i++) E.fmtNote(p, Object.assign({}, q)); ok(!E.signals(p).includes('stuck'), 'nudge: never a "stuck" signal');
     E.compact(p, 1, 2); const ag = E.timeStats(p).find(x => x.id === id); ok(ag && ag.n === 0 && ag.k.not === 5 && E.logTally(p, 't').n === n0, 'nudge: compacted notes keep k.not, still no attempts'); }
 }
+// 12. Mixed review, 3 items per skill (teachers' review, phase 3 F): at least 2 typed answers where the skill has them; a run
+// saved with 2 items per skill is still judged; Эзэмшсэн is reached only through the mixed review and does not oscillate.
+{ const all = Object.keys(MP.byId).filter(id => !MP.byId[id].el && E.bank(id, 3).length >= 2); let checked = 0; const badPick = [];
+  for (const id of all) { const b = E.bank(id, 3), nm = b.filter(x => x.type !== 'mc').length, mates = all.filter(x => x !== id).slice(0, 2);
+    for (let t = 0; t < 4; t++) { const p = prof(12, [id].concat(mates)), q = (E.challengeItems(p) || []).filter(x => x.id === id); checked++;
+      if (q.length !== Math.min(3, b.length) || q.filter(x => x.type !== 'mc').length < Math.min(2, nm) || new Set(q.map(x => x.ix)).size !== q.length) badPick.push(id + ':' + q.length); } }
+  ok(checked > 400 && badPick.length === 0, `every skill: 3 distinct items, at least 2 typed where the bank has them (${checked} draws; bad ${badPick.slice(0, 4)})`); }
+{ const g7 = Object.keys(MP.byId).filter(id => MP.byId[id].gr === 7 && !MP.byId[id].el && E.bank(id, 3).length >= 3).slice(0, 3);
+  const p = prof(7, g7); const d = E.dKey(Date.now()); p.mix = { d, q: g7.flatMap(id => [[id, 3, E.bank(id, 3)[0].ix], [id, 3, E.bank(id, 3)[1].ix]]), r: [] };
+  const fx = { n: 0 }; E.normProf(p, p.id, fx); ok(fx.n === 0 && p.mix.q.length === 6, 'a saved run with 2 items per skill is valid as it is');
+  E.challengeItems(p).forEach(x => E.answer(p, it(x), R)); const res = E.challengeFinish(p);
+  ok(res.length === 3 && res.every(x => x.n === 2 && x.ok === 2 && x.to === 'mast'), 'a saved 2-per-skill run is judged by its own items (2/2 -> Эзэмшсэн)'); }
+{ // 40 simulated days of a learner who is right 85 % of the time (first attempts), with daily review and mixed review.
+  const ids = Object.keys(MP.byId).filter(id => MP.byId[id].gr === 7 && !MP.byId[id].el && E.bank(id, 3).length >= 3).slice(0, 4); const p = E.newProf('T', 7, []);
+  let clock = Date.now(); const realNow = Date.now; Date.now = () => clock; let rnd = 12345; const coin = () => ((rnd = (rnd * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff) < 0.85;
+  const hist = {}, viaMix = new Set(), wrongMast = [];
+  try {
+    for (let day = 0; day < 40; day++) {
+      for (const id of ids) { if (E.S(p, id).st === 'mast' || E.S(p, id).st === 'ok') continue; E.start(p, id); for (let k = 0; k < 6; k++) { const x = it(E.item(p)); if (!x.p || x.p.id !== id) break;
+        const before = E.S(p, id).st; let a = E.answer(p, x, coin() ? R : W); if (a.act === 'hint' || a.act === 'example') a = E.answer(p, x, R); if (E.S(p, id).st === 'mast' && before !== 'mast') wrongMast.push(id); } }
+      for (const id of E.due(p)) { const x = it(Object.assign({}, E.bank(id, 3)[0], { id, lv: 3, mode: 'review' })); const b0 = E.S(p, id).st; const a = E.answer(p, x, coin() ? R : W); if (a.act === 'hint') E.answer(p, x, R); if (E.S(p, id).st === 'mast' && b0 !== 'mast') wrongMast.push(id); }
+      if (E.challengeAvail(p).ok) { const its = E.challengeItems(p) || []; its.forEach(x => E.answer(p, it(x), coin() ? R : W)); (E.challengeFinish(p) || []).forEach(r => { if (r.to === 'mast' && r.from !== 'mast') viaMix.add(r.id); }); }
+      ids.forEach(id => { (hist[id] = hist[id] || []).push(E.S(p, id).st); });
+      clock += DAY;
+    }
+  } finally { Date.now = realNow; }
+  const flips = ids.map(id => hist[id].filter((st, i) => i > 1 && st !== hist[id][i - 1] && st === hist[id][i - 2]).length);
+  ok(wrongMast.length === 0, 'simulation: practice and review never make a skill Эзэмшсэн (' + wrongMast + ')');
+  ok(viaMix.size >= 1 && ids.filter(id => E.S(p, id).st === 'mast').every(id => viaMix.has(id)), `simulation: every Эзэмшсэн came from a mixed review (${viaMix.size} skills)`);
+  ok(flips.every(n => n <= 2), 'simulation: no day-to-day oscillation of the state (A-B-A flips per skill: ' + flips + ')'); }
 console.log(`mastery: ${total} assertions, ${bad} failed`); process.exit(bad ? 1 : 0);

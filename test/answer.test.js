@@ -377,17 +377,17 @@ const mk = (M2, id, lv, seed) => { const p = M2.byId[id].g(new M2.R(seed), lv); 
   const sameBut = (now, was) => notes(now).rest === notes(was).rest;
   for (let i = 0; i < 5; i++) typed(2 * n + '/' + 2 * d); // five unreduced answers in a row: three errors would reset the skill
   ok(sameBut(b.store['mathchin.v1'], before) && notes(b.store['mathchin.v1']).n - notes(before).n === 1, 'five lowest-terms slips leave the saved data untouched (no error, no try) apart from one notation note');
-  ok(/Гэхдээ бутархай бүр хураагдана/.test(b.fb()) && !/class="fb ok|class="fb no|class="fb ex/.test(b.fb()), 'the slip shows the calm hint: ' + String(b.fb()).slice(0, 90));
+  ok(/Гэхдээ бутархай бүр хураагдана/.test(b.fb()) && !/class="nudge (ok|try|ex)/.test(b.fb()), 'the slip shows the calm hint: ' + String(b.fb()).slice(0, 90));
   ok(b.inputs()[0].value === 2 * n + '/' + 2 * d, 'the typed text stays in the field');
   const afterSlips = b.store['mathchin.v1']; typed('abc'); typed(''); ok(b.store['mathchin.v1'] === afterSlips && sameBut(afterSlips, before), 'unreadable input is a slip too');
-  typed((n + d) + '/' + d); ok(b.store['mathchin.v1'] !== before && /class="fb no/.test(b.fb()), 'a different value is still an error and is recorded');
+  typed((n + d) + '/' + d); ok(b.store['mathchin.v1'] !== before && /class="nudge try/.test(b.fb()), 'a different value is still an error and is recorded (a calm miss card, phase 3)');
   const b2 = boot(true, 'g5_frac_equiv'); const it2 = mk(b2.M, 'g5_frac_equiv', 1, 2); b2.render(it2); const before2 = b2.store['mathchin.v1'];
-  b2.inputs()[0].value = it2.ans[0] + '/' + it2.ans[1]; b2.click('submit'); ok(b2.store['mathchin.v1'] !== before2 && /class="fb ok/.test(b2.fb()), 'the right form is accepted and saved');
+  b2.inputs()[0].value = it2.ans[0] + '/' + it2.ans[1]; b2.click('submit'); ok(b2.store['mathchin.v1'] !== before2 && /class="nudge ok/.test(b2.fb()), 'the right form is accepted and saved');
   const b3 = boot(true, 'g6_frac_mul'); const it3 = mk(b3.M, 'g6_frac_mul', 1, 2); b3.render(it3); b3.inputs()[0].value = 2 * it3.ans[0] + '/' + 2 * it3.ans[1]; b3.click('submit');
-  ok(/class="fb ok/.test(b3.fb()) && /Хураавал/.test(b3.dom.els['#fb'].nudged || ''), 'an equal unreduced fraction is correct, with a nudge (' + String(b3.fb()).slice(0, 80) + ' / ' + b3.dom.els['#fb'].nudged + ')');
+  ok(/class="nudge ok/.test(b3.fb()) && /Хураавал/.test(b3.dom.els['#fb'].nudged || ''), 'an equal unreduced fraction is correct, with a nudge (' + String(b3.fb()).slice(0, 80) + ' / ' + b3.dom.els['#fb'].nudged + ')');
   const b4 = boot(true, 'g4_neg'); const it4 = mk(b4.M, 'g4_neg', 3, 7); b4.render(it4); const bf = b4.store['mathchin.v1'];
   for (const k of String(it4.ans).replace('-', '−')) b4.pk(/\d/.test(k) ? k : 'neg'); b4.click('submit');
-  ok(b4.inputs()[0].value === String(it4.ans).replace('-', '−') && b4.store['mathchin.v1'] !== bf && /class="fb ok/.test(b4.fb()), 'a negative answer typed on the pad is marked correct (key ' + it4.ans + ', field ' + b4.inputs()[0].value + ')');
+  ok(b4.inputs()[0].value === String(it4.ans).replace('-', '−') && b4.store['mathchin.v1'] !== bf && /class="nudge ok/.test(b4.fb()), 'a negative answer typed on the pad is marked correct (key ' + it4.ans + ', field ' + b4.inputs()[0].value + ')');
 }
 { // 4e. matrix: every skill x level renders its pad (or none for choices) without throwing
   const b = boot(true, 'g7_int'); let rendered = 0, thrown = 0;

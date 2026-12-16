@@ -36,6 +36,14 @@ const fmtN = n => Number(n).toLocaleString('ru-RU');
 let act = {};
 app.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && act[b.dataset.a]) { e.preventDefault(); act[b.dataset.a](b, e); } });
 app.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('input.in') && act.submit) { e.preventDefault(); act.submit(); } });
+// Exercise screen: a changed answer turns «Дахин оролдох» into «Дахин шалгах» (mem.onEdit is set by practice()).
+app.addEventListener('input', () => { if (mem.onEdit) mem.onEdit(); });
+app.addEventListener('click', e => { if (mem.onEdit && e.target.closest('.opt, .apk')) mem.onEdit(); });
+// The OS keyboard is up (pad off, a typing input focused): the action bar leaves the bottom edge and sits in the flow
+// (body.kb-up, CSS), so it never covers the input. A class toggled on focus, not :has(), for older phones.
+const kbIn = t => !!t && !!t.matches && t.matches('input.in, textarea') && t.getAttribute('inputmode') !== 'none' && matchMedia('(pointer: coarse)').matches; // touch only: a desktop has no on-screen keyboard
+document.addEventListener('focusin', e => { if (document.body.getAttribute('data-prac') != null) document.body.classList.toggle('kb-up', kbIn(e.target)); });
+document.addEventListener('focusout', () => document.body.classList.remove('kb-up'));
 document.addEventListener('click', e => { const b = e.target.closest('[data-g]'); if (b && GACT[b.dataset.g]) { e.preventDefault(); GACT[b.dataset.g](b); } });
 function toast(m) { const d = document.createElement('div'); d.className = 'toast'; d.setAttribute('role', 'status'); d.textContent = m; document.body.appendChild(d); setTimeout(() => d.remove(), 3200); }
 function dialog(html, acts, cls) { const d = document.createElement('div'), from = document.activeElement; d.className = 'dlg';
@@ -85,6 +93,11 @@ const HOME = { N: 'Дэлгүүрт хоёр барааны үнийг тойм�
 const SUPPORT = ['Алдаа бол тархи шинэ зүйл сурч байгаагийн тэмдэг.', 'Одоохондоо чадахгүй байна — «одоохондоо» гэдэг үг чухал.', 'Ямар алхам хийснээ тайлбарлаж чадах уу?', 'Өчигдрөөс юугаараа ахисан бэ?', 'Тусламж хүсэх нь сайн суралцагчийн зуршил.'];
 const OKS = ['Зөв!', 'Тийм, зөв байна.', 'Зөв. Алхмаа шалгасан нь харагдаж байна.', 'Яг зөв. Дараагийнх руу.', 'Зөв! Сайн бодлоо.'];
 const ATT = ['Математик надад таалагддаг.', 'Хэцүү бодлого гарахад би оролддог.', 'Би алдаанаасаа сурч чадна.'];
+// Wrong-answer words (spec §3.5): y = grades 3-6, t = grades 7-12. Never red, never ×, never the answer on a first miss.
+const WRONG = {
+  y: { miss: 'Арай өөр гарлаа', retry: 'Дахин оролдох', again: 'Дахин шалгах', step1: 'Эхний алхам', exH: 'Төстэй жишээг хамт харъя', exL: 'Дараа нь өөрийнхөө бодлогыг дахин бод.', tutor: 'Хамт бодъё', self: 'Өөрөө засах' },
+  t: { miss: 'Хариу таарсангүй', retry: 'Засах', again: 'Дахин шалгах', step1: 'Алхамтай бодох', exH: 'Өөр тоотой жишээ', exL: 'Дараа нь алхам алхмаар бодож болно.', tutor: 'Хамт бодъё', self: 'Өөрөө засах' }
+};
 const CHECK = { num: 'Хариугаа бодлогын нөхцөлд буцааж тавиад таарч байгаа эсэхийг шалга. Тоймлон бодоход ойролцоо гарч байна уу?', frac: 'Бутархайгаа хураасан эсэхээ, тэмдэг нь зөв эсэхийг шалга.', mc: 'Бусад хариулт яагаад тохирохгүйг тайлбарлаж чадах уу?', fields: 'Олсон утга бүрээ нөхцөлд орлуулж шалга.' };
 const ADV = { con: 'Ойлголтоо бататгая: юу гэж юуг хэлдгийг, яагаад тийм болдгийг жишээн дээр харна. Бодит зүйл → зураг → тоо гэсэн дарааллаар бод.',
   ord: 'Үйлдлийн дарааллыг санаарай: хаалт → зэрэг → үржих, хуваах → нэмэх, хасах. Алхам бүрээ тусад нь мөрөнд бич.',
@@ -117,7 +130,7 @@ function bindSched(re) { app.querySelectorAll('select[data-yr]').forEach(x => { 
 /* хичээлийн жилийн шугам: 9-р сараас 5-р сар хүртэл, сэдэв бүр нэг дөрвөлжин (Khan Academy-ийн эзэмшлийн өнгө) */
 function yearLine(p, Yp) { const L = Yp.L, ms = [8, 9, 10, 11, 0, 1, 2, 3, 4];
   const lab = ms.map(m => { const t = new Date(m >= 8 ? Yp.S.y : Yp.S.y + 1, m, 1).getTime(); return `<span style="left:${(MP.Year.frac(Math.max(t, Yp.S.a)) * 100).toFixed(1)}%">${m + 1}</span>`; }).join('');
-  const lbl = p ? `${num(mCount(p, Yp).ok)} / ${num(L.length)} сэдэв Чадварлаг+${Yp.cur >= 0 ? ', одоо: ' + L[Yp.cur].t : ''}` : `Хичээлийн жилийн ${num(L.length)} сэдэв`;
+  const lbl = p ? `${num(mCount(p, Yp).ok)} / ${num(L.length)} сэдэв ${role() === 'student' ? 'Чадварлаг буюу Эзэмшсэн' : 'Чадварлаг+'}${Yp.cur >= 0 ? ', одоо: ' + L[Yp.cur].t : ''}` : `Хичээлийн жилийн ${num(L.length)} сэдэв`;
   return `<div class="yl"><div class="yl-t" role="img" aria-label="${esc(lbl)}">${L.map((k, i) => `<i class="sq l${p ? E.mlevel(p, k.id) : 0}${i === Yp.cur ? ' now' : ''}${i > Yp.cur ? ' fut' : ''}" aria-hidden="true" title="${esc(k.t)}"></i>`).join('')}</div><div class="yl-m">${lab}</div>${Yp.cur >= 0 ? `<b class="yl-flag" aria-hidden="true" style="left:${((Yp.cur + .5) / L.length * 100).toFixed(1)}%">Одоо</b>` : ''}</div><p class="sm mut yl-cap">Сар (9 → 5) · дөрвөлжин бүр нэг сэдэв. ${Yp.over ? 'Багш хуваарийг тааруулсан.' : 'Хуваарь ойролцоо.'}</p>`; }
 // Level chip: shape + words, never colour alone (the five level shapes .sq.l0-.l4); an open help flag gets the triangle.
 const mch = (p, id) => '<span class="mch"><i class="sq l' + num(E.mlevel(p, id)) + '" aria-hidden="true"></i>' + esc(E.mlabel(p, id)) + '</span>';
@@ -157,7 +170,7 @@ function route() {
   if (h === 'home' && r !== 'guest' && r !== 'student') h = HOMEOF[r];
   const a = Object.hasOwn(ALLOW, h) ? ALLOW[h] : null; if (a !== '*' && !(a || []).includes(r)) { h = HOMEOF[r]; history.replaceState(null, '', '#' + h); }
   E.set = st.set; const pp = pr(); { const pid = r === 'student' && pp ? pp.id : null; if (mem.sessPid !== pid) { mem.sessPid = pid; mem.sess = { n: 0 }; mem.meal = {}; mem.trial = null; } } /* a new child (or sign-out) starts a new session */ if (r === 'student' && h !== 'diag') hungerTouch(pp); MP.Snd.on = !(r === 'student' && pp && pp.snd === false);
-  mem.view = h; chrome(h); document.body.removeAttribute('data-prac'); act = {}; Pet.live.leave(); /* the 3D pet never outlives its screen */ V[h](); Tu.show(r === 'student' && h !== 'diag' && h !== 'trial' && h !== 'mix'); /* «Ур сорил» and the mixed review have no hints */ Tu.changed();
+  mem.view = h; chrome(h); document.body.removeAttribute('data-prac'); document.body.classList.remove('kb-up'); mem.onEdit = null; act = {}; Pet.live.leave(); /* the 3D pet never outlives its screen */ V[h](); Tu.show(r === 'student' && h !== 'diag' && h !== 'trial' && h !== 'mix'); /* «Ур сорил» and the mixed review have no hints */ Tu.changed();
   if (r === 'student' && pp && Pet.night() && h !== 'diag' && (!mem.nightAt || Date.now() - mem.nightAt > 3600e3)) { mem.nightAt = Date.now(); setTimeout(bedtime, 400); }
 }
 function go(h) { if (location.hash === '#' + h) route(); else location.hash = h; }
@@ -315,7 +328,7 @@ V.home = function () {
     <p class="lead">Mathlab эхлээд богино оношилгоогоор хүүхэд бүр салбар бүрт яг хаана байгааг олно. Тэндээс эхэлж, алдаа гарвал суурь руу нь буцаж бэхжүүлээд дахин дээш ахина. 3–12-р анги, ${num(MP.skills.length)} сэдэв, 125 мянга гаруй бодлого.</p>
     <div class="roles">${[['student', 'Сурагч', 'Дасгал, миний зам, амьтан эсвэл одон орон'], ['parent', 'Эцэг эх', 'Хүүхдийн явц, сарын аялал, гэрийн дасгал'], ['teacher', 'Багш', 'Хэнд туслах, жижиг бүлгийн хичээл'], ['admin', 'Админ', 'Бүртгэл, PIN, тохиргоо, өгөгдөл']].map(([k, t, d]) => `<a class="role" href="#in-${k}">${ico(k)}<b>${t}</b><span>${d}</span></a>`).join('')}</div></div>
     <div class="hero-p"><div class="ladder" id="lad"></div><div class="hero-pet">${Pet.view('botgo', { stage: 3, wear: ['scarf'], context: 'hero' })}</div></div></section>
-  <section class="band"><h2>Хэрхэн ажилладаг вэ</h2><div class="steps4">${[['Оношилгоо', '4 салбарт 25–40 богино бодлого. Дүн тавихгүй, «Мэдэхгүй» гэж хэлж болно. Салбар бүрт баттай ангийг олно.'], ['Өөрийн зам', 'Хамгийн сул гишгүүрээс эхэлнэ. Сэдэв бүр Хялбар → Дунд → Хүнд гурван шаттай.'], ['Нэг шат хялбар', 'Сүүлийн 6 бодлогоос 3-ыг алдвал нэг шат хялбар бодлого руу шилжиж, бэхжүүлээд дахин дээш ахина. «Мэдэхгүй», зөвлөгөө алдаанд тооцогдохгүй.'], ['Чадварлаг → Эзэмшсэн', 'Гурван шатаа давбал Чадварлаг. Дараа өдрийн давтлагад зөв бодвол Эзэмшсэн. Давтлага 1, 3, 7, 21 хоногийн дараа.']].map(([t, d], i) => `<div class="st4"><span class="n">${num(i + 1)}</span><h3>${t}</h3><p>${d}</p></div>`).join('')}</div></section>
+  <section class="band"><h2>Хэрхэн ажилладаг вэ</h2><div class="steps4">${[['Оношилгоо', '4 салбарт 25–40 богино бодлого. Дүн тавихгүй, «Мэдэхгүй» гэж хэлж болно. Салбар бүрт баттай ангийг олно.'], ['Өөрийн зам', 'Хамгийн сул гишгүүрээс эхэлнэ. Сэдэв бүр Хялбар → Дунд → Хүнд гурван шаттай.'], ['Нэг шат хялбар', 'Сүүлийн 6 бодлогоос 3-ыг алдвал нэг шат хялбар бодлого руу шилжиж, бэхжүүлээд дахин дээш ахина. «Мэдэхгүй», зөвлөгөө алдаанд тооцогдохгүй.'], ['Чадварлаг → Эзэмшсэн', 'Гурван шатаа давбал Чадварлаг. Маргаашаас «Холимог давтлага»-д зөвлөгөөгүй зөв бодвол Эзэмшсэн. Давтлага 1, 3, 7, 21, 60 хоногийн дараа.']].map(([t, d], i) => `<div class="st4"><span class="n">${num(i + 1)}</span><h3>${t}</h3><p>${d}</p></div>`).join('')}</div></section>
   <section class="band two-col"><div><h2>Хүүхэд бүрт тохирсон урам</h2><p><b>3–6-р анги:</b> зөв бодсон бодлого бүр амьтандаа амттан болно. Ботго, унага, хурга, ирвэсний бамбарууш таны хичээлээр өсөж томорно. Хэзээ ч өлсөж үхэхгүй, гуниглахгүй: удаан ирэхгүй бол зүгээр унтаж хүлээнэ.</p>
     <p><b>7–12-р анги:</b> эзэмшсэн сэдэв бүр «мэдлэгийн одон орон»-д тод од болж асна. Сорилтын бодлого, сонирхолтой холбосон мэргэжлийн жишээ, өөрийн өсөлтийн тоо.</p>
     <p><b>Өөрийн хэмнэл:</b> 3–6-р ангид өдөрт 20–30 бодлогын зорилго, 7–12-р ангид өөрийн тавьсан долоо хоногийн минут. 3 өдөр бодож, нэг сэдэвт ахисан долоо хоног «идэвхтэй» болж нэмэгдэнэ.</p></div>
@@ -466,9 +479,9 @@ function studentHome() {
   const pet = (p.pet ? (Pet.fix(p.pet), `<a class="card buddy pet-row" href="#buddy"><span class="pr-pet">${Pet.view(p.pet, { state: Pet.hLook(p.pet, hCtx(p)) || Pet.mood(p.pet, p.last), grade: p.gr, context: 'avatar' })}</span><span class="pr-t"><b>${esc(p.pet.name)}</b><span class="row"><span class="tag l">${Pet.stageName(p.pet)}</span>${PT(p.pts)}</span><span class="sm">${num(p.pet.food) ? `<b>${num(p.pet.food)}</b> ${/* sink-ok: pet kind table */ Pet.KINDS[p.pet.kind].food} хүлээж байна` : 'Бодлого бодоод амттан цуглуул'}</span>${Pet.hOn(p.gr, p.hoff === true) ? Pet.meterHTML(Pet.hg(p.pet)) : ''}</span></a>`)
       : `<a class="card buddy adopt" href="#buddy"><div class="pets sm4">${['robot', 'hiimori', 'botgo', 'irves'].map(k => Pet.view(k, { stage: 2, context: 'list' })).join('')}</div><h3>Өөрийн тамагочиг сонго!</h3><p class="sm">Робот, хийморийн хүлэг, ботго, унага, хурга, ирвэс. Зөв бодсон бодлого бүр түүнийг өсгөнө.</p></a>`);
   const sky = (!young(p) ? `<a class="card buddy sky" href="#stars"><div class="fig stars-box" id="sbox"></div><div class="row sp"><b>${Stars.title(Object.values(p.sk).filter(s => s.st === 'mast').length)}</b><span class="sm">${Object.values(p.sk).filter(s => s.st === 'mast').length} од асчээ</span></div></a>` : '');
-  if (r && !p.dg && E.mixSettle(p)) save(); // a run left open on an earlier day is judged first (see E.mixSettle)
+  if (r && !p.dg) settleMix(p); // a run left open on an earlier day is judged first (see settleMix)
   const mx = r && !p.dg ? E.challengeAvail(p) : null;
-  const mixC = mx && mx.ok ? `<div class="card mix-c"><h3>Холимог давтлага</h3><p>${num(mx.size / 2)} сэдвээс тус бүр 2 бодлого, холилдож гарна. Цаг хэмжихгүй, зөвлөгөөгүй, эхний хариу тооцогдоно. Бүгдийг зөв бодсон сэдэв Эзэмшсэн болно.</p><button class="btn o" data-a="go" data-h="mix">${esc(mx.resume ? 'Үргэлжлүүлэх' : 'Эхлэх')}</button></div>` : '';
+  const mixC = mx && mx.ok ? `<div class="card mix-c"><h3>Холимог давтлага</h3><p>${num(mx.size / E.RULES.mixPer)} сэдвээс тус бүр ${num(E.RULES.mixPer)} бодлого, холилдож гарна. Цаг хэмжихгүй, зөвлөгөөгүй, эхний хариу тооцогдоно. Сэдвийн ${num(E.RULES.mixPer)} бодлогыг бүгдийг нь зөв бодвол Эзэмшсэн болно.</p><button class="btn o" data-a="go" data-h="mix">${esc(mx.resume ? 'Үргэлжлүүлэх' : 'Эхлэх')}</button></div>` : '';
   // One layout, two registers: grades 3-6 lead with the pet, grades 7-12 with the step and keep the pet to those who switched games on.
   const yg = young(p), showPet = yg || p.gon === true;
   app.innerHTML = `<div class="dash"><div class="dash-l"><div class="home-h"><h1>Сайн уу, ${esc(p.name)}!</h1>${goalChip(p)}</div>
@@ -529,6 +542,12 @@ function padSync() { // after a render: pad visibility and the on-screen keyboar
   const pd = app.querySelector('.apad'); if (pd) pd.hidden = !on; const tg = app.querySelector('.apad-t'); if (tg) tg.textContent = PAD_T[on ? 1 : 0]; app.querySelectorAll('.frs').forEach(x => x.setAttribute('data-stk', on ? '1' : '0')); const hi = app.querySelector('.hint-in'); if (hi) hi.hidden = on; padFld = null; padAt = 'n'; padLabel(); padShow();
 }
 // A slip about one box (an empty or unreadable field) moves the cursor to that box.
+// Exercise action bar (spec §3.4): its measured height goes to --abar-h (body padding, tutor offset); re-measured on resize.
+function abarFit() {
+  const b = $('#abar'); if (!b) return;
+  const set = () => document.documentElement.style.setProperty('--abar-h', Math.ceil(b.getBoundingClientRect().height || 0) + 'px');
+  set(); if (!b._ro && typeof ResizeObserver === 'function') { b._ro = new ResizeObserver(set); b._ro.observe(b); (mem.ros = mem.ros || []).push(b._ro); }
+}
 function badFocus(res) { if (res.focus === undefined) return; const f = app.querySelectorAll('input.in')[res.focus]; if (f) f.focus({ preventScroll: true }); }
 function padKey(k) {
   if (k === 'tg') { mem.pad = !padOn(); padSync(); const f = app.querySelector('input.in'); if (f) f.focus({ preventScroll: true }); return; }
@@ -544,21 +563,24 @@ app.addEventListener('click', e => { const b = e.target.closest('[data-pk]'); if
 app.addEventListener('mousedown', e => { if (e.target.closest('[data-pk]')) e.preventDefault(); }); // keep focus in the field
 app.addEventListener('input', e => { if (e.target.matches && e.target.matches('input.in[data-fr]')) { padAt = e.target.value.indexOf('/') >= 0 ? 'd' : 'n'; padLabel(); padShow(); } });
 app.addEventListener('focusin', e => { if (e.target.matches && e.target.matches('input.in')) { padFld = e.target; padLabel(); } });
+// Decimal comma for the child (Mongolian school notation), display only: digits.digits -> digits,digits outside tags.
+// Stored items, answers and checking are unchanged (MP.check already accepts both).
+const dcm = h => String(h).replace(/(<[^>]*>)|(\d)\.(?=\d)/g, (m, tag, d) => tag || d + ',');
 function itemHTML(p, o) {
   o = o || {}; let a = ''; const pad = !o.noAns && p.type !== 'mc' && padOn();
   if (p.type === 'mc') a = `<div class="opts" role="group" aria-label="Хариултын сонголт">${p.opts.map((x, i) => `<button class="opt" data-a="sel" data-i="${i}" aria-pressed="false"><span class="ol">${'АБВГД'[i]}</span><span>${x.h}</span></button>`).join('')}</div>`;
   else a = ansHTML(p);
-  return `<div class="q">${/* sink-ok: generated problem markup */ p.q}</div>${p.fig ? `<div class="fig" role="img" aria-label="${esc(figLabel(p.fig))}">${/* sink-ok: generated problem markup */ p.fig}</div>` : ''}${o.noAns ? '' : a}`;
+  return dcm(`<div class="q">${/* sink-ok: generated problem markup */ p.q}</div>${p.fig ? `<div class="fig" role="img" aria-label="${esc(figLabel(p.fig))}">${/* sink-ok: generated problem markup */ p.fig}</div>` : ''}${o.noAns ? '' : a}`);
 }
 function readIn(p) { if (p.type === 'mc') return mem.sel; const ins = [...app.querySelectorAll('input.in')]; return p.type === 'fields' ? ins.map(x => x.value) : (ins[0] ? ins[0].value : ''); }
 let svN = 0;
 function sv(p, sk, all) {
   const sol = p.sol || [], id = 'sv' + (++svN), n0 = all ? sol.length : Math.min(1, sol.length);
-  return `<div class="sv" id="${id}" data-n="${n0}">
+  return dcm(`<div class="sv" id="${id}" data-n="${n0}">
     <div class="ph"><span class="pn">1</span><div><b>Ойлгох</b><p>${p.fig ? 'Зураг дээрх тоо, тэмдгийг ажигла. ' : ''}Юу өгөгдсөн, юуг олох вэ? Бодлогыг өөрийнхөөрөө хэлээд үз.</p></div></div>
     <div class="ph"><span class="pn">2</span><div><b>Төлөвлөх</b><p>${sk.tip}</p></div></div>
     <div class="ph"><span class="pn">3</span><div><b>Бодох</b><ol class="steps">${sol.map((s, i) => `<li${i >= n0 ? ' hidden' : ''}>${s}</li>`).join('')}</ol>${n0 < sol.length ? `<div class="row sv-b"><button class="btn o sm" data-a="svn" data-s="${id}">Дараагийн алхам</button><button class="btn lt sm" data-a="sva" data-s="${id}">Бүгдийг харах</button></div>` : ''}</div></div>
-    <div class="ph last"${n0 < sol.length ? ' hidden' : ''}><span class="pn">4</span><div><b>Шалгах</b><p>${CHECK[p.type] || CHECK.num}</p><p class="ans-line"><b>Хариу:</b> ${MP.ansText(p)}</p></div></div></div>`;
+    <div class="ph last"${n0 < sol.length ? ' hidden' : ''}><span class="pn">4</span><div><b>Шалгах</b><p>${CHECK[p.type] || CHECK.num}</p><p class="ans-line"><b>Хариу:</b> ${MP.ansText(p)}</p></div></div></div>`);
 }
 function bindSv() {
   const show = (b, all) => { const d = document.getElementById(b.dataset.s); if (!d) return; const L = [...d.querySelectorAll('.steps li')]; let n = +d.dataset.n; n = all ? L.length : n + 1; d.dataset.n = n; L.forEach((li, i) => { if (i < n) li.hidden = false; }); if (n >= L.length) { d.querySelector('.ph.last').hidden = false; const bb = d.querySelector('.sv-b'); bb && bb.remove(); } };
@@ -635,7 +657,7 @@ function resultOld(p, r) {
 
 /* ================= ДАДЛАГА, ДАВТЛАГА, СОРИЛТ ================= */
 function practice(mode) {
-  freeRO(); document.body.removeAttribute('data-prac'); const p = pr(); if (p.pet) Pet.fix(p.pet);
+  freeRO(); document.body.removeAttribute('data-prac'); document.body.classList.remove('kb-up'); mem.onEdit = null; const p = pr(); if (p.pet) Pet.fix(p.pet);
   if (mode === 'learn' && mem.lesson && (!mem.it || mem.it.done)) return lessonView(mode);
   if (mode === 'learn' && !p.diags.length && !p.cur) return go('diag');
   if (mode === 'learn' && !p.cur) { const ns = E.nextSteps(p, 1)[0]; if (!ns) { app.innerHTML = `<div class="card g prac"><h1 class="h2">Ангийнхаа замыг дуусгасан байна!</h1><p>Сорилтын бодлого эсвэл давтлага хийж болно.</p><div class="row"><a class="btn" href="#challenge">Сорилт</a><a class="btn o" href="#review">Давтлага</a></div></div>`; return; } E.start(p, ns.id); save(); }
@@ -643,7 +665,7 @@ function practice(mode) {
     let item = null, settled = null;
     if (mode === 'review') item = (mem.sess.rev || 0) >= 10 ? null : E.item(p, 'review');
     else if (mode === 'challenge') item = E.item(p, 'challenge');
-    else if (mode === 'mix') { settled = E.mixSettle(p); // the day rolled over mid-run: show that run's results first
+    else if (mode === 'mix') { settled = settleMix(p); // the day rolled over mid-run: show that run's results first
       const its = !settled && E.challengeAvail(p).ok ? E.challengeItems(p) : null; save(); item = its && p.mix && its[p.mix.r.length] || null; }
     else { if (mem.sess.n % 4 === 3 && E.due(p).length) item = E.item(p, 'review'); if (!item) item = E.item(p); }
     if (!item) { app.innerHTML = mode === 'mix' ? mixEnd(p, settled) : `<div class="card g prac"><h1 class="h2">${mode === 'review' ? 'Өнөөдрийн давтлага дууслаа' : 'Сэдэв алга'}</h1><p>${mode === 'review' ? 'Давтлага мартахаас сэргийлнэ. Дараагийн давтлагын хугацаа болоход энд гарна.' : ''}</p><a class="btn" href="#home">Нүүр рүү</a></div>`; mem.sess.rev = 0; return; }
@@ -653,35 +675,58 @@ function practice(mode) {
   const crumb = q.mode === 'review' && mode !== 'review' ? '<p class="crumb">Давтлага: өмнө эзэмшсэн сэдэв. Мартаагүй эсэхийг шалгана.</p>' : p.stack.length && q.mode === 'learn' ? `<p class="crumb">Суурийг бэхжүүлж байна. Эзэмшмэгц «${T(p.stack[p.stack.length - 1])}» руу буцна.</p>` : '';
   // Counter from E.need (the engine's own level-up rule), in grade-dependent words. The BKT % is for parents and teachers only.
   const needH = () => { const nd = E.need(p, q.id); if (!nd.next || !nd.need) return ''; const to = nd.next === 'ok' ? 'Чадварлаг' : MP.LV[nd.next] + ' шат', dots = [0, 1, 2].map(i => (i < 3 - nd.need ? '●' : '○')).join('');
-    return `<span class="need" role="status">${young(p) ? `<span aria-hidden="true">${esc(dots)}</span> Дахиад ${num(nd.need)} бодлогыг өөрөө зөв бод → ${esc(to)}` : `${esc(to)} хүртэл: ${num(nd.need)} зөв <span aria-hidden="true">${esc(dots)}</span>`}</span>`; };
+    return `<span class="need" role="status">${young(p) ? `<span aria-hidden="true">${esc(dots)}</span> Өөрөө зөв бодсон дахиад ${num(nd.need)} бодлого → ${esc(to)}` : `${esc(to)} хүртэл: ${num(nd.need)} зөв <span aria-hidden="true">${esc(dots)}</span>`}</span>`; };
   // The one quiet line under the header: the counter while learning, otherwise what kind of item this is.
   const lvH = () => q.mode === 'learn' ? needH() : q.mode === 'challenge' ? '<span class="tag l">Сорилт · Хүнд</span>' : q.mode === 'mix' ? `<span class="tag l">Холимог давтлага · ${num(q.mi + 1)}/${num(p.mix ? p.mix.q.length : 0)}</span>` : q.mode === 'boost' ? '<span class="tag m">Нөхөх дасгал</span>' : '<span class="tag m">Давтлага</span>';
   const noHelp = q.mode === 'mix'; // mixed review: no hints, no worked example, no tutor, first attempt only
   // Grades 3-6: after two missed items in a row the worked example opens by itself (free, not counted as help).
   const auto = q.mode === 'learn' && !it.tries && !it.help && E.autoEx(p, q.id) ? E.example(p, q.id, q.lv, q.ix) : null;
   const autoH = auto ? `<b>Төстэй жишээг хамт харъя.</b><div class="ex-box">${itemHTML(auto, { noAns: true })}${sv(auto, sk, false)}</div><p>Дараа нь өөрийнхөө бодлогыг бод.</p>` : '';
-  // One quiet header line: leave · skill name · session dots. Points, minutes, level and sound still accrue / live in the profile menu; they are only not shown here.
-  const di = mem.sess.n % 5, dots = [0, 1, 2, 3, 4].map(i => '<i class="' + (i < di ? 'on' : i === di ? 'now' : '') + '"></i>').join(''), lv0 = lvH();
-  document.body.setAttribute('data-prac', ''); // hides the floating tutor button; «Хамт бодъё» below opens the same panel
-  app.innerHTML = `<div class="prac p1"><div class="qbar"><a class="ibtn" href="#home" aria-label="Завсарлах: нүүр рүү">${ico('close')}</a><h1 class="ttl">${sk.t}</h1><div class="dots" role="img" aria-label="5 бодлогын ${num(di + 1)} дэх">${dots}</div></div><p class="lv-rule lvrow" id="lvr"${lv0 ? '' : ' hidden'}>${lv0}</p>${crumb}
-  <div class="card qcard">${Tu.canSpeak() ? `<button class="btn lt sm say" data-a="say">${ico('speak')} Уншиж өгөх</button>` : ''}${itemHTML(q)}${fadeBox(q)}<p class="sm mut" id="hw" hidden>Зөвлөгөө авбал энэ бодлого шат ахихад тооцогдохгүй.</p><div class="row act-row act-bar" id="btns"><button class="btn" data-a="submit">Шалгах</button></div><div class="quiet" id="qlk"><button class="lnk" data-a="exv">Жишээ үзэх</button><button class="lnk" data-a="hint">Зөвлөгөө</button><button class="lnk idk" data-a="idk">Мэдэхгүй байна</button><button class="lnk nomix" data-a="ai">Хамт бодъё</button></div><div id="fb" aria-live="polite"></div></div></div>`;
+  // Session progress (5 items) sits in the bottom action bar (spec §3.4); the header keeps close + skill name.
+  const di = mem.sess.n % 5, dots = [0, 1, 2, 3, 4].map(i => '<i class="' + (i < di ? 'on' : i === di ? 'now' : '') + '"></i>').join(''), lv0 = lvH(), Wd = WRONG[young(p) ? 'y' : 't'];
+  // Safe steps (MP.safeSteps: never a step that contains any part of the answer). `tipShown` drops the tip once the nudge
+  // has shown it, so the child never reads the same sentence twice.
+  let steps = noHelp ? [] : MP.safeSteps(q, sk, false), sI = -1, missV = null;
+  const side = q.mode === 'learn' ? `<aside class="lside" aria-label="Хичээл"><div class="lhd"><div><p class="sm mut">${num(sk.gr)}-р анги</p><b>${esc(sk.t)}</b></div><button class="tog" type="button" data-a="side" aria-expanded="${esc(String(!mem.sideOff))}" aria-label="Хичээлийн цэс">${ico('right', mem.sideOff ? '' : 'flip')}</button></div>
+    <ul class="g-its"><li><button class="g-it" data-a="sles"><span class="ty">${ico('eye')}</span><span>Ойлгоё<small>Гол санаа, жишээ</small></span></button></li><li><span class="g-it" aria-current="step"><span class="ty">${ico('learn')}</span><span>Дасгал<small>5 бодлого</small></span></span></li><li><a class="g-it" href="#path"><span class="ty">${ico('path')}</span><span>Анги<small>Бүх сэдэв</small></span></a></li></ul></aside>` : '';
+  document.body.setAttribute('data-prac', ''); // hides the floating tutor button and the tab bar; «Хамт бодъё» opens the same panel
+  app.innerHTML = `<div class="exw${side ? ' ws' : ''}${mem.sideOff ? ' closed' : ''}">${side}<div class="colx prac p1"><div class="qbar"><a class="ibtn" href="#home" aria-label="Завсарлах: нүүр рүү">${ico('close')}</a><h1 class="ttl">${esc(sk.t)}</h1></div><p class="lv-rule lvrow" id="lvr"${lv0 ? '' : ' hidden'}>${lv0}</p>${crumb}
+  <div class="card qcard">${Tu.canSpeak() ? `<button class="btn lt sm say" data-a="say">${ico('speak')} Уншиж өгөх</button>` : ''}${itemHTML(q)}${fadeBox(q)}<p class="sm mut" id="hw" hidden>Тусламж авбал энэ бодлого шат ахихад тооцогдохгүй.</p></div>
+  <div id="stx" class="stx" aria-live="polite"></div></div></div>
+  <div class="abar" id="abar"><div class="abin"><div class="aprog"><span class="dots" role="img" aria-label="5 бодлогын ${num(di + 1)} дэх">${dots}</span><span>5-аас ${num(di + 1)}</span></div><div id="fb" role="status" aria-live="polite"></div><button class="ex-skip" type="button" data-a="idk"${steps.length || noHelp ? '' : ' hidden'}>Мэдэхгүй</button><span id="btns"><button class="btn pri" data-a="submit" id="nx">Шалгах</button></span></div></div>`;
   selAct(); bindSv(); const f = app.querySelector('input.in'); f && f.focus({ preventScroll: true });
-  if (noHelp) app.querySelectorAll('[data-a="hint"], [data-a="exv"], .nomix').forEach(x => x.remove());
   const hw = app.querySelector('#hw'); if (hw) hw.hidden = !(q.mode === 'learn' && !it.help && !it.tries);
+  abarFit(); mem.onEdit = () => { const b = $('#nx'); if (!b || it.done) return; if (b.dataset.a === 'retry') hero(Wd.again, 'submit'); else if (b.dataset.a === 'ai') { hero(Wd.again, 'submit'); skip(Wd.tutor, 'ai'); } };
   act.say = () => Tu.speak(Tu.plain(q.q)); act.ai = () => { if (!noHelp) Tu.toggle(true); };
-  const fb = (cls, html) => { const f = $('#fb'); if (cls !== 'ex') { const hw = app.querySelector('#hw'); if (hw) hw.hidden = true; } f.innerHTML = `<div class="fb ${cls} pop">${html}</div>`; // scroll-padding keeps it above the action bar
-    if (f.scrollIntoView) f.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); };
-  if (autoH) fb('ex', autoH);
+  act.side = () => { mem.sideOff = !mem.sideOff; practice(mode); };
+  act.sles = () => { mem.lesson = { id: q.id, k: null, from: q.id }; mem.it = null; lessonView(mode); };
+  // #fb in the bar: one short card (role=status, never closes itself). #stx in the column: steps, examples, solutions.
+  // put(): the one writer for the screen's three boxes (#fb status card, #stx column panel, #btns), decimal comma applied.
+  const put = (sel, html) => { const x = $(sel); x.innerHTML = dcm(html); if (sel !== '#stx') abarFit(); return x; };
+  const fb = (cls, html) => { if (cls !== 'ex') { const hw = app.querySelector('#hw'); if (hw) hw.hidden = true; } put('#fb', html ? `<div class="nudge ${esc(cls)} pop">${html}</div>` : ''); };
+  const panel = html => { const x = put('#stx', html); if (x.scrollIntoView && html) x.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); };
+  const hero = (label, a) => { put('#btns', `<button class="btn pri" data-a="${esc(a)}" id="nx">${esc(label)}</button>`); };
+  const skip = (label, a) => { const b = app.querySelector('.ex-skip'); if (!b) return; b.hidden = !label; if (label) { b.textContent = label; b.dataset.a = a; } };
+  const showStep = i => { sI = i; const s = steps[i], n = steps.length; if (!s) return;
+    panel(`<div class="stepx"><p class="n">Алхам ${num(i + 1)} / ${num(n)}</p><p>${s.t}</p>${s.fig ? `<div class="fig sfig">${s.fig}</div>` : ''}${i + 1 < n ? `<button class="btn soft sm" data-a="stn">Дараагийн алхам (${num(i + 2)} / ${num(n)})</button>` : ''}</div>`); };
+  act.stn = () => { if (sI + 1 < steps.length) showStep(sI + 1); };
+  // «Эхний алхам» on the miss card, or «Мэдэхгүй» before any answer: opens step 1. Counted as help (the item is no longer
+  // clean, like the old «Зөвлөгөө»); nothing is logged and no attempt is used (phase 3, owner decision on «Мэдэхгүй»).
+  act.step = () => { if (it.done || noHelp || !steps.length) return; it.help++; const hw = app.querySelector('#hw'); if (hw) hw.remove(); skip(''); showStep(0); };
+  if (autoH) panel(autoH);
   let offerL = null; // Step 8: a lesson offered next to the result (second button «Жишээ үзье»)
-  const finish = (html, failed, label, alt) => { if (mem.lesson && mode === 'learn') { label = 'Жишээ үзье'; alt = ''; } else if (offerL && !alt) alt = 'Жишээ үзье'; it.done = true; mem.sess.n++; if (mode === 'review') mem.sess.rev = (mem.sess.rev || 0) + 1; $('#btns').innerHTML = `<button class="btn" data-a="next" id="nx">${label || 'Дараагийн бодлого'}</button>${alt ? `<button class="btn lt" data-a="alt">${esc(alt)}</button>` : ''}`; fb(html[0], html[1] + (failed ? signals() : '')); $('#nx').focus({ preventScroll: true }); app.querySelectorAll('input.in').forEach(x => x.disabled = true); app.querySelectorAll('.apad, .apad-t').forEach(x => { x.hidden = true; }); const ql = $('#qlk'); if (ql) ql.hidden = true; Tu.changed(); };
+  const finish = (html, failed, label, alt, more) => { if (mem.lesson && mode === 'learn') { label = 'Жишээ үзье'; alt = ''; } else if (offerL && !alt) alt = 'Жишээ үзье'; it.done = true; mem.sess.n++; if (mode === 'review') mem.sess.rev = (mem.sess.rev || 0) + 1;
+    put('#btns', `<button class="btn pri" data-a="next" id="nx">${esc(label || 'Дараагийн бодлого')}</button>${alt ? `<button class="btn lt" data-a="alt">${esc(alt)}</button>` : ''}`); skip('');
+    fb(html[0], html[1]); panel((more || '') + (failed ? signals() : '')); $('#nx').focus({ preventScroll: true }); app.querySelectorAll('input.in').forEach(x => x.disabled = true); app.querySelectorAll('.apad, .apad-t').forEach(x => { x.hidden = true; }); Tu.changed(); };
   const signals = () => { if (mem.sess.n - (mem.sigAt || -9) < 5) return ''; const sg = E.signals(p); if (sg.length) mem.sigAt = mem.sess.n; let h = '';
     if (sg.includes('fast')) h += '<p class="fb no">Яарах хэрэггүй. Бодлогоо дахин уншаад, алхам алхмаар бодоорой.</p>';
     if (sg.includes('stuck')) h += '<p class="fb no">Хэд хэдэн бодлого хэцүү байлаа. Түр амрах уу, эсвэл өөр салбарын сэдэв сонгох уу? AI багш, багш, эцэг эхээсээ асуух нь ч зөв алхам. <a href="#path">Сэдэв сонгох</a></p>';
     if (sg.includes('idk')) h += '<p class="fb no">«Мэдэхгүй» гэж үнэнээр хэлсэн нь зөв. Хамгийн их тусалсан нь юу байсныг санаарай.</p>';
     return h; };
   act.next = () => { mem.it = null; if (mem.lesson && mode === 'learn') { lessonView(mode); Tu.changed(); return; } practice(mode); Tu.changed(); };
-  act.exv = () => { if (it.done || noHelp) return; const ex = E.openExample(p, it); if (!ex) return; const hw = app.querySelector('#hw'); if (hw && it.help) hw.remove(); fb('ex', `<b>Төстэй жишээг хамт харъя.</b><div class="ex-box">${itemHTML(ex, { noAns: true })}${sv(ex, sk, false)}</div><p><b>Дараа нь өөрийнхөө бодлогыг бод.</b></p>`); };
-  act.hint = () => { if (it.done || noHelp) return; it.help++; const hw = app.querySelector('#hw'); if (hw) hw.remove(); const ex = it.help > 1; fb('no', `<b>Зөвлөгөө:</b> ${sk.tip}${ex && q.sol && q.sol[0] ? `<p><b>Эхний алхам:</b> ${q.sol[0]}</p>` : ''}<p class="sm">Илүү тусламж хэрэгтэй бол <button class="lnk" data-a="ai">AI багшаас асуу</button>.</p>`); };
+  // After a miss the hero says «Дахин оролдох» / «Засах»: it puts the cursor back in the answer; typing or a tap turns it into «Дахин шалгах».
+  act.retry = () => { if (missV != null && JSON.stringify(readIn(q)) !== missV) return act.submit(); const g = app.querySelector('input.in'); if (g) { g.focus({ preventScroll: true }); try { g.select(); } catch (e) { } } hero(Wd.again, 'submit'); skip(''); };
+  act.fix = () => { act.retry(); skip(Wd.tutor, 'ai'); }; // the worked example stays open while the child fixes the answer
   const handle = (a, before) => {
     // Step 8 lessons: `open` (stuck rule) and `auto` drops (grades 3-4) open the worked example on the next tap, with a visible
     // «Өөрөө бодъё» inside it; every other drop or stuck signal offers it as a second button.
@@ -691,37 +736,45 @@ function practice(mode) {
     // The last answer of a mixed review applies the run at once, so a skill that became Эзэмшсэн earns its mastery drop here.
     if (a.mix && a.left === 0 && p.mix && !p.mix.done) { mem.mixRes = E.challengeFinish(p); if ((mem.mixRes || []).some(x => x.to === 'mast' && x.from !== 'mast')) a.proven = true; }
     save(); const lr = app.querySelector('.lvrow'); if (lr) { const h = lvH(); lr.innerHTML = h; lr.hidden = !h; }
-    const note = a.note === 'fix' ? ' Алдаагаа өөрөө олж засав. Энэ бол сайн стратеги.' : a.note === 'help' ? (q.mode === 'learn' ? ' Зөвлөгөөтэй бодсон тул шат ахихад тооцогдсонгүй. Дараагийнхыг өөрөө бодоод үз.' : ' Зөвлөгөөг ашиглаж бодлоо. Тусламж хүсэх нь ухаалаг алхам.') : '';
+    const note = a.note === 'fix' ? ' Алдаагаа өөрөө олж засав. Энэ бол сайн стратеги.' : a.note === 'help' ? (q.mode === 'learn' ? ' Тусламжтай бодсон тул шат ахихад тооцогдсонгүй. Дараагийнхыг өөрөө бодоод үз.' : ' Тусламжийг ашиглаж бодлоо. Тусламж хүсэх нь ухаалаг алхам.') : '';
     const FORGOT = '<p>Энэ сэдвээ бага зэрэг мартжээ. Маргааш дахин сэргээе.</p>';
     const boostT = a.boostDone ? '<p>Нөхөх дасгал дууслаа. Маргааш давтлагаар дахин шалгана.</p>' : a.boost && a.review ? '<p>Дараагийн давтлагад энэ сэдвээр 3 бодлого бодож сэргээнэ.</p>' : '';
     if (q.type === 'mc' && ['ok', 'levelup', 'proficient', 'reveal', 'reset', 'down'].includes(a.act)) app.querySelectorAll('.opt').forEach((x, i) => { if (q.opts[i].ok) x.classList.add('ok'); x.disabled = true; });
-    const SFX = a.solved ? { reset: 'ok', down: 'ok' } : { ok: 'ok', levelup: 'level', proficient: 'mast', hint: 'bad', example: 'bad', reset: 'hint', reveal: 'hint', down: 'hint' }; if (MP.Snd[SFX[a.act]]) MP.Snd[SFX[a.act]]();
+    const SFX = a.solved ? { reset: 'ok', down: 'ok' } : { ok: 'ok', levelup: 'level', proficient: 'mast', example: 'bad', reset: 'hint', reveal: 'hint', down: 'hint' }; if (MP.Snd[SFX[a.act]]) MP.Snd[SFX[a.act]](); // no error sound on a first miss (spec §3.5)
     // Drops follow the engine's verdict, not the answer: a wrong or «Мэдэхгүй» answer can still make the week active.
     const dr = a.weekActive || a.proven ? dropsAfter(p, a) : null;
     if (['ok', 'levelup', 'proficient'].includes(a.act) || ((a.act === 'down' || a.act === 'reset') && a.solved) || a.proven) { goalMoments(p, before, a, dr); if (a.act !== 'reveal') earnBorts(p); }
     if (a.act === 'ok') return finish(['ok', `<b>${esc(OKS[Math.floor(Math.random() * OKS.length)])}</b>${note}${a.forgot ? FORGOT + boostT : a.review ? ` Дараагийн давтлага ${num(E.RULES.gaps[s.box])} хоногийн дараа.` : boostT}` + stuckTxt + `${a.challenge ? ' Сорилтын бодлогыг даван туллаа!' : ''}`], false, a.mix && !a.left ? 'Дүнг харах' : '');
     if (a.act === 'levelup') return finish(['ok', `<b>Сайн байна! Одоо ${esc(MP.LV[a.lv])} шат.</b>${note} Бодлого жаахан хүндрэнэ.`]);
     if (a.act === 'proficient' && a.again) return finish(['ok', '<b>«' + esc(sk.t) + '» сэдвийг дахин бодлоо.</b> ' + (a.kept === 'mast' ? 'Эзэмшсэн' : 'Чадварлаг') + ' хэвээр.' + note]);
-    if (a.act === 'proficient') return finish(['ok', `<b>«${sk.t}» — Чадварлаг боллоо!</b>${note} «Холимог давтлага»-д зөв бодвол Эзэмшсэн болно.${a.back ? ` Одоо «${T(a.back)}» руугаа буцъя: суурь нь бэхжсэн.` : ''}`]);
-    const mis = a.err && a.err.mis, kt = a.k && a.k !== 'unk' ? ` <span class="tag">${MP.K[a.k]}</span>` : '';
-    const clear = () => { mem.sel = null; app.querySelectorAll('.opt').forEach(x => x.setAttribute('aria-pressed', false)); const g = app.querySelector('input.in'); g && g.select(); };
-    if (a.act === 'hint') { fb('no', `${it.idk ? '<b>Зүгээр ээ. Хамтдаа харъя.</b> ' : '<b>Энэ удаад таарсангүй.</b> '}${/* sink-ok: the skill tip and a.err.mis are generator-authored hint markup */ it.idk ? sk.tip : mis || sk.tip}${it.idk ? '' : kt}${a.fast ? '<p>Яарах хэрэггүй. Бодлогоо дахин уншаарай.</p>' : ''}<p>Дахин оролдоод үз.</p>`); clear(); return; }
-    if (a.act === 'example') { fb('ex', `<b>Төстэй жишээг хамт харъя.</b>${mis ? `<p>${mis}</p>` : ''}<div class="ex-box">${itemHTML(a.ex, { noAns: true })}${sv(a.ex, sk, false)}</div><p><b>Дараа нь өөрийнхөө бодлогыг дахин бод.</b></p>`); clear(); return; }
+    if (a.act === 'proficient') return finish(['ok', `<b>«${esc(sk.t)}» — Чадварлаг боллоо!</b>${note} Маргаашаас «Холимог давтлага»-д зөвлөгөөгүй зөв бодвол Эзэмшсэн болно.${a.back ? ` Одоо «${T(a.back)}» руугаа буцъя: суурь нь бэхжсэн.` : ''}`]);
+    // The miss card shows the misconception note, or else the skill tip, only when it does not give the answer away.
+    const safe = h => (h && !MP.stepLeaks(h, q) ? h : ''), mis = safe(a.err && a.err.mis), kt = a.k && a.k !== 'unk' ? ` <span class="tag">${esc(MP.K[a.k])}</span>` : '';
+    const tryBox = () => { app.querySelectorAll('input.in').forEach(x => x.classList && x.classList.add('try')); };
+    if (a.act === 'hint') { // first miss: never the answer, no red, no ×; the answer stays in the box
+      const line = mis || safe(sk.tip); steps = noHelp ? [] : MP.safeSteps(q, sk, !mis && !!line); sI = -1; missV = JSON.stringify(readIn(q)); panel(''); tryBox();
+      fb('try', `<span class="t"><b>${esc(Wd.miss)}</b>${line ? `<small>${line}</small>` : ''}${a.fast ? '<small>Яарах хэрэггүй. Бодлогоо дахин уншаарай.</small>' : ''}</span>${steps.length ? `<button class="btn soft sm" data-a="step">${esc(Wd.step1)}</button>` : ''}${kt}`);
+      hero(Wd.retry, 'retry'); skip(''); return; }
+    if (a.act === 'example') { tryBox(); missV = JSON.stringify(readIn(q)); fb('ex', `<span class="t"><b>${esc(Wd.exH)}</b><small>${esc(Wd.exL)}</small></span>`);
+      panel(`${mis ? `<p>${mis}</p>` : ''}<div class="ex-box">${itemHTML(a.ex, { noAns: true })}${sv(a.ex, sk, false)}</div>`);
+      hero(Wd.tutor, 'ai'); skip(Wd.self, 'fix'); return; }
     // Step 8: a drop is one level (or, at Easy, a prerequisite). The words name the level the child goes to.
-    if (a.act === 'down') return finish([a.solved ? 'ok' : 'ex', `${a.solved ? '<b>Зөв!</b>' : `<b>Энэ бодлогын бодолтыг харъя.</b>${sv(q, sk, true)}`}<p><b>${a.lv === 2 ? 'Дунд шатны бодлогоор бэхжүүлээд дахин ахья.' : 'Хялбар шатны бодлогоор бэхжүүлээд дахин ахья.'}</b> Би хамт байна.</p>` + stuckTxt], !a.solved);
+    if (a.act === 'down') return finish([a.solved ? 'ok' : 'ex', `${a.solved ? '<b>Зөв!</b>' : '<b>Энэ бодлогын бодолтыг харъя.</b>'} ${a.lv === 2 ? 'Дунд шатны бодлогоор бэхжүүлээд дахин ахья.' : 'Хялбар шатны бодлогоор бэхжүүлээд дахин ахья.'}`], !a.solved, '', '', `${a.solved ? '' : sv(q, sk, true)}<p>Би хамт байна.</p>${stuckTxt}`);
     if (a.act === 'reset') {
-      const nxt = a.down ? `<p><b>Дараа нь:</b> суурь сэдэв «${T(a.down)}»-ийг Хялбар шатнаас бэхжүүлнэ. Чадварлаг болмогц «${sk.t}» руу буцна.</p>` : `<p><b>Дараа нь:</b> «${sk.t}» сэдвийн Хялбар шатны шинэ бодлого.</p>`;
-      return finish([a.solved ? 'ok' : 'ex', `${a.solved ? '<b>Зөв!</b>' : `<b>Энэ бодлогын бодолтыг харъя.</b>${sv(q, sk, true)}`}<p><b>Энэ шат одоохондоо хүнд байна. Суурийг нь хамт бэхжүүлье.</b></p>${nxt}${a.stuck ? '<p>Багш эсвэл AI багшаас асуух нь сайн санаа.</p>' : ''}<p class="sm mut">${esc(SUPPORT[Math.floor(Math.random() * SUPPORT.length)])}</p>`], !a.solved);
+      const nxt = a.down ? `<p><b>Дараа нь:</b> суурь сэдэв «${T(a.down)}»-ийг Хялбар шатнаас бэхжүүлнэ. Чадварлаг болмогц «${esc(sk.t)}» руу буцна.</p>` : `<p><b>Дараа нь:</b> «${esc(sk.t)}» сэдвийн Хялбар шатны шинэ бодлого.</p>`;
+      return finish([a.solved ? 'ok' : 'ex', `${a.solved ? '<b>Зөв!</b>' : '<b>Энэ бодлогын бодолтыг харъя.</b>'} Энэ шат одоохондоо хүнд байна. Суурийг нь хамт бэхжүүлье.`], !a.solved, '', '', `${a.solved ? '' : sv(q, sk, true)}${nxt}${a.stuck ? '<p>Багш эсвэл AI багшаас асуух нь сайн санаа.</p>' : ''}<p class="sm mut">${esc(SUPPORT[Math.floor(Math.random() * SUPPORT.length)])}</p>`);
     }
     if (a.act === 'reveal') { const extra = (a.forgot ? FORGOT : '') + boostT + stuckTxt + (a.challenge ? '<p>Сорилт хүнд байх ёстой. Бодолтоос нь суралцаад дахин оролдоорой.</p>' : '');
-      return finish(['ex', `<b>${esc(it.idk && !a.mix ? 'Зүгээр ээ. Хамтдаа харъя.' : 'Энэ бодлогын бодолтыг харъя.')}</b>${mis ? `<p>Анхаарах: ${mis}</p>` : ''}${sv(q, sk, true)}${extra}<p>Дараагийн бодлогод ашиглаарай.</p>`], !a.mix, a.mix && !a.left ? 'Дүнг харах' : ''); }
+      return finish(['ex', `<b>${esc(it.idk && !a.mix ? 'Зүгээр ээ. Хамтдаа харъя.' : 'Энэ бодлогын бодолтыг харъя.')}</b> Дараагийн бодлогод ашиглаарай.`], !a.mix, a.mix && !a.left ? 'Дүнг харах' : '', '', `${mis ? `<p>Анхаарах: ${mis}</p>` : ''}${sv(q, sk, true)}${extra}`); }
   };
   act.submit = () => { if (it.done) return; const v = readIn(q); const res = MP.check(q, v); if (res.bad) { if (res.fmt && E.fmtNote(p, q)) save(); fb('', res.msg); badFocus(res); return; } it.idk = false; it.last = Array.isArray(v) ? v.join(', ') : q.type === 'mc' && v != null ? MP.strip(q.opts[v].h) : String(v); const before = goalSnap(p); handle(E.answer(p, it, res), before); if (res.ok && res.nudge) { const fbx = $('#fb'), n = document.createElement('p'); n.className = 'sm mut'; n.textContent = res.nudge; if (fbx) fbx.append(n); } Tu.changed(); };
   if (p.pet && mem.sess.n === 0 && !it.done) hungerAsk(p, it);
-  act.idk = () => { if (it.done) return; it.idk = true; it.last = 'Мэдэхгүй'; const before = goalSnap(p); handle(E.answer(p, it, { ok: false, idk: true }), before); Tu.changed(); };
+  // «Мэдэхгүй»: in practice it opens step 1 (act.step, counted as help). A mixed review has no help: there it stays an
+  // honest «I don't know» answer, judged by the engine like before.
+  act.idk = () => { if (it.done) return; if (!noHelp) return act.step(); it.idk = true; it.last = 'Мэдэхгүй'; const before = goalSnap(p); handle(E.answer(p, it, { ok: false, idk: true }), before); Tu.changed(); };
 }
 /* «Хагас бодсон» жишээ: онолын хичээлийн дараах эхний 2 бодлогод эхний алхмуудыг үзүүлнэ (faded worked examples) */
-const fadeBox = q => q.fade && q.sol && q.sol.length > 1 ? `<div class="fade"><b>Хамтдаа эхэлье</b> <span class="sm mut">(онолын хичээлийн дараах дэмжлэг)</span><ol class="steps">${q.sol.slice(0, Math.min(q.fade, q.sol.length - 1)).map(x => `<li>${x}</li>`).join('')}</ol><p class="sm">Үлдсэнийг нь өөрөө бодоорой!</p></div>` : '';
+const fadeBox = q => q.fade && q.sol && q.sol.length > 1 ? dcm(`<div class="fade"><b>Хамтдаа эхэлье</b> <span class="sm mut">(онолын хичээлийн дараах дэмжлэг)</span><ol class="steps">${q.sol.slice(0, Math.min(q.fade, q.sol.length - 1)).map(x => `<li>${x}</li>`).join('')}</ol><p class="sm">Үлдсэнийг нь өөрөө бодоорой!</p></div>`) : '';
 /* ---------- ОНОЛЫН ХИЧЭЭЛ: 3 алдааны дараа (гол санаа → алхамтай жишээ → хамтдаа бодох → өөрөө) ----------
    Тайлбар нь хүүхдийн алдааны төрөл, зарцуулсан хугацаанаас (E.insight) хамаарч өөрчлөгдөнө. */
 function lessonView(mode) {
@@ -766,7 +819,7 @@ V.mix = () => practice('mix');
 function mixEnd(p, settled) {
   const m = p.mix, today = m && m.d === E.dKey(Date.now()); let res = settled || null;
   if (res) { /* an earlier day's run, already judged by E.mixSettle */ } else if (today && !m.done && m.r.length >= m.q.length) { res = E.challengeFinish(p); mem.mixRes = res; save(); } else if (today && m.done) res = mem.mixRes || null;
-  const av = E.challengeAvail(p), TO = x => (x.part ? 'хэвээр (дуусаагүй)' : x.to === 'mast' && x.from !== 'mast' ? 'Эзэмшсэн боллоо' : x.ok === x.n ? 'Эзэмшсэн хэвээр' : x.ok ? 'хэвээр' : x.to === 'learn' ? 'Хүнд шатаар дахин бэхжүүлнэ' : 'Чадварлаг болж буурлаа');
+  const av = E.challengeAvail(p), kept = x => (x.to === 'mast' ? 'Эзэмшсэн' : 'Чадварлаг') + ' хэвээр', TO = x => (x.part ? kept(x) + ' (дуусаагүй)' : x.to === 'mast' && x.from !== 'mast' ? 'Эзэмшсэн боллоо' : x.ok === x.n || x.ok ? kept(x) : x.to === 'learn' ? 'Хүнд шатаар дахин бэхжүүлнэ' : 'Чадварлаг шатанд буцлаа');
   const body = res ? `<h1 class="h2">${settled ? 'Өмнөх холимог давтлагын дүн' : 'Холимог давтлага дууслаа'}</h1><ul>${res.map(x => `<li>${T(x.id)}: <b>${num(x.ok)}/${num(x.n)}</b> · ${TO(x)}</li>`).join('')}</ul><p class="sm mut">${settled ? 'Хариулсан бодлогууд л тооцогдлоо. Өнөөдрийнхийг нүүр хуудаснаас эхлүүлж болно.' : 'Дараагийн холимог давтлага маргааш.'}</p>`
     : av.done ? '<h1 class="h2">Өнөөдрийн холимог давтлага хийгдсэн</h1><p>Маргааш дахин нээгдэнэ.</p>'
     : `<h1 class="h2">Холимог давтлага одоохондоо хаалттай</h1><p>Өчигдөр буюу түүнээс өмнө Чадварлаг болсон ${num(av.need)} сэдэв хэрэгтэй. Одоо: ${num(av.have)}.</p>`;
@@ -805,6 +858,13 @@ const dPrev = (p, id, s, f) => { const it = Pet.D.item(id), pv = it && Array.isA
 const dTier = t => `<span class="tr tr${num(t)}">${Pet.D.tierMark(t)}${esc(Pet.D.TIERS[t] || '')}</span>`;
 // The published odds with each tier's shape, the honest fallback line and the pity rule.
 const dOdds = () => { const PD = Pet.D, PS = PD.S; return `<p class="sm d-pub">${esc(PS.oddsHead)} ${PD.TIERS.map((t, i) => `<span class="d-od">${dTier(i)} ${num(PD.ODDS[i])} %</span>`).join(' ')}</p><p class="sm d-pub">${esc(PS.fallback)} ${esc(PS.pity)}</p>`; };
+// A mixed review left open on an earlier day is judged by E.mixSettle. A skill that became Эзэмшсэн there earns the same
+// mastery drop (and calm moment) as on the same-day path in practice(). Returns E.mixSettle's result.
+function settleMix(p) {
+  const res = E.mixSettle(p); if (!res) return null; save();
+  if (res.some(x => x.to === 'mast' && x.from !== 'mast')) { const a = { proven: true }, before = goalSnap(p); goalMoments(p, before, a, dropsAfter(p, a)); }
+  return res;
+}
 function dropsAfter(p, a) {
   // The answer is already saved: a failing drop must never cost the child the feedback or the points.
   try {
@@ -956,7 +1016,7 @@ function gradePage() {
     <b>Өмнөх мэдлэг</b><span>${k.p.length ? k.p.map(q => `${T(q)} <span class="sm mut">(${MP.byId[q] ? num(MP.byId[q].gr) + '-р анги' : ''})</span>`).join('; ') : '—'}</span>
     <b>Түгээмэл буруу ойлголт</b><span>${misOf(k.id).map(esc).join('<br>') || '—'}</span>
     <b>Хамгийн жижиг нөхөх алхам</b><span>${k.p[0] ? `«${T(k.p[0])}»-ийн Хялбар түвшин, дараа нь энэ сэдвийн Хялбар түвшин` : 'Энэ сэдвийн Хялбар түвшин, зурагтай жишээ'}</span>
-    <b>Ахих нотолгоо</b><span>Түвшин бүрт тусламжгүй 2 дараалсан зөв (Хялбар → Дунд → Хүнд). 3 алдвал Хялбар түвшин рүү, Хялбар дээр 3 алдвал суурь сэдэв рүү. Давтлага 1, 3, 7, 21 хоногийн дараа.</span>
+    <b>Ахих нотолгоо</b><span>Шат бүрт сүүлийн 10 бодлогоос 3 цэвэр зөв, сүүлийн 2 нь цэвэр (Хялбар → Дунд → Хүнд). Сүүлийн 6 бодлогоос 3-ыг алдвал нэг шат доош, Хялбар дээр бол суурь сэдэв рүү. Давтлага 1, 3, 7, 21, 60 хоногийн дараа.</span>
     <b>Багшид зөвлөгөө</b><span>${k.tip}</span><b>Бодлогын сан</b><span>${num(MP.PER)} × 3 түвшин</span></div>
     <p style="margin:14px 0 6px"><b>Жишээ бодлого</b></p><div class="ex-box">${itemHTML(ex, { noAns: true })}<details><summary>Алхамтай бодолт</summary>${sv(ex, k, false)}</details></div>`; }));
 }
@@ -1083,7 +1143,8 @@ V.profile = function () {
   act.snd = () => { p.snd = p.snd === false; MP.Snd.on = p.snd !== false; save(); MP.Snd.on && MP.Snd.ok(); V.profile(); };
 };
 function promoCard() {
-  const L = st.promos || [], now = E.monthKey(), d = new Date(), ms = [0, 1, 2].map(k => E.monthKey(new Date(d.getFullYear(), d.getMonth() + k, 1).getTime()));
+  // Months are Ulaanbaatar calendar months (E.monthKey), counted from that key, not from the device's local clock.
+  const L = st.promos || [], now = E.monthKey(), y0 = +now.slice(0, 4), m0 = +now.slice(5, 7) - 1, ms = [0, 1, 2].map(k => (y0 + Math.floor((m0 + k) / 12)) + '-' + String((m0 + k) % 12 + 1).padStart(2, '0'));
   return `<h2 class="sec">Промо код</h2><div class="card"><p class="sm">Тухайн сард хүчинтэй код үүсгээд сурагчдад өгнө. Сурагч профайл хэсэгтээ кодыг оруулж оноо авна. Хэрэглэгч бүр код бүрийг нэг л удаа ашиглана. Хэдэн ч код үүсгэж болно. Кодууд энэ төхөөрөмж дээр хадгалагдана.</p>
   <form id="pnf" class="promo-f"><label class="f">Код <input id="pnc" maxlength="20" placeholder="хоосон бол автоматаар" autocomplete="off" spellcheck="false"></label><label class="f">Оноо <input id="pnp" type="number" min="1" max="1000" value="100" required></label>
    <label class="f">Сар <select id="pnm">${ms.map((m, i) => `<option value="${esc(m)}">${esc(ymLabel(m))}${i ? '' : ' (энэ сар)'}</option>`).join('')}</select></label><label class="f">Хүний хязгаар (0 = хязгааргүй) <input id="pnx" type="number" min="0" value="0"></label><button class="btn" type="submit">Үүсгэх</button></form>
@@ -1291,7 +1352,7 @@ V.admin = function () {
     <form id="tf" class="row filt"><label class="f grow">Шинэ багш <input id="tn" maxlength="30" required autocomplete="off" placeholder="Нэр"></label><button class="btn o" type="submit">PIN-тэй нэмэх</button></form>
     ${st.sess && st.sess.via === 'g' ? '' : '<p style="margin-top:14px"><button class="btn lt" data-a="apin">Админы PIN солих</button></p>'}</div>
   <div class="card"><h2>Тохиргоо</h2><p class="sm">Өдрийн зорилго: 3–4-р анги өдөрт 20, 5–6-р анги өдөрт 30 бодлого; 7–12-р анги долоо хоногийн минутаа өөрөө тавина. Идэвхтэй долоо хоног = 3 өдөр бодож, 1 сэдэвт ахисан. Сурагч бүрийн тоглоомыг «Явцын тойм» хуудаснаас хаана.</p>
-    <h3 style="margin-top:14px">Суралцах дүрэм</h3><ul class="nice sm"><li>Түвшин бүрт эзэмшлийн тооцоо (BKT) ≥ 95%, тусламжгүй дараалсан 2+ зөв, 3+ цэвэр зөв → дараагийн түвшин.</li><li>Тухайн түвшний сүүлийн 6 бодлогоос 3-ыг алдвал (алдаатай хариулт өгсөн бодлого; «Мэдэхгүй», зөвлөгөө, бичлэгийн алдаа тооцогдохгүй) яг нэг шат доош; Хялбар дээр мөн адил бол суурь сэдэв, Чадварлаг болмогц буцна. Буурсны дараа богино онолын хичээлийг санал болгоно (заавал биш), дараа нь «хагас бодсон» 2 жишээ.</li><li>Гурван шат цэвэр давбал Чадварлаг (дараагийн сэдвүүд нээгдэнэ); маргаашаас нээгдэх «Холимог давтлага»-д тухайн сэдвийн бодлогуудыг тусламжгүй, эхний оролдлогоор бүгдийг зөв бодвол Эзэмшсэн. Давтлагад алдвал Чадварлаг болж, богино нөхөх дасгал гарна.</li><li>Ахиц (%): Эзэмшсэн 100, Чадварлаг 80, оношилгоогоор 80, дадлагад давсан шат бүр 80/3; эхлээгүй 0. Сурагч, эцэг эх, багш ижил тоог харна.</li><li>Давтлага 1, 3, 7, 21, 60 хоногийн дараа.</li><li>3–6-р ангид тамагочи (оноогоор хувцас, эд анги; тоглоом ★80, математикийн тоглоом ★40, өдөрт 3 энгийн тоглоом хүртэл); 7–12-р ангид мэдлэгийн одон орон, тоглоом сурагчийн сонголтоор (★100). Орой 21 цагаас хойш тамагочи унтахыг сануулна.</li></ul></div></div>
+    <h3 style="margin-top:14px">Суралцах дүрэм</h3><ul class="nice sm"><li>Шат бүрт сүүлийн 10 бодлогоос дор хаяж 3-ыг цэвэр (тусламжгүй, эхний оролдлогоор) зөв бодож, сүүлийн 2 нь цэвэр бол дараагийн шат. Эзэмшлийн тооцоо (BKT) шат ахиулахад оролцохгүй.</li><li>Тухайн түвшний сүүлийн 6 бодлогоос 3-ыг алдвал (алдаатай хариулт өгсөн бодлого; «Мэдэхгүй», зөвлөгөө, бичлэгийн алдаа тооцогдохгүй) яг нэг шат доош; Хялбар дээр мөн адил бол суурь сэдэв, Чадварлаг болмогц буцна. Буурсны дараа богино онолын хичээлийг санал болгоно (заавал биш), дараа нь «хагас бодсон» 2 жишээ.</li><li>Гурван шат цэвэр давбал Чадварлаг (дараагийн сэдвүүд нээгдэнэ); маргаашаас нээгдэх «Холимог давтлага»-д тухайн сэдвийн бодлогуудыг тусламжгүй, эхний оролдлогоор бүгдийг зөв бодвол Эзэмшсэн. Давтлагад алдвал Чадварлаг болж, богино нөхөх дасгал гарна.</li><li>Ахиц (%): Эзэмшсэн 100, Чадварлаг 80, оношилгоогоор 80, дадлагад давсан шат бүр 80/3; эхлээгүй 0. Сурагч, эцэг эх, багш ижил тоог харна.</li><li>Давтлага 1, 3, 7, 21, 60 хоногийн дараа.</li><li>3–6-р ангид тамагочи (оноогоор хувцас, эд анги; тоглоом ★80, математикийн тоглоом ★40, өдөрт 3 энгийн тоглоом хүртэл); 7–12-р ангид мэдлэгийн одон орон, тоглоом сурагчийн сонголтоор (★100). Орой 21 цагаас хойш тамагочи унтахыг сануулна.</li></ul></div></div>
   ${promoCard()}${schedCard()}
   ${ps.length ? `<h2 class="sec">Суралцсан хугацаа</h2><div class="card scroll"><table class="stack"><thead><tr><th>Сурагч</th><th>Анги</th><th>Энэ 7 хоног</th><th>Энэ сар</th><th>Нийт</th><th>Нэг бодлогод</th><th>Хамгийн их цаг зарцуулсан сэдэв</th></tr></thead><tbody>${ps.map(p => { const now = Date.now(), d0 = new Date(now); d0.setDate(1); d0.setHours(0, 0, 0, 0); const n = E.logTally(p, 't').n, all = E.totalMs(p), x = E.timeStats(p).find(y => MP.byId[y.id]); return `<tr><td><b>${esc(p.name)}</b></td><td>${num(p.gr)}</td><td class="num">${hm(E.totalMs(p, E.weekStart(now)))}</td><td class="num">${hm(E.totalMs(p, d0.getTime()))}</td><td class="num">${hm(all)}</td><td class="num">${n ? secs(all / n) : '—'}</td><td>${x ? `${T(x.id)} <span class="sm mut">${hm(x.ms)}, ${num(x.acc)}% зөв</span>` : '—'}</td></tr>`; }).join('')}</tbody></table><p class="sm mut">Сэдэв тус бүрийн дэлгэрэнгүй (алдаа, зөвлөмж) сурагчийн «Тайлан» хэсэгт.</p></div>${classTime(ps)}` : ''}
   <h2 class="sec">Өгөгдөл</h2><div class="card"><p class="sm">${PRIV}</p><p class="sm">Өөр төхөөрөмж рүү шилжүүлэх эсвэл нөөцлөхдөө хуулж аваад, нөгөө талд буулгана. Хуулбарт PIN, имэйл, Google дугаар орохгүй: шилжүүлсний дараа PIN-ийг дахин тавина.</p>

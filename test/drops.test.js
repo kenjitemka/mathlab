@@ -168,7 +168,7 @@ for (const f of fs.readdirSync(FIX).filter(x => x.endsWith('.json') && x !== 'ho
 
 /* 14. The engine knows nothing about items */
 { ok(!/\bPet\.D\b|\binv\b|\bbq\b|rollBundle|D\.grant/.test(engSrc), 'engine.js has no item logic'); ok((engSrc.match(/doff/g) || []).length === 2, 'engine.js only normalises the doff switch');
-  ok((appSrc.match(/dropsAfter\(/g) || []).length === 2 && /const dr = a\.weekActive \|\| a\.proven \? dropsAfter\(p, a\) : null;/.test(appSrc) && /goalMoments\(p, before, a, dr\)/.test(appSrc) && (appSrc.match(/D\.grant\(|D\.mastery\(/g) || []).length === 2, 'drops are granted in exactly one place (whenever the engine reports the week active or a skill proven)'); ok(!/E\.answer|E\.addPts|pts\s*\+=|hEarn|earnBorts/.test(appSrc.slice(appSrc.indexOf('function trialItems'), appSrc.indexOf('// Parent / teacher card'))), '«Ур сорил» never calls E.answer, points or hunger'); }
+  ok((appSrc.match(/dropsAfter\(/g) || []).length === 3 && /goalMoments\(p, before, a, dropsAfter\(p, a\)\)/.test(appSrc) && /const dr = a\.weekActive \|\| a\.proven \? dropsAfter\(p, a\) : null;/.test(appSrc) && /goalMoments\(p, before, a, dr\)/.test(appSrc) && (appSrc.match(/D\.grant\(|D\.mastery\(/g) || []).length === 2, 'drops are granted in exactly one place (whenever the engine reports the week active or a skill proven)'); ok(!/E\.answer|E\.addPts|pts\s*\+=|hEarn|earnBorts/.test(appSrc.slice(appSrc.indexOf('function trialItems'), appSrc.indexOf('// Parent / teacher card'))), '«Ур сорил» never calls E.answer, points or hunger'); }
 
 /* 15. The app: bundle moment, wardrobe, mastery drop, quiet path, switch, trial, every view x role */
 function boot(id, edit, view, role) {
@@ -209,6 +209,14 @@ const NODROP = p => { delete p.pet.inv; };
 { const c = boot('p3x', null, 'home'); answer(c, { proven: true }); const d = lastDlg(c, new RegExp(S.mastTitle)); ok(d && /class="d-got"/.test(d.innerHTML) && d.innerHTML.includes(S.mastLead), 'grade 7: the mastery drop shows in a calm dialog with the item');
   ok(c.saved().pet.inv.length === 1 && c.saved().pet.dn === 1, 'the mastery item is saved at once and marked new');
   ok(/class="ndot"/.test(c.dom.els['#tabbar'] ? c.dom.els['#tabbar'].innerHTML : ''), 'the pet tab shows a dot while something is new'); go(c, 'buddy'); roomClick(c, { r: 'tab', t: 'wear' }); ok(!('dn' in c.saved().pet), 'opening Шүүгээ clears the new mark'); }
+// A mixed review left open on an earlier day is settled by E.mixSettle (home or #mix) and grants the same mastery drop as the
+// same-day path (CTO merge fix): the skill becomes Эзэмшсэн, the item is saved and the calm dialog shows it.
+for (const view of ['home', 'mix']) { const sid = 'g7_int';
+  const c = boot('p3x', p => { p.sk[sid] = { st: 'ok', lv: 3, run: 0, err: 0, n: 9, ok: 9, fails: 0, box: 0, due: T0 + DAY, k: {}, mast: 0, pk: 0.9, nl: 0, okT: T0 - 3 * DAY, w: [] };
+    p.mix = { d: globalThis.MP.E.dKey(T0 - DAY), q: [[sid, 3, 0], [sid, 3, 1]], r: [1, 1] }; }, view);
+  const d = lastDlg(c, new RegExp(S.mastTitle)), sv = c.saved();
+  ok(sv.sk[sid].st === 'mast' && sv.mix && sv.mix.done === true, view + ': the earlier day\'s run is settled and the skill is Эзэмшсэн');
+  ok(d && /class="d-got"/.test(d.innerHTML) && sv.pet.inv.length === 1 && sv.pet.dn === 1, view + ': the next-day settle grants the mastery drop and shows it'); }
 for (const id of ['p5x', 'p6x']) { const c = boot(id, null, 'home'); const n0 = c.dlgs.length; answer(c, { weekActive: true, proven: true });
   const after = c.dlgs.slice(n0).map(d => d.innerHTML + '|' + d.textContent).join('\n'); ok(!after.includes('d-offs') && !after.includes(S.bunOpen) && !after.includes(S.mastTitle), id + ' (grades 10-12): no bundle or drop modal');
   ok(after.includes(S.mastQuiet), id + ': a short toast says an item was added'); ok(c.saved().pet.bq.length === 1 && c.saved().pet.inv.length === 1, id + ': the bundle waits and the item is kept');

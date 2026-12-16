@@ -5,17 +5,49 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mathlab — Нууцлалын бодлого</title>
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fbf8f1,#141a33);--ink:light-dark(#1b2a6b,#eef1ff);--mut:light-dark(#4a5590,#b8c0e8);--line:light-dark(#d9dcea,#39436a)}
-body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.7 Nunito,system-ui,sans-serif}
-main{max-width:760px;margin:0 auto;padding:32px 20px 60px}h1{font:800 2rem Rubik,system-ui,sans-serif;margin:.4em 0}h2{font:700 1.25rem Rubik,system-ui,sans-serif;margin:1.6em 0 .4em}
-p,li{color:var(--ink)}.mut{color:var(--mut)}a{color:inherit}hr{border:0;border-top:1px dashed var(--line);margin:28px 0}
+/* Theme tokens: the same palette-D block as index.html (test/css.test.js checks parity). */
+:root{color-scheme:light dark;
+--bg:#f7faf9;--paper:#ffffff;--paper2:#f1f6f5;--ink:#12384a;--ink-fix:#0a2530;--mut:#4f6670;--line:#dfe9e7;--edge:#6a8a93;--rule:#edf3f2;--yel:#66c98a;
+--yelS:#e4f5ea;--yelD:#14633a;--hero-bg:linear-gradient(180deg,#6dcf90,#5cc27f);--hero-sh:0 10px 22px -10px #3fae6999,inset 0 -3px 0 #2a7d4a33;
+--hero-sh-press:0 4px 10px -6px #3fae6999,inset 0 -1px 0 #2a7d4a33;--grn:#18743f;--grnS:#e3f4e8;--blu:#0f6a80;--bluS:#e0f2f4;--vio:#1767a8;
+--vioS:#e4f0f9;--on-vio:#ffffff;--focus:#1767a8;--red:#c0303a;--redS:#fdecee;--on-red:#ffffff;--on-grn:#ffffff;--l0:#dbe6e4;--l1:#bfe3f5;--l2:#5fb0e6;
+--l3:#8fd3a6;--on-l3:#0a2530;--l4:#f0b43c;--sky:#cfe8ff;--hill1:#8fcf6e;--hill2:#b8e09a;--scrim:#06161ea0;--canvas:#12384a;--bg-deco:none;
+--sh1:0 1px 2px #12384a0f,0 8px 24px -14px #12384a38;--sh2:0 2px 6px #12384a14,0 22px 44px -22px #12384a59;--sh-up:0 -8px 24px -14px #12384a40;
+--il-sky:#e3f2fb;--il-sun:#ffcf5a;--il-h1:#c8ecd0;--il-h2:#86d19c;--il-h3:#3fa36b;--il-h4:#f3e4b8;--il-deel:#1f86c8;--il-sash:#ffb529;--il-ink:#12384a;
+--il-ger:#ffffff;--il-leaf:#3fa36b;--il-hair:#26303a;--rd-u:#ffc94d;--rd-t:#ff9a5c;--rd-h:#7fb0f0;--rd-k:#5bbfb5;--rd-k2:#bfe9e4;--rd-k3:#2b8c84;
+--rd-fill:#3d8be0;--rd-part2:#ff8fb1;--rd-neg:#cfdde3;--rd-line:#12384a;--rd-grid:#6f8f98;--rd-bg:#ffffff;--rd-text:var(--ink);--rd-halo:#ffffff;
+--rd-rim:var(--paper);--av-bg:linear-gradient(160deg,#d6effc,#a6d8f4);
+--wrap:1200px;--wrap-task:760px;--focus-w:3px;--focus-off:3px;
+--r-s:12px;--r-m:16px;--r-l:24px;--r-xl:32px;--r-pill:999px;--s1:4px;--s2:8px;--s3:12px;--s4:16px;--s5:20px;--s6:24px;--s8:32px;--s10:40px;
+--font-body:Nunito,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue","Noto Sans","Liberation Sans",Arial,sans-serif;--font-head:Rubik,Nunito,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue","Noto Sans","Liberation Sans",Arial,sans-serif;
+--t-xs:.86rem;--t-s:.92rem;--t-m:1rem;--t-l:1.18rem;--t-xl:1.41rem;--t-2xl:1.76rem;--tap:48px;--tap-l:48px;--bw:1.5px;
+--sh:var(--sh1);--r:var(--r-l);--rS:var(--redS)
+}
+@supports (color:light-dark(#000,#fff)){:root{
+--bg:light-dark(#f7faf9,#0d2430);--paper:light-dark(#ffffff,#133241);--paper2:light-dark(#f1f6f5,#183c4c);--ink:light-dark(#12384a,#eaf5f3);
+--mut:light-dark(#4f6670,#a9c4c6);--line:light-dark(#dfe9e7,#24495a);--edge:light-dark(#6a8a93,#6f9aa6);--rule:light-dark(#edf3f2,#1b3b4b);
+--yelS:light-dark(#e4f5ea,#143a28);--yelD:light-dark(#14633a,#8fe0aa);--grn:light-dark(#18743f,#6edc95);--grnS:light-dark(#e3f4e8,#12371f);
+--blu:light-dark(#0f6a80,#7fd4e6);--bluS:light-dark(#e0f2f4,#133f4a);--vio:light-dark(#1767a8,#6cc0f5);--vioS:light-dark(#e4f0f9,#173f57);
+--on-vio:light-dark(#ffffff,#0d2430);--focus:light-dark(#1767a8,#8fd0ff);--red:light-dark(#c0303a,#ff8f98);--redS:light-dark(#fdecee,#3d1a24);
+--on-red:light-dark(#ffffff,#3d1a24);--on-grn:light-dark(#ffffff,#0d2430);--l0:light-dark(#dbe6e4,#2c4a58);--l1:light-dark(#bfe3f5,#2f6a8c);
+--l2:light-dark(#5fb0e6,#4aa3df);--l3:light-dark(#8fd3a6,#5cc27f);--l4:light-dark(#f0b43c,#e3a93a);--sky:light-dark(#cfe8ff,#1b2550);
+--hill1:light-dark(#8fcf6e,#2f5a34);--hill2:light-dark(#b8e09a,#3c6d3f);
+--sh1:0 1px 2px light-dark(#12384a0f,#0006),0 8px 24px -14px light-dark(#12384a38,#000c);
+--sh2:0 2px 6px light-dark(#12384a14,#0007),0 22px 44px -22px light-dark(#12384a59,#000e);--sh-up:0 -8px 24px -14px light-dark(#12384a40,#000c);
+--il-sky:light-dark(#e3f2fb,#12374a);--il-h1:light-dark(#c8ecd0,#24503f);--il-h2:light-dark(#86d19c,#2b6b4f);--il-h3:light-dark(#3fa36b,#1f5a40);
+--il-h4:light-dark(#f3e4b8,#6a5a3a);--il-ink:light-dark(#12384a,#071820);--il-ger:light-dark(#ffffff,#eaf5f3);--il-leaf:light-dark(#3fa36b,#4ab07a);
+--rd-bg:light-dark(#ffffff,#eaf5f3)}}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 17px/1.7 var(--font-body)}
+main{max-width:760px;margin:0 auto;padding:32px var(--s5) 60px}h1{font:800 2rem var(--font-head);margin:.4em 0}h2{font:700 1.25rem var(--font-head);margin:1.6em 0 .4em}
+p,li{color:var(--ink)}.mut{color:var(--mut)}a{color:var(--vio);text-underline-offset:3px}a:focus-visible{outline:var(--focus-w) solid var(--focus);outline-offset:var(--focus-off)}hr{border:0;border-top:1px solid var(--line);margin:28px 0}
 </style>
 </head>
 <body>
 <main>
 <p><a href="./">← Mathlab</a></p>
 <h1>Нууцлалын бодлого</h1>
-<p class="mut">Сүүлд шинэчилсэн: 2026 оны 12-р сарын 11</p>
+<p class="mut">Сүүлд шинэчилсэн: 2026 оны 12-р сарын 15</p>
 
 <p>Mathlab нь 3–12-р ангийн сурагчид математикийг өөрийн хурдаар суралцах вэб апп. Бид хүүхдийн мэдээллийг аль болох бага цуглуулж, зөвхөн суралцахад ашиглана.</p>
 
@@ -32,7 +64,7 @@ p,li{color:var(--ink)}.mut{color:var(--mut)}a{color:inherit}hr{border:0;border-t
 <li>таныг таних, дараа нь нэг товчоор нэвтрүүлэх;</li>
 <li>админ эрхтэй эсэхийг шалгах</li>
 </ul>
-<p>зорилгоор ашиглана. Нэвтрэх үед Google-ийн token-ийг манай сервер (Vercel) шалгаад шууд устгана, хадгалахгүй, лог хийхгүй. Имэйл, нэр нь зөвхөн таны төхөөрөмж дээрх профайлд хадгалагдана. Бид Google-ийн өөр ямар ч мэдээлэлд (Gmail-ийн захидал, Drive, харилцагч гэх мэт) хандахгүй.</p>
+<p>зорилгоор ашиглана. Нэвтрэх үед Google-ийн token-ийг манай сервер (Vercel) шалгаад шууд устгана, хадгалахгүй, лог хийхгүй. Багш Gmail-ээр нэвтэрвэл түүний имэйл, нэр зөвхөн энэ төхөөрөмж дээр хадгалагдана. Сурагчийн имэйл, нэрийг Google-ээс авч хадгалахгүй: зөвхөн Google бүртгэлийн дугаарыг (имэйл биш) санана. Бид Google-ийн өөр ямар ч мэдээлэлд (Gmail-ийн захидал, Drive, харилцагч гэх мэт) хандахгүй.</p>
 
 <h2>Промо код</h2>
 <p>Промо кодыг зөвхөн энэ төхөөрөмж дээр шалгана. Код болон хүүхдийн мэдээлэл хаашаа ч илгээгдэхгүй.</p>

@@ -4,7 +4,7 @@
 'use strict';
 const MP = globalThis.MP; const E = MP.E = {};
 const DAY = 864e5, now = () => Date.now();
-E.RULES = { minLv: 3, runUp: 2, win: 6, drop: 3, wMax: 10, pkUp: 0.95, boost: 3, gaps: [1, 3, 7, 21, 60], stackMax: 4, fastMs: 3000,
+E.RULES = { minLv: 3, runUp: 2, win: 6, drop: 3, wMax: 10, pkUp: 0.95, boost: 3, gaps: [1, 3, 7, 21, 60], mixPer: 3, mixNonMc: 2, stackMax: 4, fastMs: 3000,
   // Merge of the item-based rules (origin/dev_era, decisions.md A1-A8) with Step 8/9 (dev_era). Levelling is the item rule
   // described below. Progress weights (honest %): Эзэмшсэн wMast, Чадварлаг wProf, diagnosed (dp, «оношилгоогоор») wDp,
   // in practice (lv - 1) / 3 * wProf; a 'dp' or 'ok' saved by a build without these weights keeps wLegacy (grandfathered).
@@ -757,11 +757,14 @@ function reviewMiss(s) {
 function boostEnd(pr, s, out) { s.mk = Math.max(0, (s.mk || 0) - 1); out.boost = true; if (!s.mk) { delete s.mk; s.due = now() + DAY; out.boostDone = true; } return out; }
 
 /* ---------- mixed review «Холимог давтлага» (Mastery Challenge; decisions.md A6) ----------
-   The only way to Эзэмшсэн. Grades 3-4: 2 skills x 2 items; 5-12: 3 x 2. Unlocks once enough skills have been Чадварлаг
-   for at least a day (2 for grades 3-4, 3 otherwise). Once a day, untimed, no hints or tutor, first attempt only.
-   Per skill: 2/2 -> Эзэмшсэн (+1 box), 1/2 -> unchanged, 0/2 -> one step down (Эзэмшсэн -> Чадварлаг, Чадварлаг -> Хүнд practice).
+   The only way to Эзэмшсэн. Grades 3-4: 2 skills, 5-12: 3 skills; RULES.mixPer (3) items per skill, at least
+   RULES.mixNonMc (2) of them typed answers when the skill has them (teachers' review: 2 multiple-choice items were a 1/16
+   guess). Runs saved with 2 items per skill are judged the same way (by their own item list). Unlocks once enough skills
+   have been Чадварлаг for at least a day (2 for grades 3-4, 3 otherwise). Once a day, untimed, no hints or tutor, first
+   attempt only. Per skill: all right -> Эзэмшсэн (+1 box), none right -> one step down (Эзэмшсэн -> Чадварлаг, Чадварлаг ->
+   Хүнд practice), anything between -> unchanged.
    The run lives in pr.mix so a reload resumes it; it is marked for the day when it starts (no restarting for a better draw). */
-const mixSize = pr => (pr.gr <= 4 ? 2 : 3); // skills per run; 2 items each
+const mixSize = pr => (pr.gr <= 4 ? 2 : 3); // skills per run; RULES.mixPer items each
 /* A skill can enter a run when it is Чадварлаг for at least a day, Эзэмшсэн with its review due, or marked solid by the
    diagnostic ('dp', treated as Чадварлаг since okT 0) so it can still reach Эзэмшсэн. */
 const mixReady = (pr, id) => { if (!liveId(id) || MP.byId[id].el || MP.byId[id].gr > pr.gr) return false; const s = pr.sk[id];
@@ -779,7 +782,7 @@ E.challengeAvail = function (pr) {
   const today = dKey(now()), m = isObj(pr.mix) && pr.mix.d === today ? pr.mix : null, n = mixSize(pr);
   const have = Object.keys(pr.sk).filter(id => mixReady(pr, id)).length;
   if (m && !m.done) return { ok: true, resume: true, size: m.q.length, need: n, have, done: false };
-  return { ok: !m && have >= n, resume: false, size: n * 2, need: n, have, done: !!m };
+  return { ok: !m && have >= n, resume: false, size: n * E.RULES.mixPer, need: n, have, done: !!m };
 };
 // Today's items in order (p.mode 'mix', p.mi = index). Starts a run if none is open; null when not available.
 E.challengeItems = function (pr) {
@@ -790,7 +793,7 @@ E.challengeItems = function (pr) {
     let ids = ready.slice(0, n);
     // Grades 10-12: one of the skills comes from grades 7-9 when one is ready (ЭЕШ asks 7-12 as a whole).
     if (pr.gr >= 10 && !ids.some(id => MP.byId[id].gr >= 7 && MP.byId[id].gr <= 9)) { const b = ready.find(id => MP.byId[id].gr >= 7 && MP.byId[id].gr <= 9); if (b) ids[ids.length - 1] = b; }
-    const q = []; ids.forEach(id => { let lv = 3, b = E.bank(id, 3); if (b.length < 2) { lv = 2; b = E.bank(id, 2); } const ix = rnd(b.map(x => x.ix)).slice(0, 2); ix.forEach(i => q.push([id, lv, i])); });
+    const q = []; ids.forEach(id => { let lv = 3, b = E.bank(id, 3); if (b.length < 2) { lv = 2; b = E.bank(id, 2); } mixPick(b, rnd).forEach(i => q.push([id, lv, i])); });
     if (!q.length) return null;
     pr.mix = { d: dKey(now()), q: rnd(q), r: [] };
   }
@@ -801,6 +804,13 @@ E.challengeItems = function (pr) {
   if (pr.mix.r.length) E.challengeFinish(pr);
   delete pr.mix; return av.resume ? E.challengeItems(pr) : null;
 };
+// RULES.mixPer item indexes from one bank level, typed answers first: at least RULES.mixNonMc non-multiple-choice items
+// when the bank has them, the rest drawn from everything left.
+function mixPick(b, rnd) {
+  const R = E.RULES, nm = rnd(b.filter(x => x.type !== 'mc').map(x => x.ix)), first = nm.slice(0, R.mixNonMc);
+  const rest = rnd(b.map(x => x.ix).filter(i => !first.includes(i)));
+  return first.concat(rest).slice(0, R.mixPer);
+}
 function mixAnswer(pr, it, res, s, ms) {
   const m = pr.mix, i = it.p.mi; it.tries++; const live = isObj(m) && Array.isArray(m.q) && Array.isArray(m.r), first = live && m.r[i] === undefined && i === m.r.length;
   if (first) m.r.push(res.ok ? 1 : 0); const left = live ? m.q.length - m.r.length : 0; // the run may be gone (import, repair)

@@ -91,7 +91,9 @@ const sgn = n => (n < 0 ? '−' + fmt(-n) : fmt(n));
 const coef = n => (n === 1 ? '' : n === -1 ? '−' : sgn(n)); // coefficient prefix: 1 and −1 are not written («x», «−x», never «1x»)
 const par = n => (n < 0 ? '(' + sgn(n) + ')' : fmt(n));
 const plusm = n => (n < 0 ? ' − ' + fmt(-n) : ' + ' + fmt(n));
-MP.f = { fmt, fr, frs, mixed, sq, v, sup, term, poly, lin, sgn, par, plusm, coef, NB };
+// hz('Нэм: {0} + {1}.', a, b): fills numbered slots. The generators' step templates (hs) use it instead of template literals.
+const hz = (s, ...v) => String(s).replace(/\{(\d)\}/g, (m, i) => String(v[+i]));
+MP.f = { fmt, fr, frs, mixed, sq, v, sup, term, poly, lin, sgn, par, plusm, coef, NB, hz };
 
 /* ---------- бодлогын төрөл ---------- */
 function uniqOpts(right, wrongs) {
@@ -433,6 +435,48 @@ MP.ansPlain = function (p) { // туршилтад: зөв хариуг бичи
   if (p.type === 'frac') { const [n, d] = p.ans; if (d === 1) return String(n); if (p.form === 'mixed' && Math.abs(n) > d) return (n < 0 ? '-' : '') + Math.floor(Math.abs(n) / d) + ' ' + (Math.abs(n) % d) + '/' + d; return n + '/' + d; }
   if (p.type === 'fields') return p.fs.map(f => String(f.a));
   if (p.type === 'mc') return p.opts.findIndex(o => o.ok);
+};
+
+/* ---------- step hints: never give the answer away (redesign spec §3.6, CTO hints.js, teachers' STRICT rule) ----------
+   Text is reduced to plain numbers: tags dropped, entities decoded, «−» -> «-», «12 345» -> «12345», decimal comma -> point.
+   A step leaks when it contains any number of the answer (every part of a several-field answer, numerator and denominator
+   and the value of a fraction, single digits too). A number the problem itself already prints is not a secret, so it only
+   counts right after «=», «≈», «→» or «:» (the step would be stating the result). Answers with no number (a «<» choice)
+   leak when the step shows that sign between two numbers or contains the whole answer text. */
+const hNorm = h => String(h == null ? '' : h).replace(/<[^>]*>/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/&nbsp;|[\u00a0\u2009\u202f]/g, ' ')
+  .replace(/[−–]/g, '-').replace(/(\d) (?=\d{3}(?!\d))/g, '$1').replace(/(\d),(?=\d)/g, '$1.');
+const hNums = t => (hNorm(t).match(/\d+(?:\.\d+)?/g) || []).map(Number);
+const hSame = (a, b) => Math.abs(a - b) < 1e-9;
+MP.ansNums = function (p) {
+  const out = []; let txt = '';
+  try { txt = MP.ansText(p); } catch (e) { txt = ''; }
+  // Split the normalised text once (re-normalising would read «x < -6 or x >» as a tag and drop the 6).
+  hNorm(txt).split(';').forEach(part => { (part.replace(/^[^=]*=/, '').match(/\d+(?:\.\d+)?/g) || []).forEach(x => out.push(Number(x))); });
+  // The stored pair too: a picture item keeps the unreduced count (3/6) while the answer line shows 1/2; both are the answer.
+  if (p.type === 'frac' && Array.isArray(p.ans) && p.ans[1]) out.push(Math.abs(p.ans[0]), Math.abs(p.ans[1]), Math.abs(p.ans[0] / p.ans[1]));
+  if (p.type === 'num' && isFinite(p.ans)) out.push(Math.abs(p.ans));
+  if (p.type === 'fields' && Array.isArray(p.fs)) p.fs.forEach(f => { if (isFinite(f.a)) out.push(Math.abs(f.a)); });
+  return out.filter((x, i) => out.findIndex(y => hSame(x, y)) === i);
+};
+MP.stepLeaks = function (step, p) {
+  const t = hNorm(step), nums = MP.ansNums(p), seen = hNums([p.q, p.fig || ''].join(' '));
+  if (!nums.length) { let a = ''; try { a = hNorm(MP.ansText(p)).replace(/\s+/g, ''); } catch (e) { a = ''; }
+    if (!a) return false; if (a.length >= 2 && t.replace(/\s+/g, '').includes(a)) return true;
+    return a.length === 1 && new RegExp('\\d\\s*' + a.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*\\d').test(t); }
+  const toks = [...t.matchAll(/\d+(?:\.\d+)?/g)];
+  return toks.some(m => { const v = Number(m[0]); if (!nums.some(a => hSame(a, v))) return false;
+    if (!seen.some(a => hSame(a, v))) return true;
+    return /[=≈→:]\s*-?\s*$/.test(t.slice(0, m.index)); });
+};
+// Safe steps for one item of skill sk: [sk.tip (unless already shown)] + sk.hs + p.hs (teachers' step templates) + p.sol
+// without its last line, minus every step that leaks the answer and every repeat. An hs entry may be [text, figure markup]
+// (a picture redrawn with the item's own numbers). Returns [{ t, fig }].
+MP.safeSteps = function (p, sk, tipShown) {
+  sk = sk || {}; const tip = sk.tip, src = [].concat(tipShown ? [] : [tip], sk.hs || [], p.hs || [], (p.sol || []).slice(0, -1)), out = [], seen = new Set();
+  for (const x of src) { const t = Array.isArray(x) ? x[0] : x, fig = Array.isArray(x) ? x[1] || '' : ''; if (!t) continue;
+    const k = strip(t); if (seen.has(k) || (tipShown && tip && k === strip(tip))) continue; seen.add(k);
+    if (MP.stepLeaks(t, p) || (fig && MP.stepLeaks(fig, p))) continue; out.push({ t, fig }); }
+  return out;
 };
 
 /* ---------- зураг (SVG) ---------- */

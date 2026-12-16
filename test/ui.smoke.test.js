@@ -60,11 +60,11 @@ const ok = (c, m) => { total++; if (!c) { bad++; console.log('FAIL', m); } };
 const EMOJI = /\p{Emoji_Presentation}|\uFE0F/u, escH = x => String(x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const key = (fx, role, view, who) => `${fx}/${role}/${view}` + (who ? '#' + who : '');
 
-function boot(fxJson, sess, hash) {
+function boot(fxJson, sess, hash, local) { // local: hostname localhost, so MP.dbg() exposes mem/st
   const clock = H.installDeterminism(7, H.NOW); const store = H.installStorage(); const dom = H.installDOM();
   delete globalThis.MP; H.loadFiles(H.ALL);
   const blob = JSON.parse(fxJson); if (sess) blob.sess = sess; store['mathchin.v1'] = H.signIn(JSON.stringify(blob));
-  globalThis.location.hash = hash || '';
+  globalThis.location.hash = hash || ''; if (local) globalThis.location.hostname = 'localhost';
   require('vm').runInThisContext(appSrc, { filename: 'app.js' });
   return { dom, store, clock };
 }
@@ -160,10 +160,10 @@ for (const [fx, json] of fixtures.filter(f => f[0] !== 'hostile')) {
     ok(!/\/ 3 өдөр|\/ 1 сэдэв/.test(b.html), `grade ${gr}: no "a / 3" week progress on home`);
     ok(b.html.includes(gr <= 6 ? 'Өнөөдрийн зорилго' : 'Энэ долоо хоногийн минут'), `grade ${gr}: home header shows ${gr <= 6 ? "today's goal" : 'weekly minutes'}`);
     ok((b.html.match(/class="btn pri/g) || []).length === 1, `grade ${gr}: exactly one primary (yellow) button on home`);
-    ok(want === 'young' ? b.html.includes('href="#buddy"') : !b.html.includes('href="#buddy"'), `grade ${gr}: pet card on home only for the young band (teen: only after opting into games)`);
+    ok(want === 'young' ? b.html.includes('href="#buddy"') : !b.html.includes('href="#buddy"'), `grade ${gr}: pet card on home only for the young band`);
     const m = render(b.c, 'month'); ok(m.html && m.html.includes('data-block="active-weeks"'), `grade ${gr}: the active-week block is on the journey screen`);
   }
-  { const bl = JSON.parse(fixtures.find(f => f[0] === 'pets-full')[1]); bl.profs.p3x.gon = true; const c = boot(JSON.stringify(bl), { role: 'student', id: 'p3x', t: H.NOW }, '#home'); const r = render(c, 'home'); ok(r.html.includes('href="#buddy"'), 'grade 7 with games switched on gets the pet card back'); }
+  { const bl = JSON.parse(fixtures.find(f => f[0] === 'pets-full')[1]); bl.profs.p3x.gon = true; const c = boot(JSON.stringify(bl), { role: 'student', id: 'p3x', t: H.NOW }, '#home'); const r = render(c, 'home'); ok(!r.html.includes('href="#buddy"') && !/pet-row|buddy adopt|class="pr-pet"/.test(r.html), 'grade 7 with games switched on: still no pet on home (phase 4: the room stays in the menu)'); }
   { const c = boot(fixtures.find(f => f[0] === 'class-of-5')[1], { role: 'teacher', id: null, t: H.NOW, name: 'Багш' }, '#teacher'); render(c, 'home'); ok(globalThis.document.documentElement.dataset.band === '', 'non-student roles carry no band'); }
   ok(/role="dialog" aria-modal="true"/.test(appSrc) && /e\.key === 'Escape'/.test(appSrc) && /e\.key !== 'Tab'/.test(appSrc) && /aria-label="Хаах"/.test(appSrc), 'dialog(): labelled, Escape closes, Tab is trapped, has a close button');
   const idx = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
@@ -317,6 +317,54 @@ for (const tz of ['Asia/Seoul', 'Asia/Ulaanbaatar']) for (const t of [H.NOW, Dat
   ok(!r.err && first === mk && vals.length === 3 && vals.every((v, i) => !i || v > vals[i - 1]), `promo months in ${tz} at ${new Date(t).toISOString()}: first option ${first} === E.monthKey() ${mk}, then ${vals.slice(1)}`);
 }
 process.env.TZ = 'Asia/Ulaanbaatar';
+// 9. Redesign phase 4: landing, grade chip without a profile, home hero = grade page, teen home without a pet, stale copy.
+{ const guest = name => { const b = JSON.parse(fixtures.find(f => f[0] === name)[1]); delete b.sess; return JSON.stringify(b); };
+  const clickC = (c, a, ds) => (c.dom.app()._L.click || []).forEach(f => f({ target: { closest: s => (s === '[data-a]' ? { dataset: Object.assign({ a }, ds || {}) } : null) }, preventDefault() { } }));
+  const memOf = () => globalThis.MP.dbg().mem;
+  for (const fx of ['fresh', 'class-of-5']) {
+    const c = boot(guest(fx), null, '#home', true), r = render(c, 'home'), h = r.html || '';
+    const rows = [...h.matchAll(/<li><a class="ld-r( pri)?" href="#in-(student|parent|teacher)">/g)].map(m => [m[2], !!m[1]]);
+    ok(!r.err && rows.length === 3 && rows.map(x => x[0]).join() === 'student,parent,teacher', `${fx} landing: three role rows student, parent, teacher (${rows.map(x => x[0])})`);
+    ok(rows.filter(x => x[1]).length === 1 && rows[0][1] && (h.match(/class="btn pri/g) || []).length === 0, `${fx} landing: one green action, the student row`);
+    ok(/<a href="#in-admin">Админ<\/a>/.test(h), `${fx} landing: the quiet «Админ» link to #in-admin stays`);
+    ok(!/сарын аялал/.test(h) && /өдрийн 20–30 бодлогын зорилг/.test(h), `${fx} landing: parent row names the daily 20-30 goal, not a monthly journey`);
+    ok([3, 4, 5, 6, 7, 8, 9, 10, 11, 12].every(g => h.includes(`data-a="lg" data-g="${g}"`)), `${fx} landing: grade chips 3-12`);
+    ok(!/class="pet|pet-row|class="pr-pet"/.test(h) && audit(h).length === 0, `${fx} landing: no pet, markup audit clean (${audit(h).slice(0, 2)})`);
+    const st0 = JSON.stringify(c.store), profs0 = Object.keys(JSON.parse(c.store['mathchin.v1']).profs || {}).length;
+    clickC(c, 'lg', { g: '7' });
+    ok(memOf().mapG === 7 && /^#?path$/.test(globalThis.location.hash), `${fx} grade chip: sets mem.mapG and opens the grade page (${memOf().mapG}, ${globalThis.location.hash})`);
+    const g = render(c, 'path'); ok(!g.err && /7-р анги · Математик/.test(g.html) && /aria-pressed="true" data-a="g" data-g="7"/.test(g.html), `${fx} grade chip: the grade page shows grade 7`);
+    ok(JSON.stringify(c.store) === st0 && Object.keys(JSON.parse(c.store['mathchin.v1']).profs || {}).length === profs0, `${fx} grade chip: nothing saved, no guest profile`);
+    clickC(c, 'lg', { g: '99' }); ok(memOf().mapG === 7, `${fx} grade chip: an unknown grade is ignored`);
+  }
+  // The home hero and the grade page's next card come from one function: same label, topic, sentence and button.
+  const card = h => { const m = /<section class="(?:h-next|g-next) card"[^>]*>([\s\S]*?)<\/section>/.exec(h || ''); return m ? m[1] : null; };
+  let compared = 0;
+  for (const [fx, json] of fixtures) { const pids = Object.keys(JSON.parse(json).profs || {});
+    for (const id of pids) { const c = boot(json, { role: 'student', id, t: H.NOW }, '#home'), a = render(c, 'home'), b = render(c, 'path');
+      if (a.err || b.err || globalThis.location.hash !== '#path') continue; const x = card(a.html), y = card(b.html);
+      ok(x && y && x === y, `${fx}/${id}: home hero = grade page next card\n  home: ${String(x).slice(0, 160)}\n  path: ${String(y).slice(0, 160)}`); compared++; } }
+  ok(compared >= 10, `home hero compared with the grade page for ${compared} students`);
+  { const b = JSON.parse(fixtures.find(f => f[0] === 'class-of-5')[1]); b.profs.p1x.cur = 'g4_dec'; delete b.profs.p1x.sk.g4_dec; b.profs.p1x.log = (b.profs.p1x.log || []).filter(l => l.id !== 'g4_dec');
+    const c = boot(JSON.stringify(b), { role: 'student', id: 'p1x', t: H.NOW }, '#home'), h = render(c, 'home').html || '';
+    ok(/<h2 id="g-nx">Аравтын бутархай/.test(h) && /data-a="les" data-id="g4_dec">Эхэлье/.test(h) && /4 алхамтай «Ойлгоё»/.test(h), 'home: a new topic with a short lesson starts with «Ойлгоё» (Эхэлье)'); }
+  { const c = boot(fixtures.find(f => f[0] === 'mid-practice')[1], { role: 'student', id: 'p1x', t: H.NOW }, '#home'), h = render(c, 'home').html || '';
+    ok(/<section class="h-rec"/.test(h) && /class="h-ri" type="button" data-a="learn"/.test(h) && /class="mch"><i class="sq l\d"/.test(h.slice(h.indexOf('h-rec'))), 'home: recent topics with level marks'); }
+  // Teen home: no pet at all (games on or off), denser card set, plainer words.
+  for (const [id, gon] of [['p3x', false], ['p3x', true], ['p6x', true]]) {
+    const b = JSON.parse(fixtures.find(f => f[0] === 'pets-full')[1]); b.profs[id].gon = gon;
+    const c = boot(JSON.stringify(b), { role: 'student', id, t: H.NOW }, '#home'); const P = globalThis.MP.Pet, v0 = P.view, s0 = P.svg; let n = 0; P.view = function () { n++; return v0.apply(this, arguments); }; P.svg = function () { n++; return s0.apply(this, arguments); };
+    const h = render(c, 'home').html || ''; P.view = v0; P.svg = s0;
+    ok(n === 0 && !/href="#buddy"|pet-row|buddy adopt/.test(h) && /class="dash home2 teen"/.test(h), `teen ${id} (games ${gon ? 'on' : 'off'}): home draws no pet (${n} pet renders)`);
+    ok(!/Үргэлжлүүлье|Эхэлье|!<\/b>|Тоолъё/.test(card(h) || ''), `teen ${id}: hero uses plain words («Үргэлжлүүлэх»)`); }
+  { const b = JSON.parse(fixtures.find(f => f[0] === 'pets-full')[1]); const c = boot(JSON.stringify(b), { role: 'student', id: 'p1x', t: H.NOW }, '#home'); const h = render(c, 'home').html || '';
+    ok(/href="#buddy"/.test(h) && /class="dash home2"/.test(h), 'grade 3 home keeps the pet card'); }
+  // Stale copy (task): no monthly journey for parents, no «3 mistakes -> straight to Хялбар» rule anywhere.
+  const all = ['js/app.js', 'index.html', 'arga-zui.html', 'README.md'].map(f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8')).join('\n');
+  ok(!/сарын аялал/.test(all) && !/3 алдвал онолын хичээл|3 алдаа гарвал анхдагч|3 удаа алдвал<\/b> тухайн|3 алдаа бол Хялбар түвшин|3 алдаа → Хялбар/.test(all), 'stale copy is gone (сарын аялал, 3 алдвал → Хялбар)');
+  // Practice: an empty «Шалгах» is aria-disabled (set at run time; the markup stays one plain button).
+  ok(/if \(empty && !it\.done\) b\.setAttribute\('aria-disabled', 'true'\)/.test(appSrc) && /\.btn\.pri\[aria-disabled=true\]/.test(fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8')), 'practice: empty «Шалгах» gets aria-disabled and a disabled look'); }
+
 console.log(`ui smoke: ${fixtures.length} fixtures, ${ROLES.length} roles, ${VIEWS.length} routable views; ${renders} renders (student/parent iterate every profile), ${total} assertions, ${bad} failed`);
 console.log('distinct views each role really renders (not redirected):', ROLES.map(r => `${r}=${direct[r].size}`).join(' '), '| redirected renders (disallowed pairs, only checked for no-throw):', ROLES.map(r => `${r}=${redirected[r]}`).join(' '));
 console.log('views:', VIEWS.join(' '));

@@ -15,7 +15,9 @@ const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..'), BASE = path.join(__dirname, 'sinks.baseline.json');
 const FILES = fs.readdirSync(path.join(ROOT, 'js')).filter(f => f.endsWith('.js')).sort().map(f => 'js/' + f);
 // Safe builders: escape their input, coerce to a number, or build markup only from tables and numbers.
-const WRAP = ['esc', 'num', 'T', 'fmtN', 'PT', 'Pet.svg', 'Pet.view', 'Pet.stageName', 'Pet.say', 'MP.ansText', 'ico', 'day', 'Math.round', 'Math.min', 'Math.max']; // not String(): it converts, it does not escape
+const WRAP = ['esc', 'num', 'T', 'fmtN', 'PT', 'Pet.svg', 'Pet.view', 'Pet.stageName', 'Pet.say', 'MP.ansText', 'ico', 'day', 'Math.round', 'Math.min', 'Math.max', // not String(): it converts, it does not escape
+  // core.js picture builders (redesign phase 4 lessons): every attribute goes through rel() (num() or esc()), text through rtext().
+  'MP.F.blocks', 'MP.F.tor', 'MP.F.grid100', 'MP.F.line01'];
 const STRICT = ['js/app.js', 'js/games.js', 'js/pet.js', 'js/tutor.js', 'js/gauth.js'];
 // Files whose raw count is not ratcheted. js/pet.js is a table-driven SVG renderer: most of its interpolations are
 // number formatters, so the count says nothing about safety there (a deliberate raw `col` leak did not move it). Its

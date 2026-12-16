@@ -38,6 +38,9 @@ app.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if 
 app.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('input.in') && act.submit) { e.preventDefault(); act.submit(); } });
 // Exercise screen: a changed answer turns «Дахин оролдох» into «Дахин шалгах» (mem.onEdit is set by practice()).
 app.addEventListener('input', () => { if (mem.onEdit) mem.onEdit(); });
+// The lesson's number-line slider: the label follows while dragging, the lesson redraws when the value is set.
+app.addEventListener('input', e => { if (e.target && e.target.id === 'lrg' && act.lrg) act.lrg(e.target, false); });
+app.addEventListener('change', e => { if (e.target && e.target.id === 'lrg' && act.lrg) act.lrg(e.target, true); });
 app.addEventListener('click', e => { if (mem.onEdit && e.target.closest('.opt, .apk')) mem.onEdit(); });
 // The OS keyboard is up (pad off, a typing input focused): the action bar leaves the bottom edge and sits in the flow
 // (body.kb-up, CSS), so it never covers the input. A class toggled on focus, not :has(), for older phones.
@@ -58,7 +61,7 @@ function dialog(html, acts, cls) { const d = document.createElement('div'), from
   const f = d.querySelector('input,button:not(.dlg-x)') || d.querySelector('button'); if (f) f.focus(); return d; }
 
 /* ---------- жижиг дүрс тэмдэг ---------- */
-const IC = { eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>', right: '<path d="M9 5l7 7-7 7"/>', home: '<path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/>', learn: '<path d="M4 20l1-5L16 4l4 4L9 19zM14 6l4 4"/>', path: '<path d="M7 21V3M17 21V3M7 7h10M7 12h10M7 17h10"/>',
+const IC = { rot: '<path d="M20 12a8 8 0 1 1-2.3-5.7M20 3.5v5h-5"/>', ok: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>', right: '<path d="M9 5l7 7-7 7"/>', home: '<path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/>', learn: '<path d="M4 20l1-5L16 4l4 4L9 19zM14 6l4 4"/>', path: '<path d="M7 21V3M17 21V3M7 7h10M7 12h10M7 17h10"/>',
   buddy: '<circle cx="6.5" cy="10" r="2"/><circle cx="10" cy="6" r="2"/><circle cx="14" cy="6" r="2"/><circle cx="17.5" cy="10" r="2"/><path d="M12 12c-3.5 0-6 3.5-6 5.5 0 2 2 2.5 3 2.5h6c1 0 3-.5 3-2.5 0-2-2.5-5.5-6-5.5z"/>',
   star: '<path d="M12 3l2.6 5.5 6 .8-4.4 4.1 1.1 6L12 16.6l-5.3 2.8 1.1-6L3.4 9.3l6-.8z"/>', month: '<path d="M5 21V4M5 4h12l-2.5 4L17 12H5"/>',
   parent: '<circle cx="8.5" cy="7.5" r="3"/><circle cx="17" cy="9.5" r="2.3"/><path d="M3 20c0-3.5 2.5-6 5.5-6s5.5 2.5 5.5 6M14.5 20c0-2.6 1.2-4.6 2.6-4.6S21 17.4 21 20"/>',
@@ -170,7 +173,7 @@ function route() {
   if (h === 'home' && r !== 'guest' && r !== 'student') h = HOMEOF[r];
   const a = Object.hasOwn(ALLOW, h) ? ALLOW[h] : null; if (a !== '*' && !(a || []).includes(r)) { h = HOMEOF[r]; history.replaceState(null, '', '#' + h); }
   E.set = st.set; const pp = pr(); { const pid = r === 'student' && pp ? pp.id : null; if (mem.sessPid !== pid) { mem.sessPid = pid; mem.sess = { n: 0 }; mem.meal = {}; mem.trial = null; } } /* a new child (or sign-out) starts a new session */ if (r === 'student' && h !== 'diag') hungerTouch(pp); MP.Snd.on = !(r === 'student' && pp && pp.snd === false);
-  mem.view = h; chrome(h); document.body.removeAttribute('data-prac'); document.body.classList.remove('kb-up'); mem.onEdit = null; act = {}; Pet.live.leave(); /* the 3D pet never outlives its screen */ V[h](); Tu.show(r === 'student' && h !== 'diag' && h !== 'trial' && h !== 'mix'); /* «Ур сорил» and the mixed review have no hints */ Tu.changed();
+  mem.view = h; chrome(h); document.body.removeAttribute('data-prac'); document.body.removeAttribute('data-les'); document.body.classList.remove('kb-up'); mem.onEdit = null; act = {}; Pet.live.leave(); /* the 3D pet never outlives its screen */ V[h](); Tu.show(r === 'student' && h !== 'diag' && h !== 'trial' && h !== 'mix'); /* «Ур сорил» and the mixed review have no hints */ Tu.changed();
   if (r === 'student' && pp && Pet.night() && h !== 'diag' && (!mem.nightAt || Date.now() - mem.nightAt > 3600e3)) { mem.nightAt = Date.now(); setTimeout(bedtime, 400); }
 }
 function go(h) { if (location.hash === '#' + h) route(); else location.hash = h; }
@@ -267,28 +270,6 @@ function pinPad(title, sub, check) {
 function newPin(title, done) { pinPad(title, '4 оронтой тоо сонго. Мартвал админ шинэчилнэ.', p1 => { setTimeout(() => pinPad('PIN-ээ дахин оруул', 'Баталгаажуулах', async (p2, h) => { if (p2 !== p1) return 'Эхний PIN-тэй таарсангүй. Дахин оруул.'; done(h); return true; }), 30); return true; }); }
 
 /* ---------- мэдлэгийн шат ---------- */
-function ladder(box, p) {
-  const draw = () => {
-    const W = box.clientWidth, H = box.clientHeight; if (!W) return; const gr = p ? p.gr : 9, gs = MP.GRADES.filter(g => g <= gr);
-    const L = 34, B = 34, Tp = 10, cw = (W - L) / 4, rh = (H - B - Tp) / gs.length; const narrow = W < 420;
-    const cur = p && p.cur && MP.byId[p.cur]; let s = '';
-    MP.DKEYS.forEach((k, ci) => {
-      const x0 = L + ci * cw + cw * 0.14, x1 = L + (ci + 1) * cw - cw * 0.14;
-      s += `<line class="rail" x1="${x0}" y1="${Tp}" x2="${x0}" y2="${H - B}"/><line class="rail" x1="${x1}" y1="${Tp}" x2="${x1}" y2="${H - B}"/>`;
-      gs.forEach((g, ri) => {
-        const y = H - B - (ri + 0.5) * rh, hh = Math.min(14, rh * 0.5); const sks = MP.skills.filter(q => q.gr === g && MP.dOf(q.s) === k && !q.el);
-        let f = 0; if (p) f = sks.length ? sks.filter(q => E.okSt((p.sk[q.id] || {}).st)).length / sks.length : 0; else f = g <= 5 ? 1 : g === 6 ? (ci % 2 ? .6 : .35) : 0;
-        s += `<rect class="rung" x="${x0}" y="${y - hh / 2}" width="${x1 - x0}" height="${hh}" rx="4"/>`;
-        if (f > 0) s += `<rect class="${f >= 1 ? 'full' : 'fill'}" x="${x0}" y="${y - hh / 2}" width="${(x1 - x0) * f}" height="${hh}" rx="4"/>`;
-        if (cur && cur.gr === g && MP.dOf(cur.s) === k) s += `<rect class="cur" x="${x0 - 5}" y="${y - hh / 2 - 5}" width="${x1 - x0 + 10}" height="${hh + 10}" rx="7"/>`;
-        if (ci === 0) s += `<text x="${L - 8}" y="${y + 4}" text-anchor="end">${g}</text>`;
-      });
-      s += `<text class="sn" x="${(x0 + x1) / 2}" y="${H - 12}" text-anchor="middle">${narrow ? SHORT[k].slice(0, 4) + (SHORT[k].length > 4 ? '.' : '') : SHORT[k]}</text>`;
-    });
-    box.innerHTML = `<svg class="lad" role="img" aria-label="Мэдлэгийн шат: салбар бүрийн ангиар бөглөгдсөн хэмжээ" viewBox="0 0 ${W} ${H}">${s}</svg>`;
-  };
-  const ro = new ResizeObserver(draw); ro.observe(box); (mem.ros = mem.ros || []).push(ro); draw();
-}
 function freeRO() { (mem.ros || []).forEach(r => r.disconnect()); mem.ros = []; }
 const legend = '<p class="sm mut">Гишгүүр бүр нэг анги. <span class="tag l">шар</span> хэсэгчлэн, <span class="tag m">ногоон</span> бүрэн баттай; улаан тасархай хүрээ нь одоогийн сэдэв.</p>';
 
@@ -320,24 +301,23 @@ function hungerAsk(p, it) {
 }
 const petMini = p => p && p.pet && young(p) ? Pet.view(p.pet, { grade: p.gr, context: 'list' }) : `<span class="av big">${esc(p ? p.name[0] : '?')}</span>`;
 
-/* ================= НҮҮР (зочин) ================= */
+/* ================= НҮҮР (зочин) =================
+   Redesign 00-landing: one line of intro and one picture, three role rows (the student row is the one green action),
+   grade chips that only set mem.mapG and open the grade page (no guest profile is created), a quiet «Админ» link
+   (#in-admin). «Хэрхэн ажилладаг вэ» follows below the fold. No pet here: pets live on the student home and room. */
+const ILL_LAND = '<svg class="ill" viewBox="0 0 360 220" preserveAspectRatio="xMidYMax slice" aria-hidden="true" focusable="false"><rect width="360" height="220" fill="var(--il-sky)"/><circle cx="300" cy="50" r="22" fill="var(--il-sun)"/><path d="M60 52a10 10 0 0 1 19-4 8 8 0 0 1 12 7H54a6 6 0 0 1 6-3zM250 92a8 8 0 0 1 15-3 6 6 0 0 1 9 5h-28a5 5 0 0 1 4-2z" fill="var(--il-ger)"/><path d="M0 150C60 112 120 118 180 134S300 108 360 124V220H0z" fill="var(--il-h1)"/><g transform="translate(44 102) scale(1)"><ellipse cx="29" cy="49" rx="34" ry="5" fill="var(--il-ink)" opacity=".12"/><path d="M0 26Q29 0 58 26z" fill="var(--il-ger)"/><path d="M2 25h54v23H2z" fill="var(--il-ger)"/><path d="M2 30h54" stroke="var(--il-h1)" stroke-width="3"/><path d="M5 38h6v-4h6v4h6v-4h6v4h6v-4h6v4h6v-4h6v4" fill="none" stroke="var(--il-h3)" stroke-width="1.6" opacity=".7"/><rect x="23" y="34" width="12" height="14" rx="2" fill="var(--il-sash)"/><path d="M29 34v14" stroke="var(--il-ink)" stroke-width="1" opacity=".3"/><circle cx="29" cy="8" r="4" fill="var(--il-h3)"/><path d="M10 22Q29 6 48 22" fill="none" stroke="var(--il-h1)" stroke-width="2" opacity=".8"/></g><path d="M0 172C70 142 150 148 214 166S322 150 360 158V220H0z" fill="var(--il-h2)"/><path d="M118 220C160 172 262 160 360 176V220z" fill="var(--il-h3)"/><path d="M0 204C40 184 92 186 132 208V220H0z" fill="var(--il-h4)"/><path d="M150 198c4 -9 12 -12 16 -12c0 6 -5 13 -16 12z" fill="var(--il-leaf)" transform="rotate(-30 150 198)"/><path d="M150 198c3.2 -7.2 9.600000000000001 -9.600000000000001 12.8 -9.600000000000001c0 4.800000000000001 -4 10.4 -12.8 9.600000000000001z" fill="var(--il-leaf)" transform="rotate(-110 150 198)"/><path d="M150 198v8" stroke="var(--il-leaf)" stroke-width="2" stroke-linecap="round"/><path d="M336 186c3.6 -8.1 10.8 -10.8 14.4 -10.8c0 5.4 -4.5 11.700000000000001 -14.4 10.8z" fill="var(--il-leaf)" transform="rotate(-30 336 186)"/><path d="M336 186c2.8800000000000003 -6.48 8.64 -8.64 11.520000000000001 -8.64c0 4.32 -3.6000000000000005 9.360000000000001 -11.520000000000001 8.64z" fill="var(--il-leaf)" transform="rotate(-110 336 186)"/><path d="M336 186v7.2" stroke="var(--il-leaf)" stroke-width="2" stroke-linecap="round"/><path d="M26 176c3.2 -7.2 9.600000000000001 -9.600000000000001 12.8 -9.600000000000001c0 4.800000000000001 -4 10.4 -12.8 9.600000000000001z" fill="var(--il-leaf)" transform="rotate(-30 26 176)"/><path d="M26 176c2.5600000000000005 -5.760000000000002 7.6800000000000015 -7.6800000000000015 10.240000000000002 -7.6800000000000015c0 3.8400000000000007 -3.2000000000000006 8.320000000000002 -10.240000000000002 7.6800000000000015z" fill="var(--il-leaf)" transform="rotate(-110 26 176)"/><path d="M26 176v6.4" stroke="var(--il-leaf)" stroke-width="2" stroke-linecap="round"/><path d="M196 176c4.4 -9.9 13.200000000000001 -13.200000000000001 17.6 -13.200000000000001c0 6.6000000000000005 -5.5 14.3 -17.6 13.200000000000001z" fill="var(--il-leaf)" transform="rotate(-60 196 176)"/><g transform="translate(176 66)"><text x="0" y="0" text-anchor="middle" fill="var(--vio)" style="font:800 26px var(--font-head)">7</text></g><g transform="translate(214 34)"><path d="M0 -10l10 17h-20z" fill="var(--rd-part2)"/></g><g transform="translate(140 96)"><circle r="8" fill="none" stroke="var(--rd-u)" stroke-width="4"/></g><g transform="translate(318 104)"><text x="0" y="0" text-anchor="middle" fill="var(--il-deel)" style="font:800 28px var(--font-head)">+</text></g><g transform="translate(300 150)"><rect x="-7" y="-7" width="14" height="14" rx="3" fill="var(--rd-h)" transform="rotate(20)"/></g><g transform="translate(226 70)"><path d="M0 0c4 -9 12 -12 16 -12c0 6 -5 13 -16 12z" fill="var(--il-leaf)" transform="rotate(-20 0 0)"/></g><g transform="translate(120 44)"><text x="0" y="0" text-anchor="middle" fill="var(--rd-t)" style="font:800 20px var(--font-head)">3</text></g></svg>';
+const LD_ROLES = [['student', 'Сурагч', 'Ангийнхаа дасгалыг эхлэх'], ['parent', 'Эцэг эх', 'Хүүхдийнхээ ахиц, өдрийн 20–30 бодлогын зорилгыг харах'], ['teacher', 'Багш', 'Ангийнхаа гацсан сэдвийг олох']];
 V.home = function () {
   freeRO(); if (role() === 'student') return studentHome();
-  app.innerHTML = `<section class="hero band"><div class="hero-t">
-    <h1>Математикийн шатаа өөрийн хурдаар өгс</h1>
-    <p class="lead">Mathlab эхлээд богино оношилгоогоор хүүхэд бүр салбар бүрт яг хаана байгааг олно. Тэндээс эхэлж, алдаа гарвал суурь руу нь буцаж бэхжүүлээд дахин дээш ахина. 3–12-р анги, ${num(MP.skills.length)} сэдэв, 125 мянга гаруй бодлого.</p>
-    <div class="roles">${[['student', 'Сурагч', 'Дасгал, миний зам, амьтан эсвэл одон орон'], ['parent', 'Эцэг эх', 'Хүүхдийн явц, сарын аялал, гэрийн дасгал'], ['teacher', 'Багш', 'Хэнд туслах, жижиг бүлгийн хичээл'], ['admin', 'Админ', 'Бүртгэл, PIN, тохиргоо, өгөгдөл']].map(([k, t, d]) => `<a class="role" href="#in-${k}">${ico(k)}<b>${t}</b><span>${d}</span></a>`).join('')}</div></div>
-    <div class="hero-p"><div class="ladder" id="lad"></div><div class="hero-pet">${Pet.view('botgo', { stage: 3, wear: ['scarf'], context: 'hero' })}</div></div></section>
-  <section class="band"><h2>Хэрхэн ажилладаг вэ</h2><div class="steps4">${[['Оношилгоо', '4 салбарт 25–40 богино бодлого. Дүн тавихгүй, «Мэдэхгүй» гэж хэлж болно. Салбар бүрт баттай ангийг олно.'], ['Өөрийн зам', 'Хамгийн сул гишгүүрээс эхэлнэ. Сэдэв бүр Хялбар → Дунд → Хүнд гурван шаттай.'], ['Нэг шат хялбар', 'Сүүлийн 6 бодлогоос 3-ыг алдвал нэг шат хялбар бодлого руу шилжиж, бэхжүүлээд дахин дээш ахина. «Мэдэхгүй», зөвлөгөө алдаанд тооцогдохгүй.'], ['Чадварлаг → Эзэмшсэн', 'Гурван шатаа давбал Чадварлаг. Маргаашаас «Холимог давтлага»-д зөвлөгөөгүй зөв бодвол Эзэмшсэн. Давтлага 1, 3, 7, 21, 60 хоногийн дараа.']].map(([t, d], i) => `<div class="st4"><span class="n">${num(i + 1)}</span><h3>${t}</h3><p>${d}</p></div>`).join('')}</div></section>
-  <section class="band two-col"><div><h2>Хүүхэд бүрт тохирсон урам</h2><p><b>3–6-р анги:</b> зөв бодсон бодлого бүр амьтандаа амттан болно. Ботго, унага, хурга, ирвэсний бамбарууш таны хичээлээр өсөж томорно. Хэзээ ч өлсөж үхэхгүй, гуниглахгүй: удаан ирэхгүй бол зүгээр унтаж хүлээнэ.</p>
-    <p><b>7–12-р анги:</b> эзэмшсэн сэдэв бүр «мэдлэгийн одон орон»-д тод од болж асна. Сорилтын бодлого, сонирхолтой холбосон мэргэжлийн жишээ, өөрийн өсөлтийн тоо.</p>
-    <p><b>Өөрийн хэмнэл:</b> 3–6-р ангид өдөрт 20–30 бодлогын зорилго, 7–12-р ангид өөрийн тавьсан долоо хоногийн минут. 3 өдөр бодож, нэг сэдэвт ахисан долоо хоног «идэвхтэй» болж нэмэгдэнэ.</p></div>
-    <div class="pets">${Object.keys(Pet.KINDS).map((k, i) => `<figure>${Pet.view(k, { stage: 2 + i % 3, wear: [['bell'], ['hat'], ['scarf'], ['flower']][i], context: 'list' })}<figcaption>${Pet.KINDS[k].n}</figcaption></figure>`).join('')}</div></section>
-  <section class="band two-col"><div><h2>Баруун доод буланд AI багш</h2><p>Хүүхэд гацвал «Хаанаас эхлэх вэ?», «Дараагийн алхам», «Яагаад?» гэж асууна. Багш хариуг шууд хэлэхгүй: асуулт тавьж, нэг алхмаар хөтөлнө. Бодолт бүр <b>Ойлгох → Төлөвлөх → Бодох → Шалгах</b> 4 үе шаттай, алхам алхмаар нээгдэнэ.</p></div>
-    <div class="mock"><div class="tu-m me"><div class="tx">2/3 + 1/4 хэд вэ? Хаанаас эхлэх вэ?</div></div><div class="tu-m ai"><div class="tx">Сайн асуулт! Хоёр бутархайн хуваарь өөр байна. Хэдэд хоёулаа хуваагдах вэ? 3 ба 4-ийн хамгийн бага ерөнхий хуваагдагчийг олоод үз.</div></div></div></section>
-  <section class="band"><h2>Олон улсын шилдэг арга барил, монгол хүүхдэд</h2><div class="methods">${[['Бодит зүйл → зураг → тэмдэг', 'Сингапурын математикийн CPA дараалал: шинэ ойлголтыг эхлээд бодит зүйл, зургаар, дараа нь тоогоор.'], ['Пойяагийн 4 алхам', 'Ойлгох, төлөвлөх, бодох, шалгах: бодолт бүр энэ бүтэцтэй.'], ['Ажилласан жишээ', 'Гацсан үед ижил төрлийн бүтэн бодолттой жишээ, дараа нь өөрөө.'], ['Зайтай давтлага, холих', 'Чадварлаг болсон сэдэв тодорхой хугацааны дараа, бусад сэдэвтэй холилдож гарна.'], ['Өсөлтийн сэтгэлгээ', 'Чадвар биш хичээл зүтгэл, стратегийг магтана. Алдаа бол сурч буйн тэмдэг.'], ['Өөрийгөө өөртэйгөө', 'Ангийн жагсаалт, харьцуулалт байхгүй. Өчигдрөөс юугаараа ахисан нь чухал.']].map(([t, d]) => `<div><h3>${t}</h3><p>${d}</p></div>`).join('')}</div><p><a href="arga-zui.html">Арга зүйг дэлгэрэнгүй унших</a></p></section>
+  app.innerHTML = `<div class="land"><div class="ld-lead"><p class="lbl">Mathlab</p><h1 class="h-page">Алхам алхмаар ойлгоод, өөрөө бодъё</h1>
+    <p class="ld-sub">3–12-р ангийн математик. Дасгал нь хүүхэд бүрт тохирно.</p><div class="ld-pic" aria-hidden="true">${ILL_LAND}</div></div>
+   <section class="ld-start" aria-labelledby="ld-st"><h2 id="ld-st" class="lbl">Хэн бэ?</h2><ul class="ld-roles">${LD_ROLES.map(([k, t, d]) => '<li><a class="ld-r' + (k === 'student' ? ' pri' : '') + '" href="#in-' + esc(k) + '">' + ico(k) + '<span><b>' + esc(t) + '</b><small>' + esc(d) + '</small></span>' + ico('right') + '</a></li>').join('')}</ul></section>
+   <nav class="ld-grades" aria-labelledby="ld-gr"><h2 id="ld-gr" class="lbl">Анги сонгох</h2><div class="g-grades">${MP.GRADES.map(g => '<button class="chip" type="button" data-a="lg" data-g="' + num(g) + '">' + num(g) + '<span class="vh">-р анги</span></button>').join('')}</div></nav>
+   <p class="meta ld-adm"><a href="#in-admin">Админ</a></p></div>
+  <section class="band"><h2>Хэрхэн ажилладаг вэ</h2><div class="steps4">${[['Оношилгоо', '4 салбарт 25–40 богино бодлого. Дүн тавихгүй, «Мэдэхгүй» гэж хэлж болно. Салбар бүрт баттай ангийг олно.'], ['Өөрийн зам', 'Хамгийн сул гишгүүрээс эхэлнэ. Сэдэв бүр Хялбар → Дунд → Хүнд гурван шаттай.'], ['Нэг шат хялбар', 'Сүүлийн 6 бодлогоос 3-ыг алдвал нэг шат хялбар бодлого руу шилжиж, бэхжүүлээд дахин дээш ахина. «Мэдэхгүй», зөвлөгөө алдаанд тооцогдохгүй.'], ['Чадварлаг → Эзэмшсэн', 'Гурван шатаа давбал Чадварлаг. Маргаашаас «Холимог давтлага»-д зөвлөгөөгүй зөв бодвол Эзэмшсэн. Давтлага 1, 3, 7, 21, 60 хоногийн дараа.']].map(([t, d], i) => `<div class="st4"><span class="n">${num(i + 1)}</span><h3>${esc(t)}</h3><p>${esc(d)}</p></div>`).join('')}</div></section>
   <footer class="foot"><b>Mathlab</b><span>3–12-р анги · Монгол улсын ЕБС-ийн математикийн хөтөлбөр, Cambridge-тэй ойролцоо харгалзаатай</span><span>Өгөгдөл зөвхөн энэ төхөөрөмж дээр хадгалагдана.</span><a href="arga-zui.html">Арга зүй</a><a href="privacy.html">Нууцлал</a></footer><p class="sm mut" style="max-width:760px;margin:12px auto">${PRIV}</p>`;
-  ladder($('#lad'), null);
+  // A grade chip shows that grade's page to a visitor: memory only (mem.mapG), nothing is saved, no profile is made.
+  act.lg = b => { const g = +b.dataset.g; if (!MP.GRADES.includes(g)) return; mem.mapG = g; go('path'); };
 };
 
 /* ================= НЭВТРЭХ ================= */
@@ -463,30 +443,49 @@ function setCard(p) {
 function gameMsg(why) { return why === 'cap' ? 'Өнөөдөр ' + E.RULES.playCap + ' тоглоом тоглолоо. Маргааш дахин тоглоно, эсвэл дасгал хийж болно.' : why === 'pts' ? 'Тоглоомд зориулсан оноо нэмэгдэхээр дахин тоглоно.' : 'Тоглоом одоогоор хаалттай байна.'; }
 // Parent / teacher switch: games off for this child.
 function gamesCard(p) { const off = p.goff === true; return '<div class="card"><h3>Тоглоом</h3><p class="sm">' + (off ? esc(p.name) + ' одоогоор тоглоом харахгүй.' : young(p) ? 'Тамагочийн өрөөнд оноогоор тоглодог тоглоомууд.' : 'Сурагч өөрөө асаавал л харагдана.') + '</p><button class="btn o" data-a="gsw" aria-pressed="' + (off ? 'true' : 'false') + '">' + (off ? 'Тоглоомыг нээх' : 'Тоглоомыг хаах') + '</button></div>'; }
+// The student's next step, shared by the home hero and the grade page: the same target (p.cur, else the engine's next
+// step), the same words and the same numbers (E.need). Grades 7-12 get plainer words (secondary teacher, §2).
+const unitLbl = (p, id) => { const k = MP.sk(id); if (!k) return ''; const i = unitsOf(MP.Year.plan(p.gr).L).findIndex(u => u.ks.some(([x]) => x.id === k.id)); return i >= 0 ? 'Бүлэг ' + (i + 1) : k.el ? 'Заавал биш' : k.gr < p.gr ? 'Суурь' : k.gr > p.gr ? 'Урагшлах' : ''; };
+function gNext(p) {
+  const tn = !young(p), cont = tn ? 'Үргэлжлүүлэх' : 'Үргэлжлүүлье', dg = p.diags[p.diags.length - 1];
+  if (p.dg) return { lbl: 'Оношилгоо', h: 'Оношилгоо дуусаагүй байна', say: 'Зогссон газраасаа үргэлжлүүлнэ.', btn: cont, a: 'go', v: 'diag' };
+  if (!dg && !p.cur) return { lbl: 'Эхлээд', h: 'Богино оношилгоо', say: 'Хаанаас эхлэхийг олох 1–2 бодлого. Энэ бол шалгалт биш.', btn: 'Оношилгоо эхлэх', a: 'go', v: 'diag' };
+  const t = p.cur ? MP.sk(p.cur) : E.nextSteps(p, 1)[0];
+  if (!t) return { lbl: 'Дараагийнх', h: 'Ангийнхаа бүх сэдвийг эзэмшлээ!', say: 'Сорилт эсвэл давтлага хийж болно.', btn: 'Сорилт', a: 'go', v: 'challenge' };
+  const l = E.mlevel(p, t.id), nd = E.need(p, t.id), to = nd.next === 'ok' ? 'Чадварлаг' : MP.LV[nd.next] + ' шат', u = unitLbl(p, t.id);
+  // A topic the child has not met yet starts with its short «Ойлгоё» lesson (offered, the lesson can be closed).
+  const fresh = !!LES[t.id] && E.lessonNew(p, t.id);
+  const say = fresh ? 'Шинэ сэдэв. Эхлээд ' + LES[t.id].steps.length + ' алхамтай «Ойлгоё» хичээл.' : l >= 3 ? 'Давтаж бататгана.'
+    : nd.next && nd.need ? (tn ? to + ' хүртэл ' + nd.need + ' цэвэр бодлого дутуу.' : nd.need + ' бодлогыг өөрөө зөв бодвол ' + to + ' болно.') : 'Хялбар шатнаас эхэлнэ.';
+  return { t, lbl: 'Дараагийнх' + (u ? ' · ' + u : ''), h: t.t, say, fresh, btn: fresh ? 'Эхэлье' : cont, a: fresh ? 'les' : 'learn', v: t.id };
+}
+// The card for that step: label, topic, level mark, one sentence, the one green button and a quiet «Ойлгоё».
+const nextCardHTML = (p, n, cls) => '<section class="' + esc(cls) + ' card" aria-labelledby="g-nx"><p class="lbl">' + esc(n.lbl) + '</p><h2 id="g-nx">' + esc(n.h) + '</h2>'
+  + (n.t ? '<p class="g-lv">' + mch(p, n.t.id) + '</p>' : '') + '<p class="meta" id="g-say">' + esc(n.say) + '</p>'
+  + '<button class="btn pri blk" data-a="' + esc(n.a) + '" ' + (n.a === 'go' ? 'data-h' : 'data-id') + '="' + esc(n.v) + '">' + esc(n.btn) + ' ' + ico('right') + '</button>'
+  + (n.t && !n.fresh ? '<button class="btn o blk" data-a="les" data-id="' + esc(n.t.id) + '">' + ico('eye') + ' Ойлгоё</button>' : '') + '</section>';
+/* Student home (redesign 01-home): greeting with today's goal, one hero card with the next step (gNext, the grade page's
+   own logic), quiet second actions, the mixed-review card when open, the last few topics with their level marks, then the
+   pet (grades 3-6 only). Grades 7-12: no pet on home (the room stays in the menu), denser cards, plainer words. */
 function studentHome() {
-  const p = pr(), r = p.diags[p.diags.length - 1], steps = r ? E.nextSteps(p, 3) : [], due = E.due(p), sig = E.signals(p);
-  const why = k => { const i = p.interests.find(x => INT[x]); return i ? `<p class="sm">Энэ хаана хэрэгтэй вэ: ${INT[i][1][MP.dOf(k.s)]} (${INT[i][0].toLowerCase()}).</p>` : ''; };
-  const first = steps[0];
-  const main = p.dg ? `<div class="card hi"><h2>Оношилгоо дуусаагүй байна</h2><p>Зогссон газраасаа үргэлжлүүлнэ.</p><button class="btn pri blk" data-a="go" data-h="diag">Үргэлжлүүлэх</button></div>`
-    : !r ? `<div class="card hi"><h2>Эхлээд богино оношилгоо</h2><p>${num(p.gr)}-р ангийн хөтөлбөрөөр 9-р сараас өнөөдрийг хүртэл үзсэн сэдэв бүрээс 1–2 бодлого. Энэ бол шалгалт биш: хариу зөв, буруу эсэхийг харуулахгүй, «Мэдэхгүй» гэж хэлж болно.</p><button class="btn pri blk" data-a="go" data-h="diag">Оношилгоо эхлэх</button></div>`
-    : first ? `<div class="card hi next pri-c"><p class="eyebrow">Дараагийн жижиг алхам · ${num(first.gr)}-р анги · ${SN[MP.dOf(first.s)]}</p><h2>${first.t}</h2>
-      <div class="row">${mch(p, first.id)}${E.openFlags(p).some(x => x.id === first.id) ? helpChip : ''}<span class="sm"><b>${num(E.mpct(p, first.id))}%</b> ахиц</span></div><div class="prog" aria-hidden="true"><i style="width:${num(E.mpct(p, first.id))}%"></i></div>${p.stack.length ? `<p class="crumb">Суурийг бэхжүүлж байна. Дараа нь «${T(p.stack[p.stack.length - 1])}» руу буцна.</p>` : ''}${why(first)}
-      <div class="acts"><button class="btn pri blk" data-a="learn" data-id="${first.id}">Эхлэх</button><div class="acts2">${due.length ? `<button class="btn o" data-a="go" data-h="review">Давтлага (${num(due.length)})</button>` : ''}<button class="btn lt" data-a="go" data-h="challenge">Сорилт</button></div></div>
-      ${steps.length > 1 ? `<div class="also"><p class="sm" id="alsol">Эсвэл өөрөө сонго:</p><div class="row" role="group" aria-labelledby="alsol">${steps.slice(1).map(k => `<button class="chip" data-a="learn" data-id="${k.id}">${young(p) ? SHORT[MP.dOf(k.s)] + ': ' : ''}${k.t}</button>`).join('')}</div></div>` : ''}</div>`
-    : `<div class="card g"><h2>Ангийнхаа бүх сэдвийг эзэмшлээ!</h2><p>Давтлага, сорилтын бодлого хийх эсвэл дараагийн ангийн сэдвийг «Анги» хэсгээс сонгоорой.</p><div class="row"><button class="btn pri" data-a="go" data-h="challenge">Сорилт</button>${due.length ? `<button class="btn o" data-a="go" data-h="review">Давтлага (${num(due.length)})</button>` : ''}</div></div>`;
+  const p = pr(), r = p.diags[p.diags.length - 1], due = E.due(p), sig = E.signals(p), yg = young(p), n = gNext(p);
+  const more = r && !p.dg ? '<div class="h-more">' + (due.length ? '<button class="btn o" data-a="go" data-h="review">Давтлага (' + num(due.length) + ')</button>' : '') + '<button class="btn lt" data-a="go" data-h="challenge">Сорилт</button><a class="btn lt" href="#path">Сэдвээ сонгох</a></div>' : '';
+  // Recent topics: the last practised skills (newest first, not the hero's), each with its level mark; a tap continues it.
+  const seen = new Set(n.t ? [n.t.id] : []), rec = [];
+  for (let i = p.log.length - 1; i >= 0 && rec.length < 4; i--) { const l = p.log[i], k = l && l.m !== 'd' && l.m !== 'f' ? MP.sk(l.id) : null; if (!k || seen.has(k.id)) continue; seen.add(k.id); rec.push(k); }
+  const recent = rec.length ? '<section class="h-rec" aria-labelledby="h-rh"><h2 class="lbl" id="h-rh">Сүүлд бодсон</h2><ul>' + rec.map(k => '<li><button class="h-ri" type="button" data-a="learn" data-id="' + esc(k.id) + '"><span class="h-rt">' + esc(k.t) + '</span>' + mch(p, k.id) + '</button></li>').join('') + '</ul></section>' : '';
   const Yp = MP.Year.plan(p.gr), gp = E.gradeProg(p), mc = mCount(p, Yp);
   const yc = `<a class="card yr-c" href="#path"><p class="sm mut">${num(p.gr)}-р ангийн хөтөлбөр · ${Yp.cur >= 0 ? 'ангид одоо: <b>' + esc(Yp.L[Yp.cur].t) + '</b>' : 'хичээлийн жил эхлээгүй'}</p>${yearLine(p, Yp)}<p class="sm">${num(Yp.L.length)} сэдвээс <b>${num(Yp.cur + 1)}</b> нь ангид үзэгдсэн. Ахиц <b>${num(gp.pct)}%</b>: Чадварлаг ${num(gp.prof)}, Эзэмшсэн ${num(gp.mast)}${gp.dp ? ', оношилгоогоор ' + num(gp.dp) : ''}.</p>${mc.html}</a>`;
-  const pet = (p.pet ? (Pet.fix(p.pet), `<a class="card buddy pet-row" href="#buddy"><span class="pr-pet">${Pet.view(p.pet, { state: Pet.hLook(p.pet, hCtx(p)) || Pet.mood(p.pet, p.last), grade: p.gr, context: 'avatar' })}</span><span class="pr-t"><b>${esc(p.pet.name)}</b><span class="row"><span class="tag l">${Pet.stageName(p.pet)}</span>${PT(p.pts)}</span><span class="sm">${num(p.pet.food) ? `<b>${num(p.pet.food)}</b> ${/* sink-ok: pet kind table */ Pet.KINDS[p.pet.kind].food} хүлээж байна` : 'Бодлого бодоод амттан цуглуул'}</span>${Pet.hOn(p.gr, p.hoff === true) ? Pet.meterHTML(Pet.hg(p.pet)) : ''}</span></a>`)
+  const pet = !yg ? '' : (p.pet ? (Pet.fix(p.pet), `<a class="card buddy pet-row" href="#buddy"><span class="pr-pet">${Pet.view(p.pet, { state: Pet.hLook(p.pet, hCtx(p)) || Pet.mood(p.pet, p.last), grade: p.gr, context: 'avatar' })}</span><span class="pr-t"><b>${esc(p.pet.name)}</b><span class="row"><span class="tag l">${Pet.stageName(p.pet)}</span>${PT(p.pts)}</span><span class="sm">${num(p.pet.food) ? `<b>${num(p.pet.food)}</b> ${/* sink-ok: pet kind table */ Pet.KINDS[p.pet.kind].food} хүлээж байна` : 'Бодлого бодоод амттан цуглуул'}</span>${Pet.hOn(p.gr, p.hoff === true) ? Pet.meterHTML(Pet.hg(p.pet)) : ''}</span></a>`)
       : `<a class="card buddy adopt" href="#buddy"><div class="pets sm4">${['robot', 'hiimori', 'botgo', 'irves'].map(k => Pet.view(k, { stage: 2, context: 'list' })).join('')}</div><h3>Өөрийн тамагочиг сонго!</h3><p class="sm">Робот, хийморийн хүлэг, ботго, унага, хурга, ирвэс. Зөв бодсон бодлого бүр түүнийг өсгөнө.</p></a>`);
   const sky = (!young(p) ? `<a class="card buddy sky" href="#stars"><div class="fig stars-box" id="sbox"></div><div class="row sp"><b>${Stars.title(Object.values(p.sk).filter(s => s.st === 'mast').length)}</b><span class="sm">${Object.values(p.sk).filter(s => s.st === 'mast').length} од асчээ</span></div></a>` : '');
   if (r && !p.dg) settleMix(p); // a run left open on an earlier day is judged first (see settleMix)
   const mx = r && !p.dg ? E.challengeAvail(p) : null;
   const mixC = mx && mx.ok ? `<div class="card mix-c"><h3>Холимог давтлага</h3><p>${num(mx.size / E.RULES.mixPer)} сэдвээс тус бүр ${num(E.RULES.mixPer)} бодлого, холилдож гарна. Цаг хэмжихгүй, зөвлөгөөгүй, эхний хариу тооцогдоно. Сэдвийн ${num(E.RULES.mixPer)} бодлогыг бүгдийг нь зөв бодвол Эзэмшсэн болно.</p><button class="btn o" data-a="go" data-h="mix">${esc(mx.resume ? 'Үргэлжлүүлэх' : 'Эхлэх')}</button></div>` : '';
-  // One layout, two registers: grades 3-6 lead with the pet, grades 7-12 with the step and keep the pet to those who switched games on.
-  const yg = young(p), showPet = yg || p.gon === true;
-  app.innerHTML = `<div class="dash"><div class="dash-l"><div class="home-h"><h1>Сайн уу, ${esc(p.name)}!</h1>${goalChip(p)}</div>
-    ${sig.includes('away') ? '<p class="card y">Буцаад ирсэнд баяртай байна! Эхлээд богино давтлагаар сэргээе.</p>' : ''}${main}${mixC}${yg ? pet : ''}</div>
-    <div class="dash-r">${yc}${yg ? '' : sky}${yg || !showPet ? '' : pet}${setCard(p)}${r ? '<p class="lks"><a href="#result">Оношилгооны дүгнэлт</a><a href="#path">Анги</a></p>' : ''}</div></div>`;
+  app.innerHTML = `<div class="dash home2${yg ? '' : ' teen'}"><div class="dash-l"><div class="home-h"><h1>Сайн уу, ${esc(p.name)}!</h1>${goalChip(p)}</div>
+    ${sig.includes('away') ? '<p class="card y">Буцаад ирсэнд баяртай байна! Эхлээд богино давтлагаар сэргээе.</p>' : ''}${nextCardHTML(p, n, 'h-next')}${more}${mixC}${recent}${yg ? pet : ''}</div>
+    <div class="dash-r">${yc}${yg ? '' : sky}${setCard(p)}${r ? '<p class="lks"><a href="#result">Оношилгооны дүгнэлт</a><a href="#path">Анги</a></p>' : ''}</div></div>`;
+  act.les = b => { if (!MP.sk(b.dataset.id)) return; E.start(p, b.dataset.id); save(); mem.it = null; mem.lesson = { id: b.dataset.id, k: null, back: 'home' }; go('learn'); };
   act.go = b => go(b.dataset.h);
   act.wg = b => { const m = +b.dataset.m; if (!E.wkOpts(p).includes(m)) return; p.wg = m; save(); studentHome(); };
   act.gon = () => { p.gon = p.gon !== true; save(); studentHome(); };
@@ -661,6 +660,9 @@ function practice(mode) {
   if (mode === 'learn' && mem.lesson && (!mem.it || mem.it.done)) return lessonView(mode);
   if (mode === 'learn' && !p.diags.length && !p.cur) return go('diag');
   if (mode === 'learn' && !p.cur) { const ns = E.nextSteps(p, 1)[0]; if (!ns) { app.innerHTML = `<div class="card g prac"><h1 class="h2">Ангийнхаа замыг дуусгасан байна!</h1><p>Сорилтын бодлого эсвэл давтлага хийж болно.</p><div class="row"><a class="btn" href="#challenge">Сорилт</a><a class="btn o" href="#review">Давтлага</a></div></div>`; return; } E.start(p, ns.id); save(); }
+  // A topic with a short «Ойлгоё» lesson that the child has not met yet (E.lessonNew): the lesson opens once per visit
+  // before the first item. It can be closed with ×; finishing it logs the "seen" mark, so it is not offered again.
+  if (mode === 'learn' && p.cur && LES[p.cur] && (!mem.it || mem.it.done) && !(mem.lOff = mem.lOff || {})[p.cur] && E.lessonNew(p, p.cur)) { mem.lOff[p.cur] = 1; mem.lesson = { id: p.cur, k: null }; return lessonView(mode); }
   if (!mem.it || mem.it.done || mem.it.mode !== mode) {
     let item = null, settled = null;
     if (mode === 'review') item = (mem.sess.rev || 0) >= 10 ? null : E.item(p, 'review');
@@ -696,7 +698,11 @@ function practice(mode) {
   <div class="abar" id="abar"><div class="abin"><div class="aprog"><span class="dots" role="img" aria-label="5 бодлогын ${num(di + 1)} дэх">${dots}</span><span>5-аас ${num(di + 1)}</span></div><div id="fb" role="status" aria-live="polite"></div><button class="ex-skip" type="button" data-a="idk"${steps.length || noHelp ? '' : ' hidden'}>Мэдэхгүй</button><span id="btns"><button class="btn pri" data-a="submit" id="nx">Шалгах</button></span></div></div>`;
   selAct(); bindSv(); const f = app.querySelector('input.in'); f && f.focus({ preventScroll: true });
   const hw = app.querySelector('#hw'); if (hw) hw.hidden = !(q.mode === 'learn' && !it.help && !it.tries);
-  abarFit(); mem.onEdit = () => { const b = $('#nx'); if (!b || it.done) return; if (b.dataset.a === 'retry') hero(Wd.again, 'submit'); else if (b.dataset.a === 'ai') { hero(Wd.again, 'submit'); skip(Wd.tutor, 'ai'); } };
+  // An empty answer: «Шалгах» stays focusable but says it has nothing to check yet (aria-disabled), until the first edit.
+  const syncNx = () => { const b = $('#nx'); if (!b || !b.setAttribute || b.dataset.a !== 'submit') return; const v = readIn(q), empty = q.type === 'mc' ? v == null : (Array.isArray(v) ? v : [v]).every(x => !String(x == null ? '' : x).trim());
+    if (empty && !it.done) b.setAttribute('aria-disabled', 'true'); else b.removeAttribute('aria-disabled'); };
+  abarFit(); mem.onEdit = () => { const b = $('#nx'); if (!b || it.done) return; if (b.dataset.a === 'retry') hero(Wd.again, 'submit'); else if (b.dataset.a === 'ai') { hero(Wd.again, 'submit'); skip(Wd.tutor, 'ai'); } syncNx(); };
+  syncNx();
   act.say = () => Tu.speak(Tu.plain(q.q)); act.ai = () => { if (!noHelp) Tu.toggle(true); };
   act.side = () => { mem.sideOff = !mem.sideOff; practice(mode); };
   act.sles = () => { mem.lesson = { id: q.id, k: null, from: q.id }; mem.it = null; lessonView(mode); };
@@ -775,10 +781,140 @@ function practice(mode) {
 }
 /* «Хагас бодсон» жишээ: онолын хичээлийн дараах эхний 2 бодлогод эхний алхмуудыг үзүүлнэ (faded worked examples) */
 const fadeBox = q => q.fade && q.sol && q.sol.length > 1 ? dcm(`<div class="fade"><b>Хамтдаа эхэлье</b> <span class="sm mut">(онолын хичээлийн дараах дэмжлэг)</span><ol class="steps">${q.sol.slice(0, Math.min(q.fade, q.sol.length - 1)).map(x => `<li>${x}</li>`).join('')}</ol><p class="sm">Үлдсэнийг нь өөрөө бодоорой!</p></div>`) : '';
-/* ---------- ОНОЛЫН ХИЧЭЭЛ: 3 алдааны дараа (гол санаа → алхамтай жишээ → хамтдаа бодох → өөрөө) ----------
-   Тайлбар нь хүүхдийн алдааны төрөл, зарцуулсан хугацаанаас (E.insight) хамаарч өөрчлөгдөнө. */
+/* ---------- «Ойлгоё»: short interactive lessons (redesign 03-lesson, primary teacher's 14 fixes) ----------
+   For a few topics the lesson is 4 small steps: one sentence, one picture (MP.F), one control, one green «Цааш».
+   «Цааш» counts once the step's action is done; pressed earlier it only repeats what to do, so it never traps anyone.
+   Every control is a <button> (the number line also has a labelled range), so keyboards and screen readers work; each
+   change re-renders the lesson once and the new sentence is read out through #srl. State lives in mem.lesson only;
+   finishing writes one m 't' log line, the same "lesson seen" mark as the classic lesson (nothing new is saved).
+   Markup is built from these constant tables and numbers only (esc()/num()); no stored or typed text reaches it. */
+const decC = x => String(Math.round(x * 100) / 100).replace('.', ','); // 0.25 -> "0,25", 0 -> "0", 1 -> "1"
+// One lesson control: a real button; v goes to the step's act(), "id:±1" to its stepper.
+const lcb = (v, txt, o) => { o = o || {}; return '<button type="button" class="btn lt lcb' + (o.wide ? ' wide' : '') + '" data-a="lc" data-v="' + esc(v) + '"' + (o.aria ? ' aria-label="' + esc(o.aria) + '"' : '')
+  + (o.pr != null ? ' aria-pressed="' + (o.pr ? 'true' : 'false') + '"' : '') + (o.dis ? ' disabled' : '') + '>' + (o.ic ? ico(o.ic) : '') + esc(txt) + '</button>'; };
+const lstp = (id, label, v, min, max) => '<div class="ctl"><span class="lab" id="ls-' + esc(id) + '">' + esc(label) + '</span><div class="stp" role="group" aria-labelledby="ls-' + esc(id) + '">'
+  + '<button type="button" data-a="lc" data-v="' + esc(id) + ':-1" aria-label="' + esc(label) + ': хасах"' + (v <= min ? ' disabled' : '') + '>−</button><output>' + num(v) + '</output>'
+  + '<button type="button" data-a="lc" data-v="' + esc(id) + ':1" aria-label="' + esc(label) + ': нэмэх"' + (v >= max ? ' disabled' : '') + '>+</button></div></div>';
+const lhl = (on, x) => '<span' + (on ? ' class="hl"' : '') + '>' + esc(x) + '</span>';
+const PLACE_N = ['Мянга', 'Зуу', 'Арав', 'Нэгж'], PLACE_SAY = ['4 нь мянгатын оронд: 4 мянга = 4000.', '7 нь зуутын оронд: 7 зуу = 700.', '2 нь аравтын оронд: 2 арав = 20.', '5 нь нэгжийн оронд: 5 нэгж = 5.'];
+const ptabHead = PLACE_N.map(h => '<span class="h">' + esc(h) + '</span>').join('');
+const LES = {
+  g3_place: { t: 'Орны утга', steps: [
+    { init: { t: 2, u: 5 },
+      need: s => (s.u >= 10 ? '«10 нэгжийг 1 аравт болгох»-ыг дар.' : '«+ 1 нэгж»-ийг дарж 10 нэгж болго.'),
+      say: s => (s.u >= 10 ? '10 нэгж боллоо. Тэднийг 1 аравт болгоё!' : s.t >= 3 ? '10 нэгж нийлээд 1 аравт боллоо.' : 'Нэгж нэмье. 10 болмогц юу болох вэ?'),
+      view: s => '<div class="lmat">' + MP.F.blocks(4, 7, s.t, s.u, { hl: s.u >= 10 ? 'u' : s.t >= 3 ? 't' : null, ring: s.u >= 10 }) + '</div>'
+        + (s.u >= 10 ? '<p class="ls-warn">Нэгжийн оронд зөвхөн нэг цифр бичигдэнэ.</p>' + lcb('group', '10 нэгжийг 1 аравт болгох', { wide: 1 })
+          : '<div class="ctls">' + lcb('u-', '− 1 нэгж', { aria: '1 нэгж хасах', dis: s.u <= 0 }) + lcb('u+', '+ 1 нэгж', { aria: '1 нэгж нэмэх', dis: s.t >= 3 && s.u >= 9 }) + '</div>')
+        + '<p class="notation">' + (s.u >= 10 ? '<span class="ls-sm">нэгжийн оронд</span> <span class="hl">10</span> ?' : '47' + lhl(s.t >= 3, s.t) + lhl(s.t < 3, s.u)) + '</p>',
+      // After the regroup the units stop at 9, so the tens stay at 3 and the number stays a 4-digit one (fix 4).
+      act: (v, s) => { if (v === 'u+' && s.u < 10 && !(s.t >= 3 && s.u >= 9)) s.u++; if (v === 'u-' && s.u > 0) s.u--; if (v === 'group' && s.u >= 10) { s.t++; s.u -= 10; } },
+      done: s => s.t >= 3 && s.u < 10 },
+    { init: { pick: -1 }, need: () => '«7» гэсэн нүдийг товш.',
+      say: s => (s.pick < 0 ? 'Цифр бүр өөрийн оронтой. «7»-г товш.' : PLACE_SAY[s.pick]),
+      view: s => '<div class="lmat">' + MP.F.blocks(4, 7, 2, 5, { hl: ['k', 'h', 't', 'u'][s.pick] }) + '<div class="ptab" role="group" aria-label="Орны хүснэгт">' + ptabHead
+        + [4, 7, 2, 5].map((d, i) => '<button type="button" data-a="lc" data-v="p' + num(i) + '" aria-pressed="' + (s.pick === i ? 'true' : 'false') + '" aria-label="' + esc(PLACE_N[i]) + ': ' + num(d) + '">' + num(d) + '</button>').join('') + '</div></div>'
+        + '<p class="notation">' + (s.pick < 0 ? '4725' : '<span class="hl">' + num([4000, 700, 20, 5][s.pick]) + '</span>') + '</p>',
+      act: (v, s) => { const i = +v.slice(1); if (i >= 0 && i < 4) { s.pick = i; if (i === 1) s.ok = 1; } }, done: s => !!s.ok },
+    { init: { sw: false },
+      need: () => '«Байрыг солих» товчийг дар.',
+      say: s => (s.sw ? 'Цифр өөр оронд орвол утга нь өөр.' : '7 ба 5-ын байрыг сольё. 7 юу болох вэ?'),
+      view: s => { const n = s.sw ? [4, 5, 2, 7] : [4, 7, 2, 5]; return '<div class="lmat">' + MP.F.blocks(n[0], n[1], n[2], n[3], { hl: s.sw ? 'u' : 'h' }) + '</div>'
+        + '<p class="notation sm2">' + num(n[0]) + num(n[1]) + num(n[2]) + num(n[3]) + ' = ' + num(n[0] * 1000) + ' + ' + lhl(!s.sw, n[1] * 100) + ' + ' + num(n[2] * 10) + ' + ' + lhl(s.sw, n[3]) + '</p>'
+        + '<p class="cap">«7» цифрийн утга: ' + (s.sw ? '<s>700</s> → <span class="hl">7</span>' : '700') + '</p>'
+        + lcb('sw', s.sw ? 'Буцааж солих' : '7 ба 5-ын байрыг солих', { wide: 1, ic: 'rot' }); },
+      act: (v, s) => { if (v === 'sw') { s.sw = !s.sw; s.ok = 1; } }, done: s => !!s.ok },
+    { init: { ch: null },
+      need: () => 'Зөв бичлэгийг сонго.',
+      say: s => (s.ch === '306' ? 'Хоосон оронд 0 бичнэ.' : s.ch === '36' ? '36 гэвэл 3 аравт болно. Блокоо хар.' : s.ch === '3006' ? '3006 гэвэл 3 мянга болно. Блокоос мянга харагдаж байна уу?' : 'Аравт алга. Энэ тоог яаж бичих вэ?'),
+      view: s => '<div class="lmat">' + MP.F.blocks(0, 3, 0, 6, { hl: 't' }) + '<div class="ptab" role="img" aria-label="Орны хүснэгт: мянга хоосон, зуу 3, арав ' + (s.ch === '306' ? '0' : 'асуулт') + ', нэгж 6">' + ptabHead
+        + '<span class="c" aria-hidden="true"></span><span class="c" aria-hidden="true">3</span><span class="c q" aria-hidden="true">' + (s.ch === '306' ? '0' : '?') + '</span><span class="c" aria-hidden="true">6</span></div></div>'
+        + '<div class="choice" role="group" aria-label="Сонголт">' + ['36', '306', '3006'].map(c => lcb('c' + c, c, { pr: s.ch === c })).join('') + '</div>'
+        + (s.ch === '306' ? '<p class="ok-line">' + ico('ok') + ' 3 зуу, 0 арав, 6 нэгж = 306</p>' : ''),
+      act: (v, s) => { if (['c36', 'c306', 'c3006'].includes(v)) s.ch = v.slice(1); }, done: s => s.ch === '306' }
+  ] },
+  g3_mult: { t: 'Үржих: эгнээтэй тор', steps: [
+    { init: { c: 0 }, need: () => '«Дараагийн бүлэг»-ийг 3 удаа дар.',
+      say: s => (s.c < 3 ? '3 бүлэг, бүлэг бүрд 4. Тоолъё!' : '4-ийг 3 удаа нэмлээ: 4 + 4 + 4 = 12.'),
+      view: s => '<div class="lmat">' + (s.c ? MP.F.tor(s.c, 4, { labels: { row: s.c + ' бүлэг', col: 'бүлэг бүрд 4' } }) : '<p class="meta">Бүлгүүд энд гарна.</p>') + '</div>'
+        + '<p class="notation">' + (s.c ? '4 + '.repeat(s.c - 1) + '4' + (s.c === 3 ? ' = <span class="hl">12</span>' : '') : '?') + '</p>'
+        + lcb('next', 'Дараагийн бүлэг (' + s.c + ' / 3)', { wide: 1, dis: s.c >= 3 }),
+      act: (v, s) => { if (v === 'next' && s.c < 3) s.c++; }, done: s => s.c >= 3 },
+    { init: { r: 3, p: 4 }, need: () => 'Эгнээ эсвэл эгнээ бүрдийн тоог өөрчилж үз.',
+      say: s => (s.ok ? s.r + ' эгнээ, эгнээ бүрд ' + s.p + ': ' + s.p + ' × ' + s.r + ' = ' + s.r * s.p + '.' : 'Тоогоо эгнээнд жагсаалаа. Үүнийг 4 × 3 гэж бичнэ.'),
+      view: s => '<div class="lmat">' + MP.F.tor(s.r, s.p) + '</div><p class="notation"><span class="hl">' + num(s.p) + '</span> × ' + num(s.r) + ' = ' + num(s.r * s.p) + '</p>'
+        + '<p class="cap meta">эгнээ бүрд ' + num(s.p) + ' · ' + num(s.r) + ' эгнээ</p><div class="ctls">' + lstp('p', 'Эгнээ бүрд', s.p, 1, 6) + lstp('r', 'Эгнээ', s.r, 1, 6) + '</div>',
+      stp: (id, d, s) => { if (id === 'r' || id === 'p') { s[id] = Math.max(1, Math.min(6, s[id] + d)); s.ok = 1; } }, done: s => !!s.ok },
+    { init: { rot: false }, need: () => '«Эргүүлэх» товчийг дар.',
+      say: s => (s.ok ? 'Одоо ' + (s.rot ? 4 : 3) + ' эгнээ, эгнээ бүрд ' + (s.rot ? 3 : 4) + '. Нийт 12 хэвээр.' : 'Торыг эргүүлбэл юу өөрчлөгдөх вэ?'),
+      view: s => { const r = s.rot ? 4 : 3, p = s.rot ? 3 : 4; return '<div class="lmat">' + MP.F.tor(r, p) + '</div><p class="notation">' + (s.ok ? '4 × 3 = 3 × 4 = <span class="hl">12</span>' : num(p) + ' × ' + num(r) + ' = 12') + '</p>'
+        + lcb('rot', 'Эргүүлэх', { wide: 1, ic: 'rot' }); },
+      act: (v, s) => { if (v === 'rot') { s.rot = !s.rot; s.ok = 1; } }, done: s => !!s.ok },
+    { init: { sp: 5 }, need: () => 'Тасархай шугамыг зөөж үз.',
+      say: s => (s.ok ? 'Хоёр хэсгээ нэмбэл 7 × 6 гарна.' : '7 × 6 хэцүү юу? Торыг хоёр хуваая.'),
+      view: s => '<div class="lmat">' + MP.F.tor(6, 7, { split: s.sp }) + '</div><p class="notation sm2">7 × 6 = <span class="lpa">' + num(s.sp) + ' × 6</span> + <span class="lpb">' + num(7 - s.sp) + ' × 6</span></p>'
+        + '<p class="cap">' + num(s.sp * 6) + ' + ' + num((7 - s.sp) * 6) + ' = <span class="hl">42</span></p><div class="ctls">' + lstp('sp', 'Тасархай шугам', s.sp, 1, 6) + '</div>',
+      stp: (id, d, s) => { if (id === 'sp') { s.sp = Math.max(1, Math.min(6, s.sp + d)); s.ok = 1; } }, done: s => !!s.ok }
+  ] },
+  g4_dec: { t: 'Аравтын бутархай', steps: [
+    { init: { n: 0 }, need: () => '5 багана будаж 0,5 болго.',
+      say: s => (s.n === 50 ? 'Бүтэн торны аравны 5 нь 0,5.' : 'Бүтэн тор = 1. 0,5 хүртэл будъя.'),
+      view: s => '<div class="lmat">' + MP.F.grid100(s.n) + '</div><p class="notation"><span class="hl">' + esc(decC(s.n / 100)) + '</span> <span class="ls-sm">= ' + num(s.n) + ' нүд</span></p>'
+        + '<div class="ctls">' + lcb('m', '− 0,1', { aria: '1 багана арилгах', dis: s.n <= 0 }) + lcb('p', '+ 0,1 (1 багана)', { aria: '1 багана будах', dis: s.n >= 100 }) + '</div>',
+      act: (v, s) => { if (v === 'p' || v === 'm') s.n = Math.max(0, Math.min(100, s.n + (v === 'p' ? 10 : -10))); }, done: s => s.n === 50 },
+    { init: { n: 0 }, need: () => '0,25 болтол буд. Илүү гарвал «Арилгах».',
+      say: s => (s.n === 25 ? '0,5 бол 50 нүд, 0,25 бол 25 нүд. 50 > 25.' : 'Одоо 0,25-ыг будъя. Хэдэн нүд вэ?'),
+      view: s => '<div class="two"><figure>' + MP.F.grid100(50) + '<figcaption>0,5</figcaption></figure><figure>' + MP.F.grid100(s.n, { alt: true }) + '<figcaption>' + esc(decC(s.n / 100)) + '</figcaption></figure></div>'
+        + '<p class="notation sm2">' + (s.n === 25 ? '50 нүд <span class="hl">&gt;</span> 25 нүд' : num(s.n) + ' нүд') + '</p>'
+        + '<div class="ctls">' + lcb('t', '+ 0,1', { aria: '0,1 нэмэх: 1 багана', dis: s.n > 90 }) + lcb('h', '+ 0,01', { aria: '0,01 нэмэх: 1 нүд', dis: s.n >= 100 }) + lcb('z', 'Арилгах', { dis: s.n === 0 }) + '</div>',
+      act: (v, s) => { if (v === 't' && s.n <= 90) s.n += 10; if (v === 'h' && s.n < 100) s.n += 1; if (v === 'z') s.n = 0; }, done: s => s.n === 25 },
+    { init: { v: 0.8 }, need: () => 'Цэгийг 0,25 дээр аваач.',
+      say: s => (Math.abs(s.v - 0.25) < 1e-9 ? '0,25 нь 0 ба 0,5-ын яг дунд.' : '0,25 шулуун дээр хаана байх вэ?'),
+      view: s => '<div class="lmat">' + MP.F.line01([{ v: 0.5, l: '0,5' }, { v: s.v, l: decC(s.v) }]) + '</div>'
+        + '<div class="rng"><label for="lrg">Зөөх цэг: <b id="lrgv">' + esc(decC(s.v)) + '</b></label><input id="lrg" type="range" min="0" max="1" step="0.05" value="' + num(s.v) + '" aria-valuetext="' + esc(decC(s.v)) + '"></div>'
+        + '<div class="ctls">' + lcb('m', '← 0,05', { aria: '0,05-аар багасгах', dis: s.v <= 0 }) + lcb('p', '0,05 →', { aria: '0,05-аар нэмэх', dis: s.v >= 1 }) + '</div>',
+      act: (v, s) => { if (v === 'p' || v === 'm') s.v = Math.round(Math.max(0, Math.min(1, s.v + (v === 'p' ? 0.05 : -0.05))) * 100) / 100; },
+      range: (x, s) => { if (isFinite(x)) s.v = Math.round(Math.max(0, Math.min(1, x)) * 20) / 20; }, done: s => Math.abs(s.v - 0.25) < 1e-9 },
+    { init: { ch: null }, need: () => 'Аль нь их болохыг сонго.',
+      say: s => (s.ch === '0,4' ? '0,4 = 0,40. 40 нүд нь 35-аас их.' : s.ch ? 'Хоёуланг нь зууны нэгээр бичье: 0,40 ба 0,35.' : 'Аль нь их вэ: 0,4 уу, 0,35 уу?'),
+      view: s => (s.ch ? '<div class="two"><figure>' + MP.F.grid100(40) + '<figcaption>0,4 = 0,40</figcaption></figure><figure>' + MP.F.grid100(35, { alt: true }) + '<figcaption>0,35</figcaption></figure></div>'
+          : '<p class="notation big">0,4 <span class="ls-sm">?</span> 0,35</p>')
+        + '<div class="choice" role="group" aria-label="Аль нь их вэ">' + ['0,4', '0,35'].map(c => lcb('c' + c, c, { pr: s.ch === c })).join('') + '</div>'
+        + (s.ch === '0,4' ? '<p class="ok-line">' + ico('ok') + ' Зөв! Цифр олон байх нь их гэсэн үг биш.</p>' : ''),
+      act: (v, s) => { if (v === 'c0,4' || v === 'c0,35') s.ch = v.slice(1); }, done: s => s.ch === '0,4' }
+  ] }
+};
+function lessonRich(mode, L) {
+  const LD = LES[L.id], ST = LD.steps, p = pr(), t0 = Date.now();
+  if (!Number.isInteger(L.i) || !ST[L.i]) { L.i = 0; L.s = Object.assign({}, ST[0].init); }
+  document.body.setAttribute('data-les', '');
+  const say = () => { const r = document.getElementById('srl'); if (r) { r.textContent = ''; r.textContent = ST[L.i].say(L.s); } }; // persistent live region
+  const draw = sel => {
+    const S = ST[L.i], s = L.s, ok = !!S.done(s), last = L.i === ST.length - 1;
+    const dots = ST.map((_, i) => '<i class="' + (i < L.i ? 'on' : i === L.i ? 'now' : '') + '"></i>').join('');
+    const foot = '<p class="ls-hint" id="lhint"' + (ok ? ' hidden' : '') + '>' + esc(S.need(s)) + '</p><button class="btn pri blk" type="button" data-a="lgo" id="lgo"' + (ok ? '' : ' aria-disabled="true" aria-describedby="lhint"') + '>'
+      + (last ? 'Дасгал руу' : 'Цааш') + ' ' + ico('right') + '</button>' + (last ? '<button class="lnk ls-cl" type="button" data-a="lcl">Жишээгээр харъя</button>' : '');
+    app.innerHTML = `<div class="lsn" data-les="${esc(L.id)}"><div class="qbar"><button class="ibtn" type="button" data-a="lx" aria-label="Хичээлийг хаах">${ico('close')}</button><div class="lsteps" role="progressbar" aria-label="Хичээлийн алхам" aria-valuemin="1" aria-valuemax="${num(ST.length)}" aria-valuenow="${num(L.i + 1)}">${dots}</div></div>
+      <p class="lbl">Ойлгоё · ${esc(LD.t)} · ${num(L.i + 1)}/${num(ST.length)}</p><h1 class="ls-say" id="lsay" tabindex="-1">${esc(S.say(s))}</h1>
+      <div class="ls-body">${S.view(s)}</div><div class="ls-foot">${foot}</div></div>`;
+    const f = sel && app.querySelector(sel); if (f && !f.disabled && f.focus) f.focus({ preventScroll: true }); else if (sel) { const g = $('#lgo'); if (g && g.focus) g.focus({ preventScroll: true }); }
+  };
+  const finish = () => { E.logPush(p, { t: Date.now(), id: L.id, m: 't', ok: null, ms: Date.now() - t0 }); mem.lesson = null; save(); mem.it = null; document.body.removeAttribute('data-les'); practice(mode); Tu.changed(); };
+  act.lc = b => { const S = ST[L.i], v = String(b.dataset.v || ''), m = /^(\w+):(-?1)$/.exec(v);
+    if (m && S.stp) S.stp(m[1], +m[2], L.s); else if (S.act) S.act(v, L.s); draw('[data-a="lc"][data-v="' + esc(v) + '"]'); say(); };
+  act.lgo = () => { const S = ST[L.i]; if (!S.done(L.s)) { const h = $('#lhint'); if (h) { h.hidden = false; h.textContent = ''; h.textContent = S.need(L.s); } const r = document.getElementById('srl'); if (r) { r.textContent = ''; r.textContent = S.need(L.s); } return; }
+    if (L.i === ST.length - 1) return finish();
+    L.i++; L.s = Object.assign({}, ST[L.i].init); draw('#lsay'); say(); scrollTo(0, 0); };
+  act.lx = () => { const back = L.back; (mem.lOff = mem.lOff || {})[L.id] = 1; mem.lesson = null; mem.it = null; document.body.removeAttribute('data-les'); if (back) go(back); else practice(mode); };
+  act.lcl = () => { L.classic = true; document.body.removeAttribute('data-les'); lessonView(mode); };
+  act.lrg = (el, done) => { const S = ST[L.i]; if (!S.range) return; S.range(+el.value, L.s); if (done) { draw('#lrg'); say(); } else { const o = $('#lrgv'); if (o) o.textContent = decC(L.s.v); } };
+  draw();
+}
+/* ---------- Classic lesson: offered after a drop or when stuck, and «Ойлгоё» for topics without a short lesson above
+   (main idea -> worked example -> solve together -> on your own). The text follows the child's error kind and time (E.insight). */
 function lessonView(mode) {
-  freeRO(); document.body.removeAttribute('data-prac'); const p = pr(), L = mem.lesson; if (!L || !MP.byId[L.id]) { mem.lesson = null; return practice(mode); }
+  freeRO(); document.body.removeAttribute('data-prac'); document.body.removeAttribute('data-les'); const p = pr(), L = mem.lesson; if (!L || !MP.byId[L.id]) { mem.lesson = null; return practice(mode); }
+  if (LES[L.id] && !L.classic) return lessonRich(mode, L);
   const id = L.id, sk = MP.byId[id], ins = E.insight(p, id), k = L.k && L.k !== 'unk' ? L.k : (ins.k || L.k), t0 = Date.now(), o = Math.floor(Math.random() * 60);
   const ex1 = pickB(id, 1, o), ex2 = pickB(id, 1, o + 7); let step = 0, shown = Math.min(1, (ex2.sol || []).length - 1);
   const end = () => { E.logPush(p, { t: Date.now(), id, m: 't', ok: null, ms: Date.now() - t0 }); mem.lesson = null; save(); mem.it = null; practice(mode); Tu.changed(); };
@@ -980,14 +1116,7 @@ function gradePage() {
   const yrow = x => { const M = x.ks.length, K = okOf(x.ks), say = `${x.lbl.toLowerCase()} ${x.n}: ${p ? `${M} сэдвээс ${K} Чадварлаг эсвэл Эзэмшсэн` : `${M} сэдэв`}`;
     return `<div class="g-yrow${x.low ? ' low' : ''}" role="img" aria-label="${esc(say)}"><span class="ul" aria-hidden="true">${esc(x.n)}</span><span class="sqs" aria-hidden="true">${x.ks.map(([k]) => ysq(lv(k), k.id === nowId)).join('')}</span></div>`; };
   const year = `<section class="g-year card" aria-labelledby="g-yh"><h2 id="g-yh">Жилийн зураг</h2>${p ? mlegend() : ''}<div class="g-yrows">${G.filter(x => x.low || /^\d+$/.test(x.key)).map(yrow).join('')}</div><p class="meta">${p ? 'Тэмдэг бүр нэг сэдэв. ' : 'Тэмдэг бүр нэг сэдэв, ангийн хуваарийн дарааллаар. '}${Yp.over ? 'Багш хуваарийг тааруулсан.' : 'Хуваарь ойролцоо.'}</p></section>`;
-  const nextCard = () => { const C = (lbl, h, meta, btn) => `<section class="g-next card" aria-labelledby="g-nx"><p class="lbl">${esc(lbl)}</p><h2 id="g-nx">${esc(h)}</h2>${meta}${btn}</section>`;
-    if (me.dg) return C('Оношилгоо', 'Оношилгоо дуусаагүй байна', '<p class="meta">Зогссон газраасаа үргэлжлүүлнэ.</p>', '<button class="btn pri blk" data-a="go" data-h="diag">Үргэлжлүүлье</button>');
-    if (!dg && !me.cur) return C('Эхлээд', 'Богино оношилгоо', '<p class="meta">Хаанаас эхлэхийг олох 1–2 бодлого. Энэ бол шалгалт биш.</p>', '<button class="btn pri blk" data-a="go" data-h="diag">Оношилгоо эхлэх</button>');
-    if (!tgt) return C('Дараагийнх', 'Ангийнхаа бүх сэдвийг эзэмшлээ!', '<p class="meta">Сорилт эсвэл давтлага хийж болно.</p>', '<button class="btn pri blk" data-a="go" data-h="challenge">Сорилт</button>');
-    const x = inG(tgt.id), l = E.mlevel(me, tgt.id), nd = E.need(me, tgt.id), to = nd.next === 'ok' ? 'Чадварлаг' : MP.LV[nd.next] + ' шат';
-    const say = l >= 3 ? 'Давтаж бататгана.' : nd.next && nd.need ? `${nd.need} бодлогыг өөрөө зөв бодвол ${to} болно.` : 'Хялбар шатнаас эхэлнэ.';
-    return C('Дараагийнх' + (x ? ' · ' + x.lbl : ''), tgt.t, `<p class="g-lv">${mch(me, tgt.id)}</p><p class="meta">${esc(say)}</p>`,
-      `<button class="btn pri blk" data-a="learn" data-id="${esc(tgt.id)}">Үргэлжлүүлье ${ico('right')}</button><button class="btn o blk" data-a="les" data-id="${esc(tgt.id)}">${ico('eye')} Ойлгоё</button>`); };
+  const nextCard = () => nextCardHTML(me, gNext(me), 'g-next'); // the same card and numbers as the home hero
   const tagOf = (k, i) => (i == null ? (k.gr !== g ? `<span class="tag gap">${num(k.gr)}-р анги</span>` : k.el ? '<span class="tag el">сонгон</span>' : '')
     : p && (p.sk[k.id] || {}).st === 'gap' ? '<span class="tag gap">Нөхөх</span>' : i === Yp.cur ? '<span class="tag now">Одоо</span>' : '');
   const doH = k => { const l = lv(k), nd = E.need(me, k.id); return l >= 3 ? 'Давтах' : nd.next && nd.need && l ? `${nd.need} зөв → ${nd.next === 'ok' ? 'Чадварлаг' : MP.LV[nd.next] + ' шат'}` : 'Хялбар шатнаас'; };
@@ -1005,7 +1134,7 @@ function gradePage() {
   act.go = b => go(b.dataset.h);
   act.g = b => { if (!MP.GRADES.includes(+b.dataset.g)) return; mem.mapG = +b.dataset.g; gradePage(); };
   act.learn = b => { if (!me) return; E.start(me, b.dataset.id); save(); mem.it = null; mem.lesson = null; go('learn'); };
-  act.les = b => { if (!me || !MP.byId[b.dataset.id]) return; E.start(me, b.dataset.id); save(); mem.it = null; mem.lesson = { id: b.dataset.id, k: null }; go('learn'); };
+  act.les = b => { if (!me || !MP.byId[b.dataset.id]) return; E.start(me, b.dataset.id); save(); mem.it = null; mem.lesson = { id: b.dataset.id, k: null, back: 'path' }; go('learn'); };
   act.unit = b => { const k = b.dataset.u, d = document.getElementById('u-' + k); O[k] = true; if (!d) return; d.open = true; d.dataset.o = '1';
     let rm = false; try { rm = matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { } if (d.scrollIntoView) d.scrollIntoView({ block: 'start', behavior: rm ? 'auto' : 'smooth' });
     const s = d.querySelector('summary'); if (s && s.focus) s.focus({ preventScroll: true }); };

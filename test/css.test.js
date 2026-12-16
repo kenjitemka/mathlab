@@ -246,7 +246,7 @@ ok(/style-src 'self' 'unsafe-inline' https:\/\/fonts\.googleapis\.com/.test(vj) 
 
 // ---- 8. Redesign phase 1: no ink chrome, no new hex literals outside the token blocks --------------------------------------
 {
-  const HEX_BUDGET = { 'index.html': 27, 'arga-zui.html': 0 }; // HEAD 62700a3 had 33 / 0. May only go down; lower it when a literal is replaced by a token
+  const HEX_BUDGET = { 'index.html': 26, 'arga-zui.html': 0 }; // HEAD 62700a3 had 33 / 0; phase 4 removed the landing pet's shadow. May only go down; lower it when a literal is replaced by a token
   for (const f of FILES) {
     const rs = rules(css[f]).filter(r => r.sel !== ':root');
     const hexes = rs.flatMap(r => r.body.match(/#[0-9a-fA-F]{3,8}\b/g) || []);

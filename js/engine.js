@@ -588,6 +588,12 @@ E.insight = function (pr, id) {
   const all = pr.log.filter(l => l.ok && l.m === 'l').map(l => Math.min(l.ms || 0, CAP)).sort((a, b) => a - b), med = all.length >= 8 ? all[all.length >> 1] : 40000;
   return { n, k: top ? top[0] : null, kN: top ? top[1] : 0, avg, med, slow: n >= 3 && avg > Math.max(60000, med * 1.8), idk, les };
 };
+// A topic the child has not met yet: no practice on it and no lesson seen. The lesson's own log line (m 't', written when
+// a lesson ends) is the "seen" mark, so nothing new is saved. The app uses it to offer the short interactive lesson once.
+E.lessonNew = function (pr, id) {
+  const s = isObj(pr.sk) && own(pr.sk, id) ? pr.sk[id] : null; if (s && (['ok', 'mast', 'dp'].includes(s.st) || s.n > 0)) return false;
+  const x = E.insight(pr, id); return x.n === 0 && x.les === 0;
+};
 E.award = (pr, n) => { pr.pts = (pr.pts || 0) + n; pr.ptsAll = (pr.ptsAll || 0) + n; return n; };
 /* ---- Промо код: админ тухайн сард хүчинтэй код үүсгэнэ; хэрэглэгч бүр код бүрийг нэг л удаа ашиглана ---- */
 const CA = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';

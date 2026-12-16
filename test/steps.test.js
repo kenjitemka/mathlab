@@ -77,6 +77,18 @@ for (const id of HS) { const u = hsUse[id] || [0, 0]; ok(u[0] > 0, id + ': has t
 { const p = MP.P.num('Бод: 12 + 30', 42); ok(!!leaks('Хариу нь 42', p) && !!leaks('4', MP.P.num('q 2 + 2', 4)) && !!leaks('Үр дүн: 4,5', MP.P.num('q', 4.5)) && !leaks('Нэмэх үйлдэл хий.', p), 'oracle: whole number, single digit and decimal comma leaks are caught');
   const f = MP.P.frac('q', 3, 4); ok(!!leaks('Хариу 3/4', f) && !!leaks('хуваарь 4', f), 'oracle: a fraction and its parts are caught');
   const q = MP.P.num('Бод: 7 + 5', 12); ok(!!leaks('7 + 5 = 12', q) && !leaks('Эхлээд 7 дээр 3 нэмж 10 болго.', MP.P.num('Бод: 7 + 5', 12)), 'oracle: a printed number is fine, the result after «=» is not'); }
+// Release review: four skills printed the answer in their own first solution line (the number was in the problem, so the
+// «after =» rule let it through). Whole banks at the reported levels, with the reviewer's text match (answer text without
+// spaces or the degree sign, anywhere in the step).
+{ const pl = s => String(s == null ? '' : s).replace(/<[^>]*>/g, '').replace(/&nbsp;|[\u00a0\u2009\u202f]/g, ' ').replace(/[ °]/g, '');
+  for (const [id, lv] of [['g4_protr', 1], ['g9_expeq', 3], ['g12_log', 3], ['g9_algfrac', 2], ['g7_pow10', 2]]) {
+    const sk = MP.byId[id]; let n = 0;
+    for (const p of E.bank(id, lv)) { const a = pl(MP.ansText(p)); if (MP.safeSteps(p, sk, false).some(s => pl(s.t).includes(a))) n++; }
+    ok(n === 0, id + ' L' + lv + ': no step states the answer (' + n + ' items)'); }
+  // The rule itself: an answer part of 2+ characters in the item's own steps is dropped even when the problem prints it.
+  const p = MP.P.num('Бод: 1 − 2 = ?', -1, { sol: ['Үр дүн нь −1 болно.', 'Хасах тоо нь их байна.', 'Хариу'] });
+  const L = MP.safeSteps(p, {}, false).map(s => s.t); ok(!L.includes('Үр дүн нь −1 болно.') && L.includes('Хасах тоо нь их байна.'), 'safeSteps: own step with an answer part is dropped, others kept');
+  const q = MP.P.num('Бод: 12 + 30', 42, { sol: ['Нэгжүүд: 2 + 0 = 2.', 'Хариу'] }); ok(MP.safeSteps(q, {}, false).length === 1, 'safeSteps: a short part (2) in a step is left to the number rule'); }
 console.log('steps: ' + MP.skills.length + ' skills, ' + items + ' items, ' + steps + ' steps checked; items with no safe step: ' + zero + ' (tip in steps), ' + zeroTip + ' (tip shown in the card)');
 console.log('steps: ' + total + ' checks, ' + bad + ' failed');
 process.exit(bad ? 1 : 0);

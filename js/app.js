@@ -46,7 +46,14 @@ app.addEventListener('click', e => { if (mem.onEdit && e.target.closest('.opt, .
 // (body.kb-up, CSS), so it never covers the input. A class toggled on focus, not :has(), for older phones.
 const kbIn = t => !!t && !!t.matches && t.matches('input.in, textarea') && t.getAttribute('inputmode') !== 'none' && matchMedia('(pointer: coarse)').matches; // touch only: a desktop has no on-screen keyboard
 document.addEventListener('focusin', e => { if (document.body.getAttribute('data-prac') != null) document.body.classList.toggle('kb-up', kbIn(e.target)); });
-document.addEventListener('focusout', () => document.body.classList.remove('kb-up'));
+// Removal waits: a tap on the bar blurs the input on pointerdown, and dropping kb-up then would move the bar from the flow to
+// the bottom edge under the finger, losing the tap. So a bar press holds kb-up until its click has run; any other blur
+// drops it a frame later unless focus went on to another typing input.
+let kbHold = false; const kbDrop = () => { if (!kbHold && !kbIn(document.activeElement)) document.body.classList.remove('kb-up'); };
+document.addEventListener('pointerdown', e => { kbHold = !!(e.target && e.target.closest && e.target.closest('.abar')); }, true);
+document.addEventListener('pointercancel', () => { if (kbHold) { kbHold = false; requestAnimationFrame(kbDrop); } }, true);
+document.addEventListener('focusout', () => requestAnimationFrame(kbDrop));
+document.addEventListener('click', () => { if (kbHold) { kbHold = false; setTimeout(kbDrop, 0); } });
 document.addEventListener('click', e => { const b = e.target.closest('[data-g]'); if (b && GACT[b.dataset.g]) { e.preventDefault(); GACT[b.dataset.g](b); } });
 function toast(m) { const d = document.createElement('div'); d.className = 'toast'; d.setAttribute('role', 'status'); d.textContent = m; document.body.appendChild(d); setTimeout(() => d.remove(), 3200); }
 function dialog(html, acts, cls) { const d = document.createElement('div'), from = document.activeElement; d.className = 'dlg';
@@ -145,7 +152,9 @@ const mlegend = () => `<div class="mleg" aria-label="Түвшний тэмдэг
 const unitsOf = L => { const units = []; L.forEach((k, i) => { const ch = (/^(\d+\.\d+)/.exec(k.c || '') || [, '?'])[1]; let u = units[units.length - 1]; if (!u || u.ch !== ch) units.push(u = { ch, ks: [] }); u.ks.push([k, i]); });
   units.forEach(u => { const c = {}; u.ks.forEach(([k]) => { c[k.s] = (c[k.s] || 0) + 1; }); u.s = Object.entries(c).sort((a, b) => b[1] - a[1])[0][0]; u.n = MP.STR[u.s] || ''; }); return units; };
 /* Topics at Чадварлаг+ (level >= 3), shown next to the honest grade % (E.gradeProg) on home and path. */
-const mCount = (p, Yp) => { const M = Yp.L.length, ok = p ? Yp.L.filter(k => E.mlevel(p, k.id) >= 3).length : 0; return { ok, M, html: `<p class="mcount"><b>${num(ok)} / ${num(M)}</b> сэдэв Чадварлаг+</p>` }; };
+// A child would read «+» as adding, so the student sees words; parents and teachers keep the short «Чадварлаг+».
+const okWord = () => (role() === 'student' ? 'сэдэв Чадварлаг болсон' : 'сэдэв Чадварлаг+');
+const mCount = (p, Yp) => { const M = Yp.L.length, ok = p ? Yp.L.filter(k => E.mlevel(p, k.id) >= 3).length : 0; return { ok, M, html: `<p class="mcount"><b>${num(ok)} / ${num(M)}</b> ${esc(okWord())}</p>` }; };
 const misCache = new Map();
 function misOf(id) { if (misCache.has(id)) return misCache.get(id); const m = new Map(); [1, 2, 3].forEach(lv => E.bank(id, lv).slice(0, 40).forEach(p => { (p.errs || []).forEach(e => e[1] && m.set(e[1], (m.get(e[1]) || 0) + 1)); (p.opts || []).forEach(o => o.mis && m.set(o.mis, (m.get(o.mis) || 0) + 1)); })); const r = [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4).map(x => x[0]); misCache.set(id, r); return r; }
 
@@ -676,8 +685,9 @@ function practice(mode) {
   const it = mem.it, q = it.p, sk = MP.byId[q.id], s = E.S(p, q.id);
   const crumb = q.mode === 'review' && mode !== 'review' ? '<p class="crumb">Давтлага: өмнө эзэмшсэн сэдэв. Мартаагүй эсэхийг шалгана.</p>' : p.stack.length && q.mode === 'learn' ? `<p class="crumb">Суурийг бэхжүүлж байна. Эзэмшмэгц «${T(p.stack[p.stack.length - 1])}» руу буцна.</p>` : '';
   // Counter from E.need (the engine's own level-up rule), in grade-dependent words. The BKT % is for parents and teachers only.
-  const needH = () => { const nd = E.need(p, q.id); if (!nd.next || !nd.need) return ''; const to = nd.next === 'ok' ? 'Чадварлаг' : MP.LV[nd.next] + ' шат', dots = [0, 1, 2].map(i => (i < 3 - nd.need ? '●' : '○')).join('');
-    return `<span class="need" role="status">${young(p) ? `<span aria-hidden="true">${esc(dots)}</span> Өөрөө зөв бодсон дахиад ${num(nd.need)} бодлого → ${esc(to)}` : `${esc(to)} хүртэл: ${num(nd.need)} зөв <span aria-hidden="true">${esc(dots)}</span>`}</span>`; };
+  const needH = () => { const nd = E.need(p, q.id); if (!nd.next || !nd.need) return ''; const to = nd.next === 'ok' ? 'Чадварлаг' : MP.LV[nd.next] + ' шат';
+    // Words only: the bar's «5-аас n» dots are the one dot counter on the screen.
+    return `<span class="need" role="status">${young(p) ? `Өөрөө зөв бодсон дахиад ${num(nd.need)} бодлого → ${esc(to)}` : `${esc(to)} хүртэл: ${num(nd.need)} зөв`}</span>`; };
   // The one quiet line under the header: the counter while learning, otherwise what kind of item this is.
   const lvH = () => q.mode === 'learn' ? needH() : q.mode === 'challenge' ? '<span class="tag l">Сорилт · Хүнд</span>' : q.mode === 'mix' ? `<span class="tag l">Холимог давтлага · ${num(q.mi + 1)}/${num(p.mix ? p.mix.q.length : 0)}</span>` : q.mode === 'boost' ? '<span class="tag m">Нөхөх дасгал</span>' : '<span class="tag m">Давтлага</span>';
   const noHelp = q.mode === 'mix'; // mixed review: no hints, no worked example, no tutor, first attempt only
@@ -718,7 +728,9 @@ function practice(mode) {
   act.stn = () => { if (sI + 1 < steps.length) showStep(sI + 1); };
   // «Эхний алхам» on the miss card, or «Мэдэхгүй» before any answer: opens step 1. Counted as help (the item is no longer
   // clean, like the old «Зөвлөгөө»); nothing is logged and no attempt is used (phase 3, owner decision on «Мэдэхгүй»).
-  act.step = () => { if (it.done || noHelp || !steps.length) return; it.help++; const hw = app.querySelector('#hw'); if (hw) hw.remove(); skip(''); showStep(0); };
+  act.step = () => { if (it.done || noHelp || !steps.length) return; it.help++; const hw = app.querySelector('#hw'); if (hw) hw.remove();
+    // The steps are open now: the card's «Эхний алхам» goes (the bar gets shorter before the panel scrolls above it).
+    const sb = app.querySelector('#fb [data-a=step]'); if (sb) { sb.remove(); abarFit(); } skip(''); showStep(0); };
   if (autoH) panel(autoH);
   let offerL = null; // Step 8: a lesson offered next to the result (second button «Жишээ үзье»)
   const finish = (html, failed, label, alt, more) => { if (mem.lesson && mode === 'learn') { label = 'Жишээ үзье'; alt = ''; } else if (offerL && !alt) alt = 'Жишээ үзье'; it.done = true; mem.sess.n++; if (mode === 'review') mem.sess.rev = (mem.sess.rev || 0) + 1;
@@ -759,7 +771,7 @@ function practice(mode) {
     const tryBox = () => { app.querySelectorAll('input.in').forEach(x => x.classList && x.classList.add('try')); };
     if (a.act === 'hint') { // first miss: never the answer, no red, no ×; the answer stays in the box
       const line = mis || safe(sk.tip); steps = noHelp ? [] : MP.safeSteps(q, sk, !mis && !!line); sI = -1; missV = JSON.stringify(readIn(q)); panel(''); tryBox();
-      fb('try', `<span class="t"><b>${esc(Wd.miss)}</b>${line ? `<small>${line}</small>` : ''}${a.fast ? '<small>Яарах хэрэггүй. Бодлогоо дахин уншаарай.</small>' : ''}</span>${steps.length ? `<button class="btn soft sm" data-a="step">${esc(Wd.step1)}</button>` : ''}${kt}`);
+      fb('try', `<span class="t"><b>${esc(Wd.miss)}</b>${line ? `<small>${line}</small>` : ''}${a.fast && !line ? '<small>Яарах хэрэггүй. Бодлогоо дахин уншаарай.</small>' : ''}</span>${steps.length ? `<button class="btn soft sm" data-a="step">${esc(Wd.step1)}</button>` : ''}${kt}`);
       hero(Wd.retry, 'retry'); skip(''); return; }
     if (a.act === 'example') { tryBox(); missV = JSON.stringify(readIn(q)); fb('ex', `<span class="t"><b>${esc(Wd.exH)}</b><small>${esc(Wd.exL)}</small></span>`);
       panel(`${mis ? `<p>${mis}</p>` : ''}<div class="ex-box">${itemHTML(a.ex, { noAns: true })}${sv(a.ex, sk, false)}</div>`);
@@ -1124,11 +1136,11 @@ function gradePage() {
     return `<div class="g-sk${cur ? ' now' : ''}"><h3><span class="g-skt">${me ? '' : `<span class="meta">${esc(k.c)}</span> `}${esc(k.t)}</span>${p ? mch(p, k.id) : ''}${tagOf(k, i)}</h3>${me
       ? `<ul class="g-its"><li><button class="g-it" data-a="les" data-id="${esc(k.id)}"><span class="ty">${ico('eye')}</span><span>Ойлгоё<small>Гол санаа, жишээ</small></span></button></li><li><button class="g-it" data-a="learn" data-id="${esc(k.id)}"${cur ? ' aria-current="step"' : ''}><span class="ty">${ico('learn')}</span><span>Дасгал<small>${esc(doH(k))}</small></span></button></li></ul>`
       : `<details class="g-more" data-id="${esc(k.id)}"><summary>Хөтөлбөрийн дэлгэрэнгүй</summary><div class="body"></div></details>`}</div>`; };
-  const panel = x => `<details class="g-up${x.key === curKey ? ' cur' : ''}" id="u-${esc(x.key)}" data-u="${esc(x.key)}"${isOpen(x.key) ? ' open' : ''}><summary><span class="g-ut"><span class="lbl">${esc(x.lbl)}</span><h2>${esc(x.n)}</h2><span class="meta">${p ? `${num(okOf(x.ks))} / ${num(x.ks.length)} сэдэв Чадварлаг+` : `${num(x.ks.length)} сэдэв`}</span></span></summary>${x.low ? '<p class="meta g-note">Оношилгоо эсвэл дадлагаар илэрсэн сул суурь. Эдгээрийг эзэмшвэл ангийнхаа сэдвүүд илүү амар болно.</p>' : ''}<div class="g-sks">${x.ks.map(skB).join('')}</div></details>`;
+  const panel = x => `<details class="g-up${x.key === curKey ? ' cur' : ''}" id="u-${esc(x.key)}" data-u="${esc(x.key)}"${isOpen(x.key) ? ' open' : ''}><summary><span class="g-ut"><span class="lbl">${esc(x.lbl)}</span><h2>${esc(x.n)}</h2><span class="meta">${p ? `${num(okOf(x.ks))} / ${num(x.ks.length)} ${esc(okWord())}` : `${num(x.ks.length)} сэдэв`}</span></span></summary>${x.low ? '<p class="meta g-note">Оношилгоо эсвэл дадлагаар илэрсэн сул суурь. Эдгээрийг эзэмшвэл ангийнхаа сэдвүүд илүү амар болно.</p>' : ''}<div class="g-sks">${x.ks.map(skB).join('')}</div></details>`;
   const meta = p ? `<b>${num(gp.n)}</b> сэдэв · <b>${num(okN)}</b> нь Чадварлаг эсвэл Эзэмшсэн` : `${num(units.length)} бүлэг · ${num(L.length)} сэдэв. Сэдэв бүрийн «Хөтөлбөрийн дэлгэрэнгүй»: эх сурвалж, Cambridge-ийн харгалзаа, өмнөх мэдлэг, түгээмэл буруу ойлголт, жишээ бодлого.`;
   app.innerHTML = `<div class="grade"><aside class="g-side" aria-label="Анги ба бүлгүүд"><div class="g-card"><span class="g-badge" aria-hidden="true">${num(g)}</span><div><b>${num(g)}-р анги</b><p class="meta">${num(units.length)} бүлэг · ${num(L.length)} сэдэв</p></div></div>
     ${me ? '' : `<div class="g-grades" role="group" aria-label="Анги сонгох">${MP.GRADES.map(x => `<button class="chip" aria-pressed="${x === g}" data-a="g" data-g="${num(x)}">${num(x)}<span class="vh">-р анги</span></button>`).join('')}</div>`}
-    <nav class="g-units" aria-label="Бүлгүүд">${G.map(x => `<button class="g-un" data-a="unit" data-u="${esc(x.key)}"${x.key === curKey ? ' aria-current="true"' : ''}><span class="lbl">${esc(x.lbl)}</span><span>${esc(x.n)}</span><small>${p ? `${num(okOf(x.ks))} / ${num(x.ks.length)} Чадварлаг+` : `${num(x.ks.length)} сэдэв`}</small></button>`).join('')}</nav></aside>
+    <nav class="g-units" aria-label="Бүлгүүд">${G.map(x => `<button class="g-un" data-a="unit" data-u="${esc(x.key)}"${x.key === curKey ? ' aria-current="true"' : ''}><span class="lbl">${esc(x.lbl)}</span><span>${esc(x.n)}</span><small>${p ? `${num(okOf(x.ks))} / ${num(x.ks.length)} ${esc(role() === 'student' ? 'Чадварлаг болсон' : 'Чадварлаг+')}` : `${num(x.ks.length)} сэдэв`}</small></button>`).join('')}</nav></aside>
   <div class="g-main"><div class="g-head"><nav class="g-crumb" aria-label="Байршил"><a href="#${esc(HOMEOF[r])}">Нүүр</a>${ico('right')}<span aria-current="page">Анги</span></nav><h1 class="h-page">${num(g)}-р анги · Математик</h1><p class="meta" id="g-meta">${meta}</p></div>
     <div class="${esc(me ? 'g-top' : 'g-top one')}">${year}${me ? nextCard() : ''}</div><div class="g-ups">${G.map(panel).join('')}</div></div></div>`;
   act.go = b => go(b.dataset.h);

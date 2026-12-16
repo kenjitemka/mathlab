@@ -471,11 +471,26 @@ MP.stepLeaks = function (step, p) {
 // Safe steps for one item of skill sk: [sk.tip (unless already shown)] + sk.hs + p.hs (teachers' step templates) + p.sol
 // without its last line, minus every step that leaks the answer and every repeat. An hs entry may be [text, figure markup]
 // (a picture redrawn with the item's own numbers). Returns [{ t, fig }].
+// Compact form for the answer-part match: «<sup>» kept as «^» (so 3<sup>−1</sup> reads 3^-1, not 3-1), no spaces.
+const hTight = h => hNorm(String(h == null ? '' : h).replace(/<sup>/g, '^')).replace(/\s+/g, '');
+const hEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+// Answer parts of 2+ characters (each «;» part, text before «=» removed) the problem does not already print, as patterns
+// matched at a number boundary. Used only on the item's own lines (p.hs, p.sol): MP.stepLeaks lets a number the problem
+// prints through unless it follows «=», so «Нөгөө тал 90° хуваарьт» or «1/3 = 3^−1» slipped by.
+function ansParts(p) {
+  let a = ''; try { a = hTight(MP.ansText(p)); } catch (e) { a = ''; }
+  const q = hTight([p.q, p.fig || ''].join(' '));
+  return a.split(';').map(x => x.replace(/^[^=]*=/, '')).filter(x => x.length >= 2)
+    .map(x => new RegExp('(^|[^\\d.,])' + hEsc(x) + '(?![\\d]|[.,]\\d)')).filter(re => !re.test(q));
+}
 MP.safeSteps = function (p, sk, tipShown) {
-  sk = sk || {}; const tip = sk.tip, src = [].concat(tipShown ? [] : [tip], sk.hs || [], p.hs || [], (p.sol || []).slice(0, -1)), out = [], seen = new Set();
+  sk = sk || {}; const tip = sk.tip, own = [].concat(p.hs || [], (p.sol || []).slice(0, -1)), src = [].concat(tipShown ? [] : [tip], sk.hs || [], own), out = [], seen = new Set();
+  let parts = null;
   for (const x of src) { const t = Array.isArray(x) ? x[0] : x, fig = Array.isArray(x) ? x[1] || '' : ''; if (!t) continue;
     const k = strip(t); if (seen.has(k) || (tipShown && tip && k === strip(tip))) continue; seen.add(k);
-    if (MP.stepLeaks(t, p) || (fig && MP.stepLeaks(fig, p))) continue; out.push({ t, fig }); }
+    if (MP.stepLeaks(t, p) || (fig && MP.stepLeaks(fig, p))) continue;
+    if (own.includes(x)) { parts = parts || ansParts(p); const tt = hTight(t); if (parts.some(re => re.test(tt))) continue; }
+    out.push({ t, fig }); }
   return out;
 };
 

@@ -365,6 +365,45 @@ process.env.TZ = 'Asia/Ulaanbaatar';
   // Practice: an empty «Шалгах» is aria-disabled (set at run time; the markup stays one plain button).
   ok(/if \(empty && !it\.done\) b\.setAttribute\('aria-disabled', 'true'\)/.test(appSrc) && /\.btn\.pri\[aria-disabled=true\]/.test(fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8')), 'practice: empty «Шалгах» gets aria-disabled and a disabled look'); }
 
+// Practice on a phone (release review): tapping «Шалгах» while the OS keyboard is up blurs the input first. kb-up must stay
+// until the tap's click has run, or the bar jumps from the flow back to the bottom edge under the finger and the tap is lost.
+{ const c = boot(fixtures.find(f => f[0] === 'mid-practice')[1], { role: 'student', id: 'p1x', t: H.NOW }, '#home'), L = c.dom.listeners, g = globalThis;
+  const cls = new Set(), q = []; const body = g.document.body;
+  body.classList = { add: k => cls.add(k), remove: k => cls.delete(k), toggle: (k, on) => (on ? cls.add(k) : cls.delete(k)), contains: k => cls.has(k) };
+  body.getAttribute = k => (k === 'data-prac' ? '' : null); g.matchMedia = () => ({ matches: true, addEventListener() { } });
+  g.requestAnimationFrame = f => (q.push(f), 1); g.setTimeout = f => (q.push(f), 1);
+  const flush = () => { for (let i = 0; i < 20 && q.length; i++) q.splice(0).forEach(f => f()); };
+  const input = { matches: () => true, getAttribute: () => null, closest: () => null };
+  const input2 = { matches: () => true, getAttribute: () => null, closest: () => null };
+  const btn = { matches: () => false, getAttribute: () => null, closest: s => (/\.abar/.test(s) ? btn : null) };
+  const fire = (t, e) => (L['doc:' + t] || []).forEach(f => { try { f(Object.assign({ preventDefault() { } }, e)); } catch (err) { /* other click handlers need a real DOM */ } });
+  const focus = el => { const was = g.document.activeElement; g.document.activeElement = body; if (was) fire('focusout', { target: was, relatedTarget: el }); g.document.activeElement = el; fire('focusin', { target: el }); };
+  ok(!!(L['doc:focusout'] && L['doc:pointerdown']), 'kb-up: focusout and pointerdown are handled');
+  focus(input); ok(cls.has('kb-up'), 'kb-up: on when a typing input gets focus on a touch screen');
+  fire('pointerdown', { target: btn }); g.document.activeElement = body; fire('focusout', { target: input, relatedTarget: null }); flush();
+  ok(cls.has('kb-up'), 'kb-up: a press on the action bar keeps the bar in place while the input blurs');
+  fire('click', { target: btn }); flush(); ok(!cls.has('kb-up'), 'kb-up: removed after the bar\'s click has run');
+  focus(input); fire('pointerdown', { target: body }); g.document.activeElement = body; fire('focusout', { target: input, relatedTarget: null }); flush();
+  ok(!cls.has('kb-up'), 'kb-up: removed when focus leaves to the page');
+  focus(input); focus(input2); flush(); ok(cls.has('kb-up'), 'kb-up: kept when focus moves to the next input');
+  g.document.activeElement = undefined; }
+
+// A child reads «+» as adding: the student's home and grade page say «сэдэв Чадварлаг болсон»; parents keep «Чадварлаг+».
+{ const json = fixtures.find(f => f[0] === 'mid-practice')[1];
+  const c = boot(json, { role: 'student', id: 'p1x', t: H.NOW }, '#home'), h = (render(c, 'home').html || '') + (render(c, 'path').html || '');
+  ok(!/Чадварлаг\+/.test(h) && /сэдэв Чадварлаг болсон/.test(h), 'student: «сэдэв Чадварлаг болсон», never «Чадварлаг+»');
+  const d = boot(json, { role: 'parent', id: 'p1x', t: H.NOW }, '#path'), g = render(d, 'path').html || '';
+  ok(/Чадварлаг\+/.test(g) && !/Чадварлаг болсон/.test(g), 'parent: the grade page keeps «Чадварлаг+»'); }
+
+// Release review, practice on a phone: one dot counter (the bar's «5-аас n»), not a second one in the header; the miss card
+// keeps one hint line (the «Яарах хэрэггүй» note only when there is no hint); «Эхний алхам» leaves the card once steps open.
+{ const mp = JSON.parse(fixtures.find(f => f[0] === 'mid-practice')[1]); mp.profs.p1x.gr = 5;
+  const c = boot(JSON.stringify(mp), { role: 'student', id: 'p1x', t: H.NOW }, '#home'), h = render(c, 'learn').html || '', need = (/<span class="need"[^]*?<\/span><\/span>|<span class="need"[^>]*>[^<]*<\/span>/.exec(h) || [''])[0];
+  ok(/Өөрөө зөв бодсон/.test(need) && !/[●○]/.test(need), 'practice header: words only, no second dot counter');
+  ok(/\$\{a\.fast && !line \? '<small>Яарах хэрэггүй/.test(appSrc), 'miss card: the «Яарах хэрэггүй» note only when there is no hint line');
+  ok(/act\.step = [^\n]*\n[^\n]*\n\s*const sb = app\.querySelector\('#fb \[data-a=step\]'\); if \(sb\) \{ sb\.remove\(\); abarFit\(\); \}/.test(appSrc)
+    && /#stx\{scroll-margin-bottom:calc\(var\(--abar-h/.test(fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8')), 'steps: the card button goes and #stx scrolls clear of the bar'); }
+
 console.log(`ui smoke: ${fixtures.length} fixtures, ${ROLES.length} roles, ${VIEWS.length} routable views; ${renders} renders (student/parent iterate every profile), ${total} assertions, ${bad} failed`);
 console.log('distinct views each role really renders (not redirected):', ROLES.map(r => `${r}=${direct[r].size}`).join(' '), '| redirected renders (disallowed pairs, only checked for no-throw):', ROLES.map(r => `${r}=${redirected[r]}`).join(' '));
 console.log('views:', VIEWS.join(' '));
